@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "turbo run build",
+    "build": "node init && turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
