@@ -316,8 +316,8 @@
      active destination carries the Material pill indicator behind its icon. */
   :root[data-platform="android"] .screen--tabbed .screen__scroll {
     /* Clears the native Material BottomNavigationView overlay (or the CSS bar when the native
-       plugin is absent) — either way the last row never hides behind the bar. */
-    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s4));
+       plugin is absent). The native bar carries the gesture-inset padding, so give generous room. */
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s8));
   }
   :root[data-platform="android"] .tabbar {
     background: var(--surface);

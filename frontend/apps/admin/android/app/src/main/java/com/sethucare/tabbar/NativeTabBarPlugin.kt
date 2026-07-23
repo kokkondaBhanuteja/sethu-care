@@ -5,6 +5,8 @@ import android.view.Gravity
 import android.view.Menu
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -78,6 +80,16 @@ class NativeTabBarPlugin : Plugin() {
             )
             params.gravity = Gravity.BOTTOM
             container.addView(nav, params)
+
+            // Android 15 (targetSdk 35) is edge-to-edge: the content view runs under the system
+            // gesture bar, so without this the labels are clipped by it. Pad the bar's bottom by
+            // the navigation-bar inset so it always sits clear of the gesture area.
+            ViewCompat.setOnApplyWindowInsetsListener(nav) { view, insets ->
+                val navBar = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                view.setPadding(0, 0, 0, navBar)
+                insets
+            }
+            ViewCompat.requestApplyInsets(nav)
 
             activeId?.let { selectById(nav, it) }
             bottomNav = nav
