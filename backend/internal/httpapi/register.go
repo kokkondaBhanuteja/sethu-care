@@ -6,6 +6,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/address"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/adminaccount"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
@@ -14,7 +17,9 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
@@ -31,6 +36,10 @@ type Dependencies struct {
 	Ledger       *ledger.Service
 	Verification *verification.Service
 	Booking      *booking.Service
+	Audit        *audit.Service
+	Alert        *alert.Service
+	Rescue       *rescue.Service
+	Providers    *providerops.Service
 	Reviews      *reviews.Service
 	Cloudinary   *media.Cloudinary
 	Signer       *auth.Signer
@@ -41,6 +50,11 @@ type Dependencies struct {
 	DevEchoOTP   bool
 	Flow         *flow.Controller
 	Logger       *slog.Logger
+
+	// AdminAccounts serves the admin console's sign-in and settings families; Environment
+	// names the deployment ("development", "staging", "production") for /admin/version.
+	AdminAccounts *adminaccount.Service
+	Environment   string
 }
 
 // RegisterAll registers every HTTP operation on the huma API. This is THE list of the API's
@@ -60,4 +74,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewPhotoHandler(deps.Verification, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewLocationHandler(deps.Identity, deps.Verification, deps.Logger).RegisterHuma(api)
 	New(deps.Booking, deps.Verification, deps.Reviews, deps.Flow, deps.Logger).RegisterHuma(api)
+	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
+		deps.Alert, deps.Rescue, deps.Providers, deps.Flow,
+		deps.AdminAccounts, deps.Signer, deps.OTPSender, deps.DevEchoOTP, deps.Environment).RegisterHuma(api)
 }

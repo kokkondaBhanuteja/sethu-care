@@ -25,6 +25,110 @@ type Address struct {
 	Version   int64
 }
 
+type AdminAccount struct {
+	ID                  uuid.UUID
+	UserID              uuid.UUID
+	Role                string
+	Email               string
+	PasswordHash        string
+	DisplayName         string
+	IsDisabled          bool
+	FailedLoginAttempts int32
+	LockedUntil         pgtype.Timestamptz
+	PasswordChangedAt   pgtype.Timestamptz
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+	Version             int64
+}
+
+type AdminChallenge struct {
+	ID             uuid.UUID
+	AdminAccountID uuid.UUID
+	DeviceID       string
+	DeviceName     string
+	Attempts       int32
+	MaxAttempts    int32
+	ExpiresAt      pgtype.Timestamptz
+	ConsumedAt     pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+}
+
+type AdminDevice struct {
+	ID             uuid.UUID
+	AdminAccountID uuid.UUID
+	DeviceID       string
+	Name           string
+	DeviceType     string
+	Location       string
+	TrustedUntil   pgtype.Timestamptz
+	SignedIn       bool
+	LastUsedAt     pgtype.Timestamptz
+	RevokedAt      pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type AdminDiagnostic struct {
+	ID             uuid.UUID
+	AdminAccountID uuid.UUID
+	IdempotencyKey string
+	AppVersion     string
+	DeviceModel    string
+	OsVersion      string
+	OtaBundle      string
+	Logs           []byte
+	NetworkEvents  []byte
+	SubmittedAt    pgtype.Timestamptz
+}
+
+type AdminSetting struct {
+	AdminAccountID            uuid.UUID
+	Appearance                string
+	Haptics                   bool
+	DefaultLandingRoute       string
+	ChannelSlaAtRisk          bool
+	ChannelProviderNoShow     bool
+	ChannelZoneSupplyCritical bool
+	ChannelPaymentFailure     bool
+	ChannelNewApplications    bool
+	ChannelAutoSuspensions    bool
+	ChannelDocumentExpiring   bool
+	ChannelDailySummary       bool
+	CriticalSound             string
+	DigestTime                string
+	QuietHoursFrom            string
+	QuietHoursTo              string
+	QuietHoursEnabled         bool
+	Vibrate                   bool
+	BiometricUnlock           bool
+	CreatedAt                 pgtype.Timestamptz
+	UpdatedAt                 pgtype.Timestamptz
+	Version                   int64
+}
+
+type Alert struct {
+	ID                      uuid.UUID
+	Kind                    string
+	Severity                string
+	SubjectKind             *string
+	SubjectID               *uuid.UUID
+	SourceEventID           *uuid.UUID
+	RequiresAcknowledgement bool
+	AcknowledgedBy          *uuid.UUID
+	AcknowledgedAt          pgtype.Timestamptz
+	ReadAt                  pgtype.Timestamptz
+	CreatedAt               pgtype.Timestamptz
+}
+
+type AlertNote struct {
+	ID             uuid.UUID
+	AlertID        uuid.UUID
+	AuthorUserID   uuid.UUID
+	IdempotencyKey string
+	Body           string
+	CreatedAt      pgtype.Timestamptz
+}
+
 type AuditLog struct {
 	ID            uuid.UUID
 	ActorUserID   *uuid.UUID
@@ -201,6 +305,63 @@ type ProductUnit struct {
 	CreatedAt         pgtype.Timestamptz
 	UpdatedAt         pgtype.Timestamptz
 	Version           int64
+}
+
+type ProviderAdminState struct {
+	TechnicianID   uuid.UUID
+	Standing       string
+	ReasonCode     *string
+	Note           string
+	SuspendedUntil pgtype.Timestamptz
+	DecidedBy      *uuid.UUID
+	DecidedAt      pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	Version        int64
+}
+
+type ProviderApplication struct {
+	ID                   uuid.UUID
+	ApplicantName        string
+	Phone                string
+	Email                string
+	Address              string
+	Zone                 string
+	Status               string
+	DocumentsRequired    int32
+	BackgroundClearedAt  pgtype.Timestamptz
+	AppliedAt            pgtype.Timestamptz
+	DecidedAt            pgtype.Timestamptz
+	DecidedBy            *uuid.UUID
+	DecisionReasonCode   *string
+	DecisionNote         string
+	ApprovedTechnicianID *uuid.UUID
+	DocumentsRequestedAt pgtype.Timestamptz
+	DocumentsRequestNote string
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+	Version              int64
+}
+
+type ProviderApplicationCategory struct {
+	ApplicationID uuid.UUID
+	Name          string
+	YearsClaimed  int32
+}
+
+type ProviderApplicationDocument struct {
+	ID            uuid.UUID
+	ApplicationID uuid.UUID
+	DocumentType  string
+	Validation    string
+	UploadedAt    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	Detail        string
+	OcrRead       string
+	OcrExpected   string
+	SizeBytes     int64
+	Url           string
+	CreatedAt     pgtype.Timestamptz
 }
 
 type QuestionDef struct {

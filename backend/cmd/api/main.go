@@ -22,7 +22,10 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/address"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/adminaccount"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/app"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
@@ -37,7 +40,9 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/outbox"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/shared/response"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
@@ -115,10 +120,17 @@ func run() error {
 		identityOptions = append(identityOptions, identity.WithDemoAccount(settings.DemoPhone, settings.DemoOTP))
 	}
 	identityService := identity.NewService(pool, identityOptions...)
+	// The admin console's account aggregate rides the identity OTP engine for its second
+	// factor — the same challenges table, the same demo-account bypass.
+	adminAccountService := adminaccount.NewService(pool, identityService)
 	opsService := ops.New(pool, bookingService)
+	auditService := audit.NewService(pool)
+	alertService := alert.NewService(pool)
+	providerService := providerops.NewService(pool, identityService, opsService, bookingService)
 	verificationService := verification.NewService(pool)
 	ledgerService := ledger.NewService(pool)
 	reviewService := reviews.NewService(pool)
+	rescueService := rescue.New(pool, bookingService, ledgerService, auditService)
 
 	// OTP delivery: real SMS via MSG91 when configured, otherwise the code is only logged (dev).
 	// The same sender carries both login codes and job start/completion codes.
@@ -140,6 +152,7 @@ func run() error {
 		Verification:  verificationService,
 		Ledger:        ledgerService,
 		Identity:      identityService,
+		Alert:         alertService,
 		FailedCredit:  money.FromPaise(settings.FailedBookingCreditPaise),
 		DevEchoOTP:    settings.DevEchoOTP,
 		Logger:        logger,
@@ -193,6 +206,8 @@ func run() error {
 
 	router := buildRouter(routerDependencies{
 		pool:                pool,
+		adminAccountService: adminAccountService,
+		environment:         settings.Environment,
 		bookingService:      bookingService,
 		verificationService: verificationService,
 		reviewService:       reviewService,
@@ -201,6 +216,10 @@ func run() error {
 		catalogService:      catalogService,
 		addressService:      addressService,
 		opsService:          opsService,
+		auditService:        auditService,
+		alertService:        alertService,
+		rescueService:       rescueService,
+		providerService:     providerService,
 		signer:              signer,
 		otpSender:           otpSender,
 		devEchoOTP:          settings.DevEchoOTP,
@@ -266,6 +285,8 @@ func run() error {
 // parameter instead of many positional ones.
 type routerDependencies struct {
 	pool                *pgxpool.Pool
+	adminAccountService *adminaccount.Service
+	environment         string
 	bookingService      *booking.Service
 	verificationService *verification.Service
 	reviewService       *reviews.Service
@@ -274,6 +295,10 @@ type routerDependencies struct {
 	catalogService      *catalog.Catalog
 	addressService      *address.Service
 	opsService          *ops.Service
+	auditService        *audit.Service
+	alertService        *alert.Service
+	rescueService       *rescue.Service
+	providerService     *providerops.Service
 	signer              *auth.Signer
 	otpSender           sms.Sender
 	devEchoOTP          bool
@@ -295,23 +320,29 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 	// single operation list, shared with the tests and the OpenAPI generator.
 	humaAPI := httpapi.NewHumaAPI(mux, dependencies.signer)
 	httpapi.RegisterAll(humaAPI, httpapi.Dependencies{
-		Identity:     dependencies.identityService,
-		Catalog:      dependencies.catalogService,
-		Address:      dependencies.addressService,
-		Ops:          dependencies.opsService,
-		Ledger:       dependencies.ledgerService,
-		Verification: dependencies.verificationService,
-		Booking:      dependencies.bookingService,
-		Reviews:      dependencies.reviewService,
-		Cloudinary:   dependencies.cloudinary,
-		Signer:       dependencies.signer,
-		OTPSender:    dependencies.otpSender,
-		Razorpay:     dependencies.razorpay,
-		UPIVPA:       dependencies.upiVPA,
-		UPIPayee:     dependencies.upiPayee,
-		DevEchoOTP:   dependencies.devEchoOTP,
-		Flow:         dependencies.flow,
-		Logger:       dependencies.logger,
+		Identity:      dependencies.identityService,
+		Catalog:       dependencies.catalogService,
+		Address:       dependencies.addressService,
+		Ops:           dependencies.opsService,
+		Ledger:        dependencies.ledgerService,
+		Verification:  dependencies.verificationService,
+		Booking:       dependencies.bookingService,
+		Audit:         dependencies.auditService,
+		Alert:         dependencies.alertService,
+		Rescue:        dependencies.rescueService,
+		Providers:     dependencies.providerService,
+		Reviews:       dependencies.reviewService,
+		Cloudinary:    dependencies.cloudinary,
+		Signer:        dependencies.signer,
+		OTPSender:     dependencies.otpSender,
+		Razorpay:      dependencies.razorpay,
+		UPIVPA:        dependencies.upiVPA,
+		UPIPayee:      dependencies.upiPayee,
+		DevEchoOTP:    dependencies.devEchoOTP,
+		Flow:          dependencies.flow,
+		Logger:        dependencies.logger,
+		AdminAccounts: dependencies.adminAccountService,
+		Environment:   dependencies.environment,
 	})
 
 	// Razorpay's payment webhook — a RAW route (not huma): it needs the exact bytes for its HMAC
@@ -348,7 +379,9 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Access-Control-Allow-Origin", "*")
 		writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		// Idempotency-Key rides every admin mutation (contract §Idempotency) — without it here,
+		// the browser preflight rejects all six rescue writes.
+		writer.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
 		if request.Method == http.MethodOptions {
 			writer.WriteHeader(http.StatusNoContent)
 			return

@@ -20,3 +20,8 @@ DerivedData/
 # Logs / OS
 *.log
 .DS_Store
+
+# Ad-hoc investigation scripts. Never committed.
+_*.mjs
+d_*.txt
+storybook-static/

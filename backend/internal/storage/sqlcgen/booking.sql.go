@@ -13,10 +13,566 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 )
 
+const adminAssignCandidates = `-- name: AdminAssignCandidates :many
+
+WITH job AS (
+  SELECT b.id AS booking_id, a.geog, bi.service_id, a.city
+  FROM bookings b
+  JOIN booking_items bi ON bi.booking_id = b.id
+  JOIN addresses a      ON a.id = b.address_id
+  WHERE b.id = $1
+),
+active_jobs AS (
+  SELECT technician_id, count(*) AS count
+  FROM bookings
+  WHERE technician_id IS NOT NULL
+    AND state IN ('ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'AWAITING_COMPLETION')
+  GROUP BY technician_id
+),
+jobs_today AS (
+  SELECT technician_id, count(*) AS count
+  FROM bookings
+  WHERE technician_id IS NOT NULL
+    AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+  GROUP BY technician_id
+),
+outcomes AS (
+  SELECT technician_id,
+         (count(*) FILTER (WHERE state = 'COMPLETED'))::int AS completed,
+         (count(*) FILTER (WHERE state IN ('COMPLETED', 'CANCELLED', 'FAILED')))::int AS terminal
+  FROM bookings
+  WHERE technician_id IS NOT NULL
+  GROUP BY technician_id
+)
+SELECT
+  t.user_id, u.name, t.rating, t.acceptance_rate, t.max_concurrent_jobs,
+  COALESCE(aj.count, 0)::int AS active_jobs,
+  COALESCE(jt.count, 0)::int AS jobs_today,
+  COALESCE(o.completed, 0)::int  AS completed_jobs,
+  COALESCE(o.terminal, 0)::int   AS terminal_jobs,
+  -- -1 is the "location unknown" sentinel — the service maps it to an honest zero distance.
+  COALESCE(located.metres, -1)::float8 AS distance_metres,
+  COALESCE(matched.skill_name, '')::text AS matched_skill,
+  (NOT EXISTS (
+    SELECT 1 FROM service_required_skills srs
+    WHERE srs.service_id = job.service_id
+      AND srs.skill_id NOT IN (
+        SELECT ts.skill_id FROM technician_skills ts WHERE ts.technician_id = t.user_id
+      )
+  ))::bool AS holds_required_skills
+FROM technicians t
+JOIN users u ON u.id = t.user_id
+JOIN job     ON job.city = t.city
+LEFT JOIN active_jobs aj ON aj.technician_id = t.user_id
+LEFT JOIN jobs_today jt  ON jt.technician_id = t.user_id
+LEFT JOIN outcomes o     ON o.technician_id = t.user_id
+LEFT JOIN LATERAL (
+  SELECT ST_Distance(job.geog, ST_MakePoint(t.last_lng, t.last_lat)::geography) AS metres
+  WHERE t.last_lat IS NOT NULL AND t.last_lng IS NOT NULL
+) located ON true
+LEFT JOIN LATERAL (
+  SELECT sk.name AS skill_name
+  FROM service_required_skills srs
+  JOIN technician_skills ts ON ts.skill_id = srs.skill_id AND ts.technician_id = t.user_id
+  JOIN skills sk            ON sk.id = srs.skill_id
+  WHERE srs.service_id = job.service_id
+  ORDER BY sk.name
+  LIMIT 1
+) matched ON true
+WHERE t.is_online AND NOT t.on_leave
+ORDER BY (NOT EXISTS (
+    SELECT 1 FROM service_required_skills srs
+    WHERE srs.service_id = job.service_id
+      AND srs.skill_id NOT IN (
+        SELECT ts.skill_id FROM technician_skills ts WHERE ts.technician_id = t.user_id
+      )
+  )) DESC,
+  COALESCE(located.metres, 1e12) ASC,
+  t.acceptance_rate DESC, t.rating DESC, u.name
+LIMIT 10
+`
+
+type AdminAssignCandidatesRow struct {
+	UserID              uuid.UUID
+	Name                string
+	Rating              pgtype.Numeric
+	AcceptanceRate      pgtype.Numeric
+	MaxConcurrentJobs   int32
+	ActiveJobs          int32
+	JobsToday           int32
+	CompletedJobs       int32
+	TerminalJobs        int32
+	DistanceMetres      float64
+	MatchedSkill        string
+	HoldsRequiredSkills bool
+}
+
+// ---------------------------------------------------------------------------
+// Admin rescue-console reads (internal/rescue). Read-only cross-module views —
+// rescue owns no aggregate; every write still goes through the owning service.
+// The rescue console's candidate list: technicians in the booking's city who are online and
+// not on leave, ranked skill-match first, then PostGIS distance (technician's last known
+// location vs the booking address; unknown locations sort last), then acceptance and rating.
+// Busy technicians stay on the list — the console renders the on-job warning rather than
+// hiding a candidate an operator may still want.
+func (q *Queries) AdminAssignCandidates(ctx context.Context, id uuid.UUID) ([]AdminAssignCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, adminAssignCandidates, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminAssignCandidatesRow{}
+	for rows.Next() {
+		var i AdminAssignCandidatesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Name,
+			&i.Rating,
+			&i.AcceptanceRate,
+			&i.MaxConcurrentJobs,
+			&i.ActiveJobs,
+			&i.JobsToday,
+			&i.CompletedJobs,
+			&i.TerminalJobs,
+			&i.DistanceMetres,
+			&i.MatchedSkill,
+			&i.HoldsRequiredSkills,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminCountAdminCompletionsSince = `-- name: AdminCountAdminCompletionsSince :one
+SELECT count(*)::int AS total
+FROM booking_events be
+WHERE be.action = 'VERIFY_COMPLETION'
+  AND be.actor_user_id = $1
+  AND be.created_at >= $2
+`
+
+type AdminCountAdminCompletionsSinceParams struct {
+	ActorUserID *uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
+// How often THIS admin has manually completed bookings recently — the frequency counter the
+// manual-completion screen shows against its 30-minute lock.
+func (q *Queries) AdminCountAdminCompletionsSince(ctx context.Context, arg AdminCountAdminCompletionsSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, adminCountAdminCompletionsSince, arg.ActorUserID, arg.CreatedAt)
+	var total int32
+	err := row.Scan(&total)
+	return total, err
+}
+
+const adminCountBookingsByState = `-- name: AdminCountBookingsByState :many
+SELECT b.state, count(*)::int AS total
+FROM bookings b
+JOIN users u          ON u.id = b.customer_id
+JOIN booking_items bi ON bi.booking_id = b.id
+JOIN services s       ON s.id = bi.service_id
+JOIN addresses a      ON a.id = b.address_id
+WHERE ($1::text IS NULL OR a.city ILIKE $1)
+  AND ($2::text IS NULL OR s.name ILIKE $2)
+  AND ($3::text IS NULL
+       OR u.name  ILIKE $3
+       OR u.phone LIKE  $3
+       OR ($4::text IS NOT NULL
+           AND b.id::text ILIKE $4))
+  AND ($5::timestamptz IS NULL
+       OR COALESCE(b.scheduled_for, b.created_at) >= $5::timestamptz)
+  AND ($6::timestamptz IS NULL
+       OR COALESCE(b.scheduled_for, b.created_at) < $6::timestamptz)
+GROUP BY b.state
+`
+
+type AdminCountBookingsByStateParams struct {
+	Zone            *string
+	ServiceName     *string
+	SearchPattern   *string
+	ReferencePrefix *string
+	SlotFrom        pgtype.Timestamptz
+	SlotTo          pgtype.Timestamptz
+}
+
+type AdminCountBookingsByStateRow struct {
+	State string
+	Total int32
+}
+
+// Per-state totals under the SAME non-state filters as AdminListBookings, so the segment
+// chips and the "Showing X of Y" line stay honest while a filter is applied.
+func (q *Queries) AdminCountBookingsByState(ctx context.Context, arg AdminCountBookingsByStateParams) ([]AdminCountBookingsByStateRow, error) {
+	rows, err := q.db.Query(ctx, adminCountBookingsByState,
+		arg.Zone,
+		arg.ServiceName,
+		arg.SearchPattern,
+		arg.ReferencePrefix,
+		arg.SlotFrom,
+		arg.SlotTo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminCountBookingsByStateRow{}
+	for rows.Next() {
+		var i AdminCountBookingsByStateRow
+		if err := rows.Scan(&i.State, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminCountTechnicianCompletionsSince = `-- name: AdminCountTechnicianCompletionsSince :one
+SELECT count(*)::int AS total
+FROM booking_events be
+JOIN bookings b ON b.id = be.booking_id
+WHERE be.action = 'VERIFY_COMPLETION'
+  AND b.technician_id = $1
+  AND be.created_at >= $2
+`
+
+type AdminCountTechnicianCompletionsSinceParams struct {
+	TechnicianID *uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+}
+
+// How many completions this booking's technician has accumulated recently — the other
+// frequency counter behind a manual completion.
+func (q *Queries) AdminCountTechnicianCompletionsSince(ctx context.Context, arg AdminCountTechnicianCompletionsSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, adminCountTechnicianCompletionsSince, arg.TechnicianID, arg.CreatedAt)
+	var total int32
+	err := row.Scan(&total)
+	return total, err
+}
+
+const adminGetBooking = `-- name: AdminGetBooking :one
+SELECT
+  b.id, b.order_id, b.state, b.version, b.created_at, b.scheduled_for,
+  b.quoted_total_paise, b.technician_id,
+  u.name  AS customer_name,
+  u.phone AS customer_phone,
+  u.created_at AS customer_since,
+  (SELECT count(*) FROM bookings other WHERE other.customer_id = b.customer_id)::int AS customer_booking_count,
+  s.name AS service_name,
+  a.line1, a.city, a.pincode,
+  tu.name AS technician_name,
+  tech.rating AS technician_rating
+FROM bookings b
+JOIN users u          ON u.id = b.customer_id
+JOIN booking_items bi ON bi.booking_id = b.id
+JOIN services s       ON s.id = bi.service_id
+JOIN addresses a      ON a.id = b.address_id
+LEFT JOIN users tu         ON tu.id = b.technician_id
+LEFT JOIN technicians tech ON tech.user_id = b.technician_id
+WHERE b.id = $1
+`
+
+type AdminGetBookingRow struct {
+	ID                   uuid.UUID
+	OrderID              uuid.UUID
+	State                string
+	Version              int64
+	CreatedAt            pgtype.Timestamptz
+	ScheduledFor         pgtype.Timestamptz
+	QuotedTotalPaise     money.Money
+	TechnicianID         *uuid.UUID
+	CustomerName         string
+	CustomerPhone        string
+	CustomerSince        pgtype.Timestamptz
+	CustomerBookingCount int32
+	ServiceName          string
+	Line1                string
+	City                 string
+	Pincode              string
+	TechnicianName       *string
+	TechnicianRating     pgtype.Numeric
+}
+
+// The full record behind the console's booking detail screen, joined for display: the
+// customer (with their booking count and join date), the service, the address, and the
+// assigned technician when there is one.
+func (q *Queries) AdminGetBooking(ctx context.Context, id uuid.UUID) (AdminGetBookingRow, error) {
+	row := q.db.QueryRow(ctx, adminGetBooking, id)
+	var i AdminGetBookingRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.State,
+		&i.Version,
+		&i.CreatedAt,
+		&i.ScheduledFor,
+		&i.QuotedTotalPaise,
+		&i.TechnicianID,
+		&i.CustomerName,
+		&i.CustomerPhone,
+		&i.CustomerSince,
+		&i.CustomerBookingCount,
+		&i.ServiceName,
+		&i.Line1,
+		&i.City,
+		&i.Pincode,
+		&i.TechnicianName,
+		&i.TechnicianRating,
+	)
+	return i, err
+}
+
+const adminGetBookingTimeline = `-- name: AdminGetBookingTimeline :many
+SELECT
+  be.id, be.action, be.from_state, be.to_state, be.created_at,
+  actor.name AS actor_name,
+  actor.role AS actor_role
+FROM booking_events be
+LEFT JOIN users actor ON actor.id = be.actor_user_id
+WHERE be.booking_id = $1
+ORDER BY be.created_at, be.id
+`
+
+type AdminGetBookingTimelineRow struct {
+	ID        uuid.UUID
+	Action    string
+	FromState string
+	ToState   string
+	CreatedAt pgtype.Timestamptz
+	ActorName *string
+	ActorRole *string
+}
+
+// Every transition a booking has been through, oldest first, with the actor named where a
+// human drove it — the console's dispatch timeline.
+func (q *Queries) AdminGetBookingTimeline(ctx context.Context, bookingID uuid.UUID) ([]AdminGetBookingTimelineRow, error) {
+	rows, err := q.db.Query(ctx, adminGetBookingTimeline, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminGetBookingTimelineRow{}
+	for rows.Next() {
+		var i AdminGetBookingTimelineRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Action,
+			&i.FromState,
+			&i.ToState,
+			&i.CreatedAt,
+			&i.ActorName,
+			&i.ActorRole,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminListBookings = `-- name: AdminListBookings :many
+SELECT
+  b.id, b.state, b.scheduled_for, b.created_at, b.quoted_total_paise,
+  u.name  AS customer_name,
+  u.phone AS customer_phone,
+  s.name  AS service_name,
+  a.city,
+  tu.name AS technician_name,
+  COALESCE(
+    (SELECT max(be.created_at) FROM booking_events be
+      WHERE be.booking_id = b.id AND be.to_state = b.state),
+    b.created_at
+  )::timestamptz AS state_since,
+  r.rating AS review_rating
+FROM bookings b
+JOIN users u          ON u.id = b.customer_id
+JOIN booking_items bi ON bi.booking_id = b.id
+JOIN services s       ON s.id = bi.service_id
+JOIN addresses a      ON a.id = b.address_id
+LEFT JOIN users tu    ON tu.id = b.technician_id
+LEFT JOIN reviews r   ON r.booking_id = b.id
+WHERE b.state = ANY($1::text[])
+  AND ($2::text IS NULL OR a.city ILIKE $2)
+  AND ($3::text IS NULL OR s.name ILIKE $3)
+  AND ($4::text IS NULL
+       OR u.name  ILIKE $4
+       OR u.phone LIKE  $4
+       OR ($5::text IS NOT NULL
+           AND b.id::text ILIKE $5))
+  AND ($6::timestamptz IS NULL
+       OR COALESCE(b.scheduled_for, b.created_at) >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL
+       OR COALESCE(b.scheduled_for, b.created_at) < $7::timestamptz)
+  AND ($8::timestamptz IS NULL
+       OR b.created_at < $8::timestamptz
+       OR (b.created_at = $8::timestamptz
+           AND b.id < $9::uuid))
+ORDER BY b.created_at DESC, b.id DESC
+LIMIT $10::int
+`
+
+type AdminListBookingsParams struct {
+	States          []string
+	Zone            *string
+	ServiceName     *string
+	SearchPattern   *string
+	ReferencePrefix *string
+	SlotFrom        pgtype.Timestamptz
+	SlotTo          pgtype.Timestamptz
+	CursorCreatedAt pgtype.Timestamptz
+	CursorID        *uuid.UUID
+	RowLimit        int32
+}
+
+type AdminListBookingsRow struct {
+	ID               uuid.UUID
+	State            string
+	ScheduledFor     pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	QuotedTotalPaise money.Money
+	CustomerName     string
+	CustomerPhone    string
+	ServiceName      string
+	City             string
+	TechnicianName   *string
+	StateSince       pgtype.Timestamptz
+	ReviewRating     *int32
+}
+
+// The admin console's booking list: filtered by state set, zone (city), service name, a
+// free-text search (customer name, phone, or the booking reference — the id's hex prefix),
+// and slot bounds; keyset-paginated newest-created first. state_since is when the booking
+// entered its current state (drives the "unassigned for 12m" style row notes); the review
+// join surfaces the rating a completed job earned.
+func (q *Queries) AdminListBookings(ctx context.Context, arg AdminListBookingsParams) ([]AdminListBookingsRow, error) {
+	rows, err := q.db.Query(ctx, adminListBookings,
+		arg.States,
+		arg.Zone,
+		arg.ServiceName,
+		arg.SearchPattern,
+		arg.ReferencePrefix,
+		arg.SlotFrom,
+		arg.SlotTo,
+		arg.CursorCreatedAt,
+		arg.CursorID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListBookingsRow{}
+	for rows.Next() {
+		var i AdminListBookingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.ScheduledFor,
+			&i.CreatedAt,
+			&i.QuotedTotalPaise,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.ServiceName,
+			&i.City,
+			&i.TechnicianName,
+			&i.StateSince,
+			&i.ReviewRating,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminListRedispatchEvents = `-- name: AdminListRedispatchEvents :many
+SELECT be.meta, be.created_at
+FROM booking_events be
+WHERE be.booking_id = $1
+  AND be.meta -> 'redispatch' IS NOT NULL
+ORDER BY be.created_at, be.id
+`
+
+type AdminListRedispatchEventsRow struct {
+	Meta      []byte
+	CreatedAt pgtype.Timestamptz
+}
+
+// The recorded parameter sets of every admin redispatch — booking_events rows whose meta
+// carries the redispatch object. These are the console's dispatch rounds until the
+// automated engine records rounds of its own.
+func (q *Queries) AdminListRedispatchEvents(ctx context.Context, bookingID uuid.UUID) ([]AdminListRedispatchEventsRow, error) {
+	rows, err := q.db.Query(ctx, adminListRedispatchEvents, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListRedispatchEventsRow{}
+	for rows.Next() {
+		var i AdminListRedispatchEventsRow
+		if err := rows.Scan(&i.Meta, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminListWorkPhotoIDs = `-- name: AdminListWorkPhotoIDs :many
+SELECT id
+FROM work_photos
+WHERE booking_id = $1
+ORDER BY created_at, id
+`
+
+// The work-photo evidence recorded for a booking (verification owns the writes; this is a
+// read-only evidence listing for the manual-completion screen).
+func (q *Queries) AdminListWorkPhotoIDs(ctx context.Context, bookingID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, adminListWorkPhotoIDs, bookingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const applyBookingTransition = `-- name: ApplyBookingTransition :execrows
 UPDATE bookings
    SET state         = $1,
-       technician_id = COALESCE($2, technician_id),
+       -- A booking that is searching or escalated has no technician by definition — undoing an
+       -- assign (ESCALATE) or re-running the search must not leave a ghost assignment behind.
+       technician_id = CASE
+                         WHEN $1 IN ('SEARCHING', 'ESCALATED')
+                           THEN NULL
+                         ELSE COALESCE($2, technician_id)
+                       END,
        version       = version + 1,
        updated_at    = now()
  WHERE id = $3 AND version = $4

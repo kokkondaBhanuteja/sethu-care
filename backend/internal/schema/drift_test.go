@@ -25,6 +25,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/adminaccount"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/gateway"
@@ -32,6 +34,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
@@ -45,6 +48,8 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		want   []string
 	}{
 		{"users", "role", toStrings(identity.AllRoles())},
+		{"admin_devices", "device_type", toStrings(adminaccount.AllDeviceTypes())},
+		{"admin_settings", "appearance", toStrings(adminaccount.AllAppearanceModes())},
 		{"services", "assignment_mode", toStrings(catalog.AllAssignmentModes())},
 		{"question_defs", "kind", toStrings(catalog.AllQuestionKinds())},
 		{"orders", "status", toStrings(order.AllStatuses())},
@@ -56,6 +61,15 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"notification_log", "channel", toStrings(notifications.AllChannels())},
 		{"audit_logs", "actor_kind", toStrings(audit.AllActorKinds())},
 		{"payment_gateway_events", "status", toStrings(gateway.AllStatuses())},
+		{"alerts", "kind", toStrings(alert.AllKinds())},
+		{"alerts", "severity", toStrings(alert.AllSeverities())},
+		{"alerts", "subject_kind", toStrings(alert.AllSubjectKinds())},
+		{"provider_admin_states", "standing", toStrings(providerops.AllStandings())},
+		{"provider_admin_states", "reason_code", toStrings(providerops.AllSuspendReasons())},
+		{"provider_applications", "status", toStrings(providerops.AllApplicationStatuses())},
+		{"provider_applications", "decision_reason_code", toStrings(providerops.AllRejectReasons())},
+		{"provider_application_documents", "document_type", toStrings(providerops.AllDocumentTypes())},
+		{"provider_application_documents", "validation", toStrings(providerops.AllDocumentValidations())},
 	}
 
 	for _, tc := range cases {
