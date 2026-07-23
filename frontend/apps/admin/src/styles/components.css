@@ -315,7 +315,9 @@
      Edge-to-edge, solid, lifted by elevation instead of a hairline, and the
      active destination carries the Material pill indicator behind its icon. */
   :root[data-platform="android"] .screen--tabbed .screen__scroll {
-    padding-bottom: var(--s3);
+    /* Clears the native Material BottomNavigationView overlay (or the CSS bar when the native
+       plugin is absent) — either way the last row never hides behind the bar. */
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s4));
   }
   :root[data-platform="android"] .tabbar {
     background: var(--surface);

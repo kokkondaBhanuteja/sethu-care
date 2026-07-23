@@ -9,9 +9,10 @@ export interface NativeTab {
 }
 
 /**
- * The native UITabBar bridge (implemented in ios/App/App/AppDelegate.swift). It exists ONLY in the
- * iOS WebView build, where iOS 26 draws the bar with genuine Liquid Glass — a material CSS cannot
- * reach. Everywhere else (Android, browser, E2E) the plugin is absent and the web tab bar renders.
+ * The native bottom-nav bridge — a real UITabBar on iOS (genuine Liquid Glass, in
+ * ios/App/App/AppDelegate.swift) and a real Material 3 BottomNavigationView on Android (in
+ * android/.../com/sethucare/tabbar/NativeTabBarPlugin.kt). Both are materials CSS cannot reach. In
+ * the browser and E2E the plugin is absent and the web tab bar renders instead.
  */
 export interface NativeTabBarPlugin {
   configure(options: { tabs: NativeTab[]; activeId?: string }): Promise<void>;
@@ -27,7 +28,10 @@ export interface NativeTabBarPlugin {
 
 export const nativeTabBar = registerPlugin<NativeTabBarPlugin>("NativeTabBar");
 
-/** True only inside the iOS native app, where the plugin is registered. */
+/** True inside either native app (iOS or Android), where the plugin is registered. */
 export function isNativeTabBarAvailable(): boolean {
-  return Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("NativeTabBar");
+  const platform = Capacitor.getPlatform();
+  return (
+    (platform === "ios" || platform === "android") && Capacitor.isPluginAvailable("NativeTabBar")
+  );
 }

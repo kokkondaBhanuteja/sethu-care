@@ -1,5 +1,15 @@
 package in.sethucare.admin;
 
-import com.getcapacitor.BridgeActivity;
+import android.os.Bundle;
 
-public class MainActivity extends BridgeActivity {}
+import com.getcapacitor.BridgeActivity;
+import com.sethucare.tabbar.NativeTabBarPlugin;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        // Register the in-app native bottom-nav plugin before the bridge loads.
+        registerPlugin(NativeTabBarPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}

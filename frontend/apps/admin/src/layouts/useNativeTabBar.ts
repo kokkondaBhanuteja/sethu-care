@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { Capacitor } from "@capacitor/core";
 import { useTranslation } from "@sethu/i18n";
 
 import { isNativeTabBarAvailable, nativeTabBar } from "../lib/nativeTabBar";
@@ -7,14 +8,28 @@ import { useShellCounters } from "../queries/useShellCounters";
 import { tabForPath } from "../routes/routes.constants";
 import { MOBILE_TABS } from "./navigation.constants";
 
-/** SF Symbol per tab — the native counterpart of each tab's lucide glyph. */
-const TAB_SYMBOLS: Record<string, string> = {
+/** iOS SF Symbol names — the native counterpart of each tab's lucide glyph. */
+const IOS_SYMBOLS: Record<string, string> = {
   live: "waveform.path.ecg",
   bookings: "list.clipboard",
   providers: "person.2.fill",
   alerts: "bell.fill",
   more: "ellipsis",
 };
+
+/** Android drawable resource names (res/drawable/ic_tab_*.xml). */
+const ANDROID_DRAWABLES: Record<string, string> = {
+  live: "ic_tab_live",
+  bookings: "ic_tab_bookings",
+  providers: "ic_tab_providers",
+  alerts: "ic_tab_alerts",
+  more: "ic_tab_more",
+};
+
+function iconForTab(tab: string): string {
+  const set = Capacitor.getPlatform() === "android" ? ANDROID_DRAWABLES : IOS_SYMBOLS;
+  return set[tab] ?? "";
+}
 
 function badgeValue(count: number): string {
   if (count <= 0) return "";
@@ -41,7 +56,7 @@ export function useNativeTabBar(isTask: boolean): void {
     const tabs = MOBILE_TABS.map((tab) => ({
       id: tab.tab,
       title: t(tab.labelKey),
-      icon: TAB_SYMBOLS[tab.tab] ?? "circle",
+      icon: iconForTab(tab.tab),
       badge: tab.badge ? badgeValue(counters[tab.badge]) : "",
     }));
     void nativeTabBar.configure({ tabs, activeId: activeTab ?? undefined });
