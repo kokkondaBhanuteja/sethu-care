@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router";
 
+import { cx } from "../lib/cx";
 import { ToastHost } from "../components/ui/ToastHost";
 import { isFullScreenTask } from "../routes/routes.constants";
 import { TabBar } from "./TabBar";
@@ -21,7 +22,9 @@ export function MobileShell() {
   const isTask = isFullScreenTask(pathname);
 
   return (
-    <div className="screen">
+    // `screen--tabbed` tells the CSS a tab bar is present, so the iOS Liquid Glass bar can float
+    // over the content (with the scroll region padded to clear it) rather than sit in the flow.
+    <div className={cx("screen", !isTask && "screen--tabbed")}>
       <Outlet />
       {isTask ? null : <TabBar />}
       <ToastHost aboveActionBar={isTask} />

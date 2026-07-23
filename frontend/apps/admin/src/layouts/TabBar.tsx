@@ -34,7 +34,11 @@ export function TabBar() {
             aria-current={isActive ? "page" : undefined}
             className={cx("tabbar__tab", isActive && "is-active")}
           >
-            <Icon glyph={tab.icon} size="lg" />
+            {/* The icon gets its own box so Android can draw the Material 3 active-state pill
+                behind it; iOS and web leave the box transparent. */}
+            <span className="tabbar__icon">
+              <Icon glyph={tab.icon} size="lg" />
+            </span>
             <span className="tabbar__label">{label}</span>
             {/* Positioned against .tabbar__tab itself, so no wrapper may sit between them. */}
             {count > 0 ? (

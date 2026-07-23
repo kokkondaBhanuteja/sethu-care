@@ -273,6 +273,72 @@
   .tabbar__tab.is-active .tabbar__label {
     font-weight: 600;
   }
+  .tabbar__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* =========================================================================
+     PLATFORM-NATIVE TAB BARS. The base rules above are the neutral "web" bar
+     the browser dev server and the E2E bundles keep (data-platform="web"), so
+     the visual baseline the responsive specs assert against never moves. The
+     native WebViews get their platform's real chrome, keyed off
+     <html data-platform> (set once at boot in lib/platform.ts).
+     ========================================================================= */
+
+  /* ---- iOS 26: the floating Liquid Glass bar --------------------------------
+     A translucent, blurred pill that floats inset from the edges with the
+     content scrolling UNDER it. The scroll region gains bottom room so the last
+     row clears the glass, and the bar sits above the home indicator. */
+  :root[data-platform="ios"] .screen--tabbed .screen__scroll {
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s8));
+  }
+  :root[data-platform="ios"] .tabbar {
+    position: absolute;
+    left: var(--s3);
+    right: var(--s3);
+    bottom: calc(var(--safe-bottom) + var(--s2));
+    height: var(--tabbar-h);
+    padding-bottom: 0;
+    border: 1px solid rgb(16 24 40 / 0.06);
+    border-radius: var(--r-full);
+    background: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow:
+      0 8px 30px rgb(16 24 40 / 0.14),
+      0 1px 2px rgb(16 24 40 / 0.08);
+  }
+
+  /* ---- Android: the Material 3 bottom bar -----------------------------------
+     Edge-to-edge, solid, lifted by elevation instead of a hairline, and the
+     active destination carries the Material pill indicator behind its icon. */
+  :root[data-platform="android"] .screen--tabbed .screen__scroll {
+    padding-bottom: var(--s3);
+  }
+  :root[data-platform="android"] .tabbar {
+    background: var(--surface);
+    border-top: 0;
+    box-shadow:
+      0 -1px 3px rgb(16 24 40 / 0.08),
+      0 -6px 16px rgb(16 24 40 / 0.05);
+  }
+  :root[data-platform="android"] .tabbar__icon {
+    width: 40px;
+    height: 26px;
+    border-radius: var(--r-full);
+    transition:
+      background-color 120ms ease,
+      width 120ms ease;
+  }
+  :root[data-platform="android"] .tabbar__tab.is-active .tabbar__icon {
+    background: var(--tint-selected);
+    width: 56px;
+  }
+  :root[data-platform="android"] .tabbar__tab.is-active {
+    color: var(--brand);
+  }
 
   /* Red count badge riding the tab icon. */
   .tabbar__badge {
@@ -1758,6 +1824,10 @@
     flex-direction: column;
     background: var(--canvas);
     padding-top: var(--safe-top);
+    /* Landscape curved-corner insets. In portrait these are 0, so this is free on a phone held
+       upright and correct the moment it is turned — content never sits under the rounded edge. */
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
   }
 
   .screen__scroll {

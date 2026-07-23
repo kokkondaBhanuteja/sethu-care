@@ -8,9 +8,14 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 
 import App from "./App";
 import { env } from "./lib/env";
+import { stampPlatform } from "./lib/platform";
 import { createQueryClient } from "./lib/query/queryClient";
 import { showToast, TOAST_TONES } from "./lib/toast/toastStore";
 import "./index.css";
+
+// Stamp <html data-platform> before first paint so the native chrome (iOS Liquid Glass tab bar,
+// Android Material bar) is correct on the very first frame — no flash of the neutral web bar.
+stampPlatform();
 
 // One-time boot wiring: API base URL, bearer token from the session store, i18n at the
 // browser/WebView language, and the query client with its mutation-error → toast bridge.

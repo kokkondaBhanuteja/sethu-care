@@ -285,9 +285,15 @@
   --focus-offset: 2px;
 
   /* Native WebView safe areas (viewport-fit=cover), resolved once here so no
-     shell hardcodes env() and no bare element selector leaks padding. */
+     shell hardcodes env() and no bare element selector leaks padding. All four
+     sides: the Dynamic Island / notch pushes `top`, the home indicator pushes
+     `bottom`, and in landscape the curved corners push `left`/`right` — without
+     the horizontal pair a pre-auth screen (rendered outside the shell) bleeds
+     its fields to the very edge. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 @layer base {
