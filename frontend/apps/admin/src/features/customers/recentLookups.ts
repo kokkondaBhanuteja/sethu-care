@@ -9,12 +9,14 @@ export interface RecentLookup {
 }
 
 function isRecentLookup(value: unknown): value is RecentLookup {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  // Check the field TYPES, not just their presence — a corrupt/legacy payload must be dropped, not
+  // cast through and rendered as "[object Object]".
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    "name" in value &&
-    "maskedPhone" in value
+    typeof candidate.id === "string" &&
+    typeof candidate.name === "string" &&
+    typeof candidate.maskedPhone === "string"
   );
 }
 

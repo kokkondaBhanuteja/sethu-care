@@ -45,8 +45,9 @@ export function useCustomerProfile(customerId: string): UseCustomerProfileResult
     queryFn: ({ signal }) => fetchCustomerProfile(customerId, signal),
   });
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: CUSTOMER_QUERY_KEYS.profile(customerId) });
+  // Invalidate the whole customers scope, not just this profile: blocking flips the status and adds
+  // a flag that the lookup row also shows, so a cached search must not keep rendering the old state.
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["customers"] });
 
   const noteMutation = useMutation({
     mutationFn: (text: string) => addCustomerNote(customerId, author, text),
@@ -88,7 +89,14 @@ export function useCustomerProfile(customerId: string): UseCustomerProfileResult
     query,
     creditStepUp,
     blockStepUp,
-    isMutating: noteMutation.isPending || creditMutation.isPending || blockMutation.isPending,
+    // `isChallenging` is included so the dialog's submit disables while the step-up modal is up —
+    // a second submit would overwrite the pending `useStepUp` resolver and hang the first request.
+    isMutating:
+      noteMutation.isPending ||
+      creditMutation.isPending ||
+      blockMutation.isPending ||
+      creditStepUp.isChallenging ||
+      blockStepUp.isChallenging,
     addNote: async (text: string) => {
       await noteMutation.mutateAsync(text);
     },

@@ -31,8 +31,10 @@ export function useTicketDetail(ticketId: string): UseTicketDetailResult {
     queryFn: ({ signal }) => fetchTicketDetail(ticketId, signal),
   });
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: TICKET_QUERY_KEYS.detail(ticketId) });
+  // Invalidate the whole tickets scope, not just this detail: resolving / reopening moves the
+  // ticket between segments and shifts the counts, and a reply changes the queue's last-message
+  // preview — the list and the counts must not go stale behind the detail.
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["tickets"] });
 
   const replyMutation = useMutation({
     mutationFn: (input: ReplyInput) => replyToTicket(input, author),
@@ -66,7 +68,13 @@ export function useTicketDetail(ticketId: string): UseTicketDetailResult {
       await resolveMutation.mutateAsync({ ticketId, reasonCode });
     },
     reopen: async () => {
-      await reopenMutation.mutateAsync();
+      // Fired straight from a button (not awaited by a form), so swallow the rejection here — the
+      // failure toast is raised centrally by the mutation cache — rather than leak an unhandled one.
+      try {
+        await reopenMutation.mutateAsync();
+      } catch {
+        /* central mutation-cache toast */
+      }
     },
   };
 }

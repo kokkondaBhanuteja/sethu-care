@@ -59,7 +59,7 @@ export async function fetchTicketsMock(
   );
 }
 
-/** Per-segment open counts for the segment switch (Resolved is not counted — it is the archive). */
+/** The count for each segment, so the Open / Pending / Resolved switch can label every tab. */
 export async function fetchTicketCountsMock(): Promise<Record<TicketSegment, number>> {
   return mockRead(() => {
     const counts = {
