@@ -20,9 +20,11 @@ export interface ComingSoonStateProps {
 }
 
 /**
- * Section G of the approved designs — Customers, Tickets, Refunds, Analytics — is marked
- * "Fast-follow (v1.1): ships after A–F is approved". The routes and navigation entries exist now so
- * deep links and the sidebar are complete; the screens land next.
+ * The placeholder for a routed-but-not-yet-built section. Customers, Tickets and Analytics have
+ * shipped; this now backs only the Finance & config screens (Services, Pricing, Reports, Platform
+ * settings) that the route table names but no artifact draws yet — they need design before
+ * engineering (docs/admin-console-status.md), so the copy promises no version, only that they are
+ * on the way.
  */
 export function ComingSoonState({ section, interim }: ComingSoonStateProps) {
   const { t } = useTranslation("adminShell");

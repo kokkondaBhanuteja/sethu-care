@@ -29,7 +29,7 @@ for (const route of ALL_ROUTES) {
     }
 
     // Exact, because several routes carry both a topbar title and a state heading that begins with
-    // it ("Pricing rules" above "Pricing rules — Coming in v1.1"), and a substring match would be
+    // it ("Pricing rules" above "Pricing rules — Coming soon"), and a substring match would be
     // satisfied by either. A RegExp expectation matches on its own terms (`exact` is meaningless
     // for a RegExp name).
     const name =

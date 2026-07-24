@@ -101,8 +101,8 @@ export const ROUTE_EXPECTATIONS: Readonly<Record<string, RouteExpectation>> = {
   // Desktop has no More menu — the always-visible sidebar is its equivalent, so /more lands on the
   // one destination the sidebar does not name (pages/MoreMenuPage.tsx).
   [ROUTES.more]: { url: ROUTES.more, heading: "Profile", redirectsTo: ROUTES.profile },
-  // W2 (audit finding 3): the v1.1 placeholders now render inside the standard page frame, so
-  // the page heading is the Topbar h1 (the section name) — the "… — Coming in v1.1" line is the
+  // W2 (audit finding 3): the not-yet-built placeholders render inside the standard page frame, so
+  // the page heading is the Topbar h1 (the section name) — the "… — Coming soon" line is the
   // EmptyState's h3 below it. Exact matching keeps the two apart.
   [ROUTES.customers]: { url: ROUTES.customers, heading: "Customers" },
   [ROUTE_PATTERNS.customerDetail]: {
