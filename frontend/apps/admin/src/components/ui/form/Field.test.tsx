@@ -163,47 +163,53 @@ describe("SelectInput", () => {
     { value: "duplicate", label: "Duplicate booking", disabled: true },
   ];
 
-  it("is a real select, keyboard- and screen-reader-complete without reimplementation", async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
+  it("is the design-system dropdown (a labelled combobox), not a native select", () => {
     render(
-      <SelectInput label="Reason code" options={REASONS} defaultValue="" onChange={onChange} />,
+      <SelectInput
+        label="Reason code"
+        options={REASONS}
+        value="customer_request"
+        onValueChange={() => {}}
+      />,
     );
 
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Reason code" }),
-      "customer_request",
-    );
-
-    expect(onChange).toHaveBeenCalled();
+    // Radix renders a combobox trigger; the option list mounts on open (ui-web Select's own tests
+    // cover opening and selection). The adapter's job is the label, the shown value and the wiring.
+    const trigger = screen.getByRole("combobox", { name: "Reason code" });
+    expect(trigger.tagName).not.toBe("SELECT");
+    expect(trigger).toHaveTextContent("Customer request");
   });
 
-  it("offers a disabled placeholder, so a reason-code picker never defaults to a real reason", () => {
+  it("rests on the placeholder until a reason is chosen, never a real reason", () => {
     render(
       <SelectInput
         label="Reason code"
         options={REASONS}
         placeholder="Select a reason"
-        defaultValue=""
+        value=""
+        onValueChange={() => {}}
       />,
     );
 
-    expect(screen.getByRole("option", { name: "Select a reason" })).toBeDisabled();
-  });
-
-  it("carries a per-option disabled state through to the DOM", () => {
-    render(<SelectInput label="Reason code" options={REASONS} defaultValue="" />);
-
-    expect(screen.getByRole("option", { name: "Duplicate booking" })).toBeDisabled();
-    expect(screen.getByRole("option", { name: "Provider no-show" })).toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Reason code" })).toHaveTextContent(
+      "Select a reason",
+    );
   });
 
   it("wires its error the same way every other control does", () => {
-    render(<SelectInput label="Reason code" options={REASONS} error="Pick a reason." />);
+    render(
+      <SelectInput
+        label="Reason code"
+        options={REASONS}
+        value=""
+        onValueChange={() => {}}
+        error="Pick a reason."
+      />,
+    );
 
-    const select = screen.getByRole("combobox", { name: "Reason code" });
-    expect(select).toHaveAttribute("aria-invalid", "true");
-    expect(select).toHaveAccessibleDescription("Pick a reason.");
+    const trigger = screen.getByRole("combobox", { name: "Reason code" });
+    expect(trigger).toHaveAttribute("aria-invalid", "true");
+    expect(trigger).toHaveAccessibleDescription("Pick a reason.");
   });
 });
 

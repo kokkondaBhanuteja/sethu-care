@@ -774,6 +774,39 @@
     border-color: var(--danger);
   }
 
+  /* A thin, self-effacing scrollbar for the persistent scroll regions (the sidebar
+     rail above all). Without it, a rail whose nav overflows a short viewport shows
+     the platform's classic scrollbar — on Windows that means chunky ▲▼ arrow
+     buttons crammed into the 64px collapsed rail, which reads as broken chrome.
+     Styling the ::-webkit-scrollbar replaces that with a rounded thumb and no
+     buttons; `scrollbar-width/color` do the same for Firefox. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  /* Only in the COLLAPSED icon rail: reserve the scrollbar's width on BOTH edges so the scrolling
+     nav icons stay on the same centre line as the header's collapse toggle (which never scrolls). A
+     classic Windows scrollbar otherwise steals width from the content alone and nudges the centred
+     icons off that line. Left out of the expanded rail on purpose — there the rows are left-aligned,
+     so a symmetric gutter would only push them away from the header logo. */
+  [data-collapsed] .scroll-thin {
+    scrollbar-gutter: stable both-edges;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: var(--r-full);
+  }
+  .scroll-thin::-webkit-scrollbar-thumb:hover {
+    background: var(--text-3);
+  }
+
   .textarea {
     min-height: 96px;
     padding: var(--s3);

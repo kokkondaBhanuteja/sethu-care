@@ -1,6 +1,7 @@
 import { Download, Landmark } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 
+import { PageMain } from "../../layouts/PageMain";
 import { Topbar } from "../../layouts/Topbar";
 import { QueryBoundary } from "../../components/states/QueryBoundary";
 import { Button } from "../../components/ui/Button";
@@ -26,7 +27,7 @@ export function PayoutsScreen() {
     <>
       <Topbar title={t("payouts.title")} />
 
-      <main className="main">
+      <PageMain>
         <QueryBoundary
           query={query}
           skeleton={<SkeletonList rows={8} label={t("payouts.loading")} />}
@@ -87,7 +88,7 @@ export function PayoutsScreen() {
             </>
           )}
         </QueryBoundary>
-      </main>
+      </PageMain>
     </>
   );
 }

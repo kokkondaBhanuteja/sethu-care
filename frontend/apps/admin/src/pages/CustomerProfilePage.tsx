@@ -1,22 +1,16 @@
-import { useTranslation } from "@sethu/i18n";
+import { useParams } from "react-router";
 
-import { ComingSoonState } from "../components/ui/states/ComingSoonState";
-import { PageFrame } from "../layouts/PageFrame";
-import { ROUTES } from "../routes/routes.constants";
+import { useIsDesktop } from "../hooks/useBreakpoint";
+import { CustomerProfileDesktop } from "../features/customers/CustomerProfile.desktop";
+import { CustomerProfileMobile } from "../features/customers/CustomerProfile.mobile";
 
-/** Route target. Replaced by the feature implementation — see the feature folder's CLAUDE.md. */
+/** `/customers/:customerId` — Customer Profile (spec §6.24). Full context for a support call: the
+ *  record and its Call / Note / Credit / Block actions. */
 export default function CustomerProfilePage() {
-  const { t } = useTranslation("adminShell");
-  return (
-    <PageFrame title={t("nav.customers")}>
-      <ComingSoonState
-        section={t("nav.customers")}
-        interim={{
-          hint: t("state.customersHint"),
-          linkLabel: t("state.customersHintAction"),
-          to: ROUTES.bookings,
-        }}
-      />
-    </PageFrame>
+  const { customerId = "" } = useParams();
+  return useIsDesktop() ? (
+    <CustomerProfileDesktop customerId={customerId} />
+  ) : (
+    <CustomerProfileMobile customerId={customerId} />
   );
 }

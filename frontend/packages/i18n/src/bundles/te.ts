@@ -14,7 +14,10 @@ import adminProviders from "../../locales/te/features/admin-providers.json";
 import adminAlerts from "../../locales/te/features/admin-alerts.json";
 import adminMap from "../../locales/te/features/admin-map.json";
 import adminAudit from "../../locales/te/features/admin-audit.json";
+import adminAnalytics from "../../locales/te/features/admin-analytics.json";
+import adminCustomers from "../../locales/te/features/admin-customers.json";
 import adminSettings from "../../locales/te/features/admin-settings.json";
+import adminTickets from "../../locales/te/features/admin-tickets.json";
 
 export const te = {
   common,
@@ -30,5 +33,8 @@ export const te = {
   adminAlerts,
   adminMap,
   adminAudit,
+  adminAnalytics,
+  adminCustomers,
   adminSettings,
+  adminTickets,
 } as const;

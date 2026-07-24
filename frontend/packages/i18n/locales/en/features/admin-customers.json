@@ -1,0 +1,117 @@
+{
+  "lookup": {
+    "title": "Customers",
+    "placeholder": "Search by phone, name, or booking ID",
+    "searchLabel": "Search customers",
+    "searching": "Searching",
+    "recent": "Recent lookups",
+    "idleTitle": "Find a customer",
+    "idleBody": "Search by phone, name, email, or booking ID to open a customer's record.",
+    "noResultsTitle": "No customers found",
+    "noResultsBody": "Try a phone number, an exact name, or a booking reference like #B-8804.",
+    "bookingsSince": "{{count}} bookings · joined {{date}}"
+  },
+  "status": {
+    "active": "Active",
+    "blocked": "Blocked"
+  },
+  "header": {
+    "reveal": "Reveal",
+    "hide": "Hide",
+    "joined": "Joined {{date}}"
+  },
+  "flags": {
+    "blocked": "Blocked",
+    "vip": "VIP",
+    "highCancellation": "High cancellation",
+    "repeatedRefunds": "Repeated refunds",
+    "multipleComplaints": "Multiple complaints",
+    "paymentFailures": "Payment failures"
+  },
+  "actions": {
+    "call": "Call",
+    "message": "Message",
+    "addNote": "Add note",
+    "grantCredit": "Grant credit",
+    "block": "Block",
+    "calling": "Connecting a masked call to {{name}}…",
+    "messaging": "Opening a masked message to {{name}}…"
+  },
+  "stats": {
+    "title": "Lifetime",
+    "totalBookings": "Total bookings",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "cancellationRate": "Cancellation rate",
+    "lifetimeValue": "Lifetime value",
+    "avgRating": "Avg rating given"
+  },
+  "bookings": {
+    "title": "Booking history",
+    "empty": "No bookings yet."
+  },
+  "wallet": {
+    "title": "Wallet & credits",
+    "caption": "Available balance"
+  },
+  "addresses": {
+    "title": "Saved addresses",
+    "empty": "No saved addresses."
+  },
+  "payments": {
+    "title": "Payment methods",
+    "empty": "No saved payment methods.",
+    "default": "Default"
+  },
+  "tickets": {
+    "title": "Support tickets",
+    "empty": "No support tickets."
+  },
+  "notes": {
+    "title": "Flags & notes",
+    "add": "Add note",
+    "empty": "No internal notes yet.",
+    "dialogTitle": "Add an internal note",
+    "dialogSubtitle": "Visible to admins only — the customer never sees this.",
+    "label": "Note",
+    "save": "Save note",
+    "added": "Note added",
+    "defaultAuthor": "Admin"
+  },
+  "credit": {
+    "dialogTitle": "Grant goodwill credit",
+    "dialogSubtitle": "Instant SetuCare credit, added to the customer's wallet.",
+    "amountLabel": "Amount (₹)",
+    "capHint": "Up to {{cap}} without desktop approval.",
+    "overCap": "Above {{cap}} needs Super-Admin approval from desktop.",
+    "reasonLabel": "Reason",
+    "noteLabel": "Note",
+    "grant": "Grant credit",
+    "granted": "Credit granted",
+    "stepUpTitle": "Confirm goodwill credit",
+    "reasonGoodwill": "Goodwill / retention",
+    "reasonServiceIssue": "Service issue",
+    "reasonCompensation": "Compensation",
+    "reasonOther": "Other"
+  },
+  "block": {
+    "dialogTitle": "Block customer",
+    "dialogSubtitle": "Stops new bookings; the customer is notified by SMS.",
+    "warning": "New bookings will be blocked. Active bookings are unaffected, and unblocking is done from desktop.",
+    "reasonLabel": "Reason",
+    "noteLabel": "Note",
+    "confirm": "Block customer",
+    "done": "Customer blocked",
+    "stepUpTitle": "Confirm block",
+    "reasonFraud": "Suspected fraud",
+    "reasonAbuse": "Abuse of providers or staff",
+    "reasonChargebacks": "Repeated chargebacks",
+    "reasonSafety": "Safety concern",
+    "reasonOther": "Other"
+  },
+  "profile": {
+    "title": "Customer",
+    "crumb": "Profile",
+    "loading": "Loading customer"
+  }
+}

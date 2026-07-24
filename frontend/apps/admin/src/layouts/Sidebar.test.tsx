@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { useSession } from "@sethu/core";
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,18 +41,19 @@ afterEach(() => {
   useSession.setState({ user: null, token: null, status: "unauthenticated" });
 });
 
-describe("the five groups", () => {
-  it("renders all five, in the order the navigation artboard sets", () => {
+describe("the groups", () => {
+  it("renders each labelled group in the order the navigation artboard sets", () => {
     const { container } = renderSidebar();
 
     const headers = Array.from(container.querySelectorAll(".sidebar__group-header"));
     // "Finance & config", not "Desktop only": on the rail every item in it works (audit W2-7).
+    // Account is now a headerless single "Settings" entry, so it contributes no group header — its
+    // four sections live in the collapsible settings sidebar, not the primary rail.
     expect(headers.map((header) => header.textContent)).toEqual([
       "Live",
       "Manage",
       "Records",
       "Finance & config",
-      "Account",
     ]);
   });
 
@@ -75,9 +76,9 @@ describe("the five groups", () => {
       "Payouts & settlements",
       "Reports & exports",
       "Platform settings",
-      "Notifications",
-      "Security & devices",
-      "Help & support",
+      // Account collapsed to one entry: Notifications / Security / Help now live in the settings
+      // section nav, reached through this single Settings link.
+      "Settings",
     ]) {
       expect(screen.getByRole("link", { name: new RegExp(destination) })).toBeInTheDocument();
     }
@@ -114,16 +115,15 @@ describe("badges", () => {
     expect(screen.getByRole("link", { name: /7 Needs attention/ })).toBeInTheDocument();
   });
 
-  it("never counts on a coming-soon destination — a counter into a dead end is a lure", () => {
-    // Audit W2-4: "Support tickets 4" led to a placeholder. Coming-soon items carry the v1.1
-    // pill instead, and the live counter stays suppressed until the screen exists.
+  it("counts open tickets now that Support tickets has shipped (§6.25)", () => {
+    // Audit W2-4 suppressed this count while Tickets was a coming-soon placeholder — "Support
+    // tickets 4" luring into a dead end. The screen exists now, so the live count is shown, and no
+    // rail item carries the v1.1 pill any more (Customers §6.23/6.24, Tickets §6.25/6.26 and
+    // Analytics §6.28 all landed).
     renderSidebar({ ...NO_COUNTERS, openTickets: 4 });
 
-    expect(screen.queryByRole("link", { name: /4 Support tickets/ })).not.toBeInTheDocument();
-    for (const destination of ["Support tickets", "Customers", "Analytics"]) {
-      const link = screen.getByRole("link", { name: new RegExp(destination) });
-      expect(within(link).getByText("v1.1")).toBeInTheDocument();
-    }
+    expect(screen.getByRole("link", { name: /4 Support tickets/ })).toBeInTheDocument();
+    expect(screen.queryByText("v1.1")).not.toBeInTheDocument();
   });
 
   it("keeps the digit itself out of the announcement, so the count is read once", () => {

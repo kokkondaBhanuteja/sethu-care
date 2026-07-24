@@ -1,0 +1,97 @@
+{
+  "title": "Support tickets",
+  "segments": {
+    "label": "Segment",
+    "open": "Open",
+    "pending": "Pending",
+    "resolved": "Resolved"
+  },
+  "filters": {
+    "category": "Category",
+    "allCategories": "All categories"
+  },
+  "categories": {
+    "safety": "Safety concern",
+    "serviceQuality": "Service quality",
+    "providerBehaviour": "Provider behaviour",
+    "billing": "Billing / refund",
+    "bookingIssue": "Booking issue",
+    "technical": "App / technical",
+    "other": "Other"
+  },
+  "priorities": {
+    "urgent": "Urgent",
+    "high": "High",
+    "normal": "Normal",
+    "low": "Low"
+  },
+  "sla": {
+    "ok": "On track",
+    "approaching": "SLA approaching",
+    "breached": "SLA breached"
+  },
+  "list": {
+    "ordering": "Sorted by safety, then SLA urgency, then priority — never by time alone.",
+    "loading": "Loading tickets",
+    "emptyTitle": "Nothing here",
+    "emptyBody": "No tickets in this segment for the selected category."
+  },
+  "lastAuthor": {
+    "customer": "Customer",
+    "admin": "You",
+    "system": "System"
+  },
+  "thread": {
+    "internalNote": "Internal note"
+  },
+  "composer": {
+    "label": "Reply to the customer",
+    "internalLabel": "Internal note (customer never sees this)",
+    "internalToggle": "Internal note",
+    "resolvedNote": "This ticket is resolved.",
+    "defaultAuthor": "You"
+  },
+  "canned": {
+    "apologyLabel": "Apology",
+    "apology": "I'm sorry for the trouble — I'm looking into this now and will update you shortly.",
+    "refundStartedLabel": "Refund started",
+    "refundStarted": "I've initiated a refund to your original payment method. It usually takes 5–7 working days.",
+    "reassignedLabel": "Reassigned",
+    "reassigned": "I've arranged a new provider for your booking. You'll get an update with the details soon.",
+    "needInfoLabel": "Need info",
+    "needInfo": "Could you share a bit more detail so I can resolve this faster?",
+    "closingLabel": "Closing",
+    "closing": "Glad I could help. I'm resolving this ticket — reply any time to reopen it."
+  },
+  "actions": {
+    "reply": "Reply",
+    "addNote": "Add note",
+    "resolve": "Resolve",
+    "reopen": "Reopen"
+  },
+  "links": {
+    "customer": "{{name}}",
+    "booking": "Booking {{reference}}"
+  },
+  "resolve": {
+    "dialogTitle": "Resolve ticket",
+    "dialogSubtitle": "Pick a reason — it's recorded on the ticket and in analytics.",
+    "reasonLabel": "Resolution reason",
+    "systemEvent": "Ticket resolved.",
+    "done": "Ticket resolved",
+    "reasonResolved": "Resolved",
+    "reasonDuplicate": "Duplicate ticket",
+    "reasonNoResponse": "No customer response",
+    "reasonNotAnIssue": "Not an issue",
+    "reasonRefunded": "Refunded"
+  },
+  "reopen": {
+    "systemEvent": "Ticket reopened.",
+    "done": "Ticket reopened"
+  },
+  "detail": {
+    "title": "Ticket",
+    "crumb": "Conversation",
+    "loading": "Loading ticket"
+  }
+}

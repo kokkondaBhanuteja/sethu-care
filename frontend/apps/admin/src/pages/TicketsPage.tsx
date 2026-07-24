@@ -1,22 +1,9 @@
-import { useTranslation } from "@sethu/i18n";
+import { useIsDesktop } from "../hooks/useBreakpoint";
+import { TicketListDesktop } from "../features/tickets/TicketList.desktop";
+import { TicketListMobile } from "../features/tickets/TicketList.mobile";
 
-import { ComingSoonState } from "../components/ui/states/ComingSoonState";
-import { PageFrame } from "../layouts/PageFrame";
-import { ROUTES } from "../routes/routes.constants";
-
-/** Route target. Replaced by the feature implementation — see the feature folder's CLAUDE.md. */
+/** `/tickets` — Support Tickets (spec §6.25). Work the support queue: Open / Pending / Resolved,
+ *  safety first, then SLA and priority. Two shells over one `useTicketList` hook. */
 export default function TicketsPage() {
-  const { t } = useTranslation("adminShell");
-  return (
-    <PageFrame title={t("nav.tickets")}>
-      <ComingSoonState
-        section={t("nav.tickets")}
-        interim={{
-          hint: t("state.ticketsHint"),
-          linkLabel: t("state.ticketsHintAction"),
-          to: ROUTES.alerts,
-        }}
-      />
-    </PageFrame>
-  );
+  return useIsDesktop() ? <TicketListDesktop /> : <TicketListMobile />;
 }

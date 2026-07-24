@@ -71,25 +71,25 @@ export function AuditFilterFields({
         label={t("filters.admin")}
         options={adminOptions}
         value={filters.adminId ?? ""}
-        onChange={(event) => onChange({ adminId: event.target.value || null })}
+        onValueChange={(value) => onChange({ adminId: value || null })}
       />
       <SelectInput
         label={t("filters.action")}
         options={actionOptions}
         value={filters.action ?? ""}
-        onChange={(event) => onChange({ action: toAction(event.target.value) })}
+        onValueChange={(value) => onChange({ action: toAction(value) })}
       />
       <SelectInput
         label={t("filters.target")}
         options={targetOptions}
         value={filters.targetType ?? ""}
-        onChange={(event) => onChange({ targetType: toTargetType(event.target.value) })}
+        onValueChange={(value) => onChange({ targetType: toTargetType(value) })}
       />
       <SelectInput
         label={t("filters.range")}
         options={rangeOptions}
         value={filters.range}
-        onChange={(event) => onChange({ range: toRange(event.target.value) })}
+        onValueChange={(value) => onChange({ range: toRange(value) })}
       />
 
       {filters.range === AUDIT_RANGES.custom ? (
@@ -116,8 +116,8 @@ export function AuditFilterFields({
   );
 }
 
-// A native <select> hands back a string. These narrow it against the vocabulary rather than
-// trusting the DOM value, so an unrecognised option clears the filter instead of poisoning it.
+// The select hands back a bare string. These narrow it against the vocabulary rather than trusting
+// it blindly, so an unrecognised option clears the filter instead of poisoning it.
 function toAction(value: string): AuditAction | null {
   return Object.values(AUDIT_ACTIONS).find((action) => action === value) ?? null;
 }

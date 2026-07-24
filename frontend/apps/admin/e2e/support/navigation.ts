@@ -54,8 +54,8 @@ export const SIDEBAR_DESTINATIONS: readonly NavDestination[] = SIDEBAR_GROUPS.fl
   })),
 );
 
-export const SIDEBAR_GROUP_TITLES: readonly string[] = SIDEBAR_GROUPS.map((group) =>
-  label(group.titleKey),
+export const SIDEBAR_GROUP_TITLES: readonly string[] = SIDEBAR_GROUPS.flatMap((group) =>
+  group.titleKey ? [label(group.titleKey)] : [],
 );
 
 export const TAB_DESTINATIONS: readonly NavDestination[] = MOBILE_TABS.map((tab) => ({

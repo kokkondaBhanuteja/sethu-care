@@ -197,6 +197,27 @@ export function isFullScreenTask(pathname: string): boolean {
   );
 }
 
+/** The account-settings family — the routes that render inside `SettingsShell` behind its own
+ *  section nav (Profile / Notifications / Security / Help). Kept here, not in the settings feature,
+ *  so `layouts/` can ask "are we in settings?" without importing a feature. */
+const SETTINGS_SURFACE_ROUTES: readonly string[] = [
+  ROUTES.profile,
+  ROUTES.notificationSettings,
+  ROUTES.securitySettings,
+  ROUTES.support,
+];
+
+/**
+ * True on a desktop Settings screen. The desktop sidebar collapses to its icon rail on these routes
+ * so the in-page settings section nav becomes the primary navigation rather than a second rail
+ * competing with the app sidebar beside it.
+ */
+export function isSettingsSurface(pathname: string): boolean {
+  return SETTINGS_SURFACE_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
 /**
  * The tab a concrete pathname belongs to, straight from the route table — the single source the
  * mobile TabBar highlights from. Raw NavLink prefix matching cannot know that /customers or

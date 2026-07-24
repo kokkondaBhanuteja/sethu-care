@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useState } from "react";
 import { ChevronDown, Zap } from "lucide-react";
+import { useLocation } from "react-router";
 import { useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 import {
@@ -19,8 +20,16 @@ import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { APP_BUILD } from "../lib/env";
 import { useShellCounters } from "../queries/useShellCounters";
+import { isSettingsSurface } from "../routes/routes.constants";
 import { SIDEBAR_GROUPS } from "./navigation.constants";
 import { SidebarNavItem } from "./SidebarNavItem";
+import { useSettingsAutoCollapse } from "./useSettingsAutoCollapse";
+
+/** Runs the settings auto-collapse effect from inside the provider (it reads `useSidebar`). */
+function SidebarAutoCollapse() {
+  useSettingsAutoCollapse();
+  return null;
+}
 
 // Lazy on purpose: the shell is on the critical path and this dialog is not. Importing it eagerly
 // pulled the whole settings feature — its api, mocks and fixtures — into the entry chunk.
@@ -41,10 +50,13 @@ export function Sidebar() {
   const { t } = useTranslation("adminShell");
   const counters = useShellCounters();
   const user = useSession((state) => state.user);
+  const { pathname } = useLocation();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   return (
-    <SidebarProvider>
+    // A first paint that already lands on a Settings screen starts collapsed — no expand-then-snap.
+    <SidebarProvider defaultOpen={!isSettingsSurface(pathname)}>
+      <SidebarAutoCollapse />
       <UiSidebar label={t("nav.primary")}>
         <SidebarHeader className="group-data-[collapsed]/sidebar:flex-col group-data-[collapsed]/sidebar:px-0">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
@@ -61,15 +73,18 @@ export function Sidebar() {
           />
         </SidebarHeader>
 
-        <SidebarContent>
+        <SidebarContent className="scroll-thin">
           {SIDEBAR_GROUPS.map((group) => (
-            <Fragment key={group.titleKey}>
+            <Fragment key={group.titleKey ?? group.items[0]?.to}>
               {group.dividerBefore ? <SidebarSeparator /> : null}
               <SidebarGroup>
-                {/* sidebar__group-header is the stable structural hook (tests) — unstyled. */}
-                <SidebarGroupLabel className="sidebar__group-header">
-                  {t(group.titleKey)}
-                </SidebarGroupLabel>
+                {/* sidebar__group-header is the stable structural hook (tests) — unstyled.
+                    A headerless group (the lone Settings entry) skips the label entirely. */}
+                {group.titleKey ? (
+                  <SidebarGroupLabel className="sidebar__group-header">
+                    {t(group.titleKey)}
+                  </SidebarGroupLabel>
+                ) : null}
                 <SidebarMenu>
                   {group.items.map((item) => (
                     <SidebarNavItem key={item.to} item={item} counters={counters} />
@@ -85,7 +100,7 @@ export function Sidebar() {
             {/* The design pins Sign out behind this row, because desktop has no More tab. */}
             <button
               type="button"
-              className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:gap-0 group-data-[collapsed]/sidebar:px-0"
               onClick={() => setIsSigningOut(true)}
             >
               <Avatar name={user.name} size="sm" brand />

@@ -1,22 +1,9 @@
-import { useTranslation } from "@sethu/i18n";
+import { useIsDesktop } from "../hooks/useBreakpoint";
+import { CustomerLookupDesktop } from "../features/customers/CustomerLookup.desktop";
+import { CustomerLookupMobile } from "../features/customers/CustomerLookup.mobile";
 
-import { ComingSoonState } from "../components/ui/states/ComingSoonState";
-import { PageFrame } from "../layouts/PageFrame";
-import { ROUTES } from "../routes/routes.constants";
-
-/** Route target. Replaced by the feature implementation — see the feature folder's CLAUDE.md. */
+/** `/customers` — Customer Lookup (spec §6.23). Search-first: find a customer while they are on the
+ *  phone. Two shells over one `useCustomerLookup` hook. */
 export default function CustomerLookupPage() {
-  const { t } = useTranslation("adminShell");
-  return (
-    <PageFrame title={t("nav.customers")}>
-      <ComingSoonState
-        section={t("nav.customers")}
-        interim={{
-          hint: t("state.customersHint"),
-          linkLabel: t("state.customersHintAction"),
-          to: ROUTES.bookings,
-        }}
-      />
-    </PageFrame>
-  );
+  return useIsDesktop() ? <CustomerLookupDesktop /> : <CustomerLookupMobile />;
 }

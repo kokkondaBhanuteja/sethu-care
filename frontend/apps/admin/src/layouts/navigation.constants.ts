@@ -1,9 +1,8 @@
 import {
   Activity,
-  Bell,
   BarChart3,
   ClipboardList,
-  CircleHelp,
+  CircleUser,
   Download,
   FileText,
   Landmark,
@@ -11,7 +10,6 @@ import {
   MessageSquare,
   Menu,
   Settings,
-  Shield,
   Siren,
   Tags,
   TriangleAlert,
@@ -56,7 +54,8 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  readonly titleKey: string;
+  /** Omitted for a headerless group — e.g. the lone Settings entry needs a divider, not a label. */
+  readonly titleKey?: string;
   readonly items: readonly NavItem[];
   /** A rule above the group — the design separates Account from everything operational. */
   readonly dividerBefore?: boolean;
@@ -97,16 +96,14 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
         badge: BADGE_SOURCES.criticalAlerts,
         badgeTone: "danger",
       },
-      { to: ROUTES.customers, labelKey: "nav.customers", icon: User, comingSoon: true },
-      // No openTickets badge while the screen is coming-soon: "Support tickets 4" on a
-      // placeholder is a counter luring into a dead end (audit W2-4).
-      { to: ROUTES.tickets, labelKey: "nav.tickets", icon: MessageSquare, comingSoon: true },
+      { to: ROUTES.customers, labelKey: "nav.customers", icon: User },
+      { to: ROUTES.tickets, labelKey: "nav.tickets", icon: MessageSquare, badge: BADGE_SOURCES.openTickets },
     ],
   },
   {
     titleKey: "nav.groupRecords",
     items: [
-      { to: ROUTES.analytics, labelKey: "nav.analytics", icon: BarChart3, comingSoon: true },
+      { to: ROUTES.analytics, labelKey: "nav.analytics", icon: BarChart3 },
       { to: ROUTES.audit, labelKey: "nav.audit", icon: FileText },
     ],
   },
@@ -122,13 +119,11 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    titleKey: "nav.groupAccount",
+    // Account (Profile / Notifications / Security / Help) no longer scatters four rows across the
+    // primary rail: it collapses to this single Settings entry, and its own sections live in the
+    // collapsible settings sidebar the /profile, /settings/* and /support screens render.
     dividerBefore: true,
-    items: [
-      { to: ROUTES.notificationSettings, labelKey: "nav.notifications", icon: Bell },
-      { to: ROUTES.securitySettings, labelKey: "nav.security", icon: Shield },
-      { to: ROUTES.support, labelKey: "nav.support", icon: CircleHelp },
-    ],
+    items: [{ to: ROUTES.profile, labelKey: "nav.settings", icon: CircleUser }],
   },
 ];
 

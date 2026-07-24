@@ -9,6 +9,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import { Panel } from "../../components/ui/Panel";
 import { SearchInput } from "../../components/ui/SearchInput";
 import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { PageMain } from "../../layouts/PageMain";
 import { Topbar } from "../../layouts/Topbar";
 import { AuditAppliedFilters } from "./AuditAppliedFilters";
 import { AuditDetailPanel } from "./AuditDetailPanel";
@@ -64,9 +65,9 @@ export function AuditLogScreenDesktop() {
           </Button>
         }
       />
-      <AuditImmutabilityStrip variant="desktop" />
+      <PageMain>
+        <AuditImmutabilityStrip variant="desktop" />
 
-      <main className="main">
         <FilterBar label={t("filters.label")} chips={[]} onToggle={() => undefined}>
           <SearchInput
             value={log.searchTerm}
@@ -92,7 +93,7 @@ export function AuditLogScreenDesktop() {
           onChange={log.patchFilters}
         />
 
-        <div className="grid gap-s6 lg:grid-cols-12 mt-s4">
+        <div className="grid gap-s6 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <Panel>
               <QueryBoundary
@@ -135,7 +136,7 @@ export function AuditLogScreenDesktop() {
             </Card>
           </div>
         </div>
-      </main>
+      </PageMain>
     </>
   );
 }

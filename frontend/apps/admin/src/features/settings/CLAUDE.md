@@ -13,7 +13,7 @@ Desktop no longer renders four scattered screens. Every account-family route mou
 frame — `SettingsShell` — so the area reads as ONE place:
 
 ```
-Settings (PageHeader h1 + one-line lead)
+Settings (named by the Topbar breadcrumb — no separate page header)
 ├── sub-nav (left, active pill)         SETTINGS_SECTIONS in settings.constants.ts
 │     Profile              /profile
 │     Notifications        /settings/notifications
@@ -34,8 +34,14 @@ Every screen here is the same thing: grouped white cards floating on the recesse
 
 - Mobile: `MobileAppBar … onSurface` + `<div className="screen__scroll bg-surface">` +
   `SettingsLead` as the first line.
-- Desktop: `SettingsShell` (Topbar crumbs + PageMain/PageHeader + `SettingsSectionNav` +
-  section header), optionally with a `SettingsAside` floating right of the column.
+- Desktop: `SettingsShell` (Topbar crumbs + PageMain + `SettingsSectionNav` + section header —
+  the section's own header is the page h1; the standalone "Settings" page header was removed as
+  redundant with the breadcrumb), optionally with a `SettingsAside` floating right of the column.
+  `SettingsSectionNav` is a **collapsible** rail — a header toggle drops it to an icon-only rail
+  (labels kept `sr-only`, active pill preserved) for a wider reading column, and the choice is held
+  in a module-level flag so it survives the per-route SettingsShell remount. The primary app rail
+  auto-collapses on these routes (`isSettingsSurface`), so this is the section navigation, not a
+  second full rail beside it.
 - Inside both: `SettingsGroup` (with `icon` + `description`) → `SettingsCard` → `SettingsRow` /
   `SettingsSwitchRow` / `SettingsNote`, with `SettingsGroup`'s `foot` for a line about the group.
 

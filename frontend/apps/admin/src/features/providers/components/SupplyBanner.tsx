@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "@sethu/i18n";
-import { CardContent, CardHeader, IconChip } from "@sethu/ui-web";
+import { IconChip } from "@sethu/ui-web";
 
 import { Card } from "../../../components/ui/Card";
 import { Icon } from "../../../components/ui/Icon";
@@ -24,30 +24,32 @@ export function SupplyBannerDesktop({ shortfall }: SupplyBannerProps) {
   const { t } = useTranslation("adminProviders");
 
   return (
-    <Card tone="warning" edge="warning" density="flush" role="status">
-      <CardHeader
-        icon={
-          <IconChip accent="amber" look="soft">
-            <AlertTriangle aria-hidden />
-          </IconChip>
-        }
-        actions={
-          <Link className="text-sm font-medium text-link underline" to={ROUTES.liveMap}>
-            {t("roster.supplyViewZone")}
-          </Link>
-        }
-        className="pb-1 sm:pb-1"
-      >
-        <span className="text-warning-fg">
-          {t("roster.supplyLowTitle", { zone: shortfall.zone })}
-        </span>
-      </CardHeader>
-      <CardContent className="text-sm text-ink">
-        {t("roster.supplyLowDetail", {
-          online: shortfall.onlineCount,
-          threshold: shortfall.threshold,
-        })}
-      </CardContent>
+    <Card tone="warning" edge="warning" role="status">
+      {/* Icon in its own column with the title and detail stacked beside it, so the two text
+          lines share one left edge — a CardHeader/CardContent split left the detail under the
+          icon instead of under the title. "View zone" tops out level with the title. */}
+      <div className="flex items-start gap-3">
+        <IconChip accent="amber" look="soft">
+          <AlertTriangle aria-hidden />
+        </IconChip>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold text-warning-fg">
+            {t("roster.supplyLowTitle", { zone: shortfall.zone })}
+          </p>
+          <p className="mt-0.5 text-sm text-ink">
+            {t("roster.supplyLowDetail", {
+              online: shortfall.onlineCount,
+              threshold: shortfall.threshold,
+            })}
+          </p>
+        </div>
+        <Link
+          className="shrink-0 text-sm font-medium text-link underline"
+          to={ROUTES.liveMap}
+        >
+          {t("roster.supplyViewZone")}
+        </Link>
+      </div>
     </Card>
   );
 }

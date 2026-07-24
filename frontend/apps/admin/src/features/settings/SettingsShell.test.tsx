@@ -9,9 +9,10 @@ import type { ShellCounters } from "../../queries/shell.types";
 import { SettingsShell } from "./SettingsShell";
 import { SETTINGS_SECTION_IDS, SETTINGS_SECTIONS } from "./settings.constants";
 
-// The unified desktop Settings frame: one visible h1 ("Settings"), a sub-nav that lists every
-// section and announces the active one, and the section's own name as the content's h2. If any of
-// these drift, the "which of these four places holds the thing I want?" confusion comes back.
+// The unified desktop Settings frame: the active section's name is the single h1 (the Topbar
+// breadcrumb already carries "Settings", so a second "Settings" header was removed as redundant), a
+// sub-nav lists every section and announces the active one. If any of these drift, the "which of
+// these four places holds the thing I want?" confusion comes back.
 
 const NO_COUNTERS: ShellCounters = {
   criticalAlerts: 0,
@@ -38,7 +39,7 @@ function renderShell(initialPath: string, ui: ReactNode) {
 }
 
 describe("the frame", () => {
-  it("renders exactly one h1, and it says Settings", () => {
+  it("renders exactly one h1, and it is the active section's name", () => {
     renderShell(
       "/settings/security",
       <SettingsShell section={SETTINGS_SECTION_IDS.security}>content</SettingsShell>,
@@ -46,7 +47,7 @@ describe("the frame", () => {
 
     const pageHeadings = screen.getAllByRole("heading", { level: 1 });
     expect(pageHeadings).toHaveLength(1);
-    expect(pageHeadings[0]).toHaveTextContent("Settings");
+    expect(pageHeadings[0]).toHaveTextContent("Security & devices");
   });
 
   it("leads the content with the active section's name and one-line description", () => {
@@ -56,7 +57,7 @@ describe("the frame", () => {
     );
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "Security & devices" }),
+      screen.getByRole("heading", { level: 1, name: "Security & devices" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/How this account unlocks/)).toBeInTheDocument();
   });

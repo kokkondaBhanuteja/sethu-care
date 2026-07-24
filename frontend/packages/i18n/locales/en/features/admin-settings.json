@@ -3,6 +3,7 @@
     "title": "Settings",
     "lead": "Everything about your own account — none of it touches live operations.",
     "navLabel": "Settings sections",
+    "navToggle": "Toggle settings menu",
     "profile": "Profile",
     "profileDescription": "Who you are on this console: your identity, your recent activity and your preferences.",
     "notifications": "Notifications",

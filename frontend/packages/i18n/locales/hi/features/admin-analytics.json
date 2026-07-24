@@ -1,0 +1,49 @@
+{
+  "title": "Analytics",
+  "period": {
+    "label": "Period",
+    "today": "Today",
+    "week": "Week",
+    "month": "Month"
+  },
+  "metrics": {
+    "sectionLabel": "Key metrics",
+    "bookings": "Bookings",
+    "bookingsTrend": "Bookings trend for the period",
+    "revenue": "Revenue",
+    "completion": "Completion rate",
+    "avgAssign": "Avg assign time",
+    "activeProviders": "Active providers",
+    "cancellation": "Cancellation rate",
+    "avgRating": "Avg rating",
+    "adminVerified": "Admin-verified completions",
+    "escalations": "Escalations",
+    "avgAck": "Avg time to acknowledge",
+    "up": "up",
+    "down": "down",
+    "better": "better",
+    "worse": "worse",
+    "noChange": "no change"
+  },
+  "breakdowns": {
+    "topServices": "Top services",
+    "cancellationReasons": "Cancellation reasons",
+    "zonePerformance": "Zone performance",
+    "serviceBar": "{{service}}: {{count}} jobs"
+  },
+  "zones": {
+    "jobs": "{{count}} jobs",
+    "healthGood": "Healthy",
+    "healthWatch": "Watch",
+    "healthRisk": "At risk"
+  },
+  "footer": {
+    "link": "Open full reports & exports"
+  },
+  "state": {
+    "loading": "Loading analytics",
+    "refresh": "Refresh",
+    "emptyTitle": "No activity yet",
+    "emptyBody": "There's no data for this period. Metrics appear here once bookings start coming in."
+  }
+}

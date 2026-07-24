@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "@sethu/i18n";
-import { IconChip, PageHeader } from "@sethu/ui-web";
+import { IconChip } from "@sethu/ui-web";
 
 import { PageMain } from "../../layouts/PageMain";
 import { Topbar } from "../../layouts/Topbar";
@@ -36,8 +36,9 @@ export function SettingsShell({ section, aside, children }: SettingsShellProps) 
       <Topbar crumbs={crumbs} pageRendersHeading />
 
       <PageMain>
-        <PageHeader title={t("sections.title")} description={t("sections.lead")} />
-
+        {/* No standalone "Settings" page header — the Topbar breadcrumb already names the area, and
+            repeating it over the section's own header (below) read as clumsy. The active section's
+            header IS the page h1. */}
         <div className="flex items-start gap-6">
           <SettingsSectionNav />
 
@@ -48,7 +49,7 @@ export function SettingsShell({ section, aside, children }: SettingsShellProps) 
                   <ActiveGlyph />
                 </IconChip>
                 <div className="min-w-0">
-                  <h2 className="text-title text-text-1">{t(active.labelKey)}</h2>
+                  <h1 className="text-title text-text-1">{t(active.labelKey)}</h1>
                   <p className="text-label text-text-2">{t(active.descriptionKey)}</p>
                 </div>
               </header>

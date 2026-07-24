@@ -1,22 +1,15 @@
-import { useTranslation } from "@sethu/i18n";
+import { useParams } from "react-router";
 
-import { ComingSoonState } from "../components/ui/states/ComingSoonState";
-import { PageFrame } from "../layouts/PageFrame";
-import { ROUTES } from "../routes/routes.constants";
+import { useIsDesktop } from "../hooks/useBreakpoint";
+import { TicketDetailDesktop } from "../features/tickets/TicketDetail.desktop";
+import { TicketDetailMobile } from "../features/tickets/TicketDetail.mobile";
 
-/** Route target. Replaced by the feature implementation — see the feature folder's CLAUDE.md. */
+/** `/tickets/:ticketId` — Ticket Detail (spec §6.26). Read the conversation, resolve the problem. */
 export default function TicketDetailPage() {
-  const { t } = useTranslation("adminShell");
-  return (
-    <PageFrame title={t("nav.tickets")}>
-      <ComingSoonState
-        section={t("nav.tickets")}
-        interim={{
-          hint: t("state.ticketsHint"),
-          linkLabel: t("state.ticketsHintAction"),
-          to: ROUTES.alerts,
-        }}
-      />
-    </PageFrame>
+  const { ticketId = "" } = useParams();
+  return useIsDesktop() ? (
+    <TicketDetailDesktop ticketId={ticketId} />
+  ) : (
+    <TicketDetailMobile ticketId={ticketId} />
   );
 }
