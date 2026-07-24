@@ -105,14 +105,17 @@ export const ROUTE_EXPECTATIONS: Readonly<Record<string, RouteExpectation>> = {
   // the page heading is the Topbar h1 (the section name) — the "… — Coming soon" line is the
   // EmptyState's h3 below it. Exact matching keeps the two apart.
   [ROUTES.customers]: { url: ROUTES.customers, heading: "Customers" },
+  // The profile names itself with the customer's name (§6.24). CUST-4460 is a seeded mock record;
+  // "Anita Sharma" avoids the coincidental clash with the signed-in admin "Ravi Kumar".
   [ROUTE_PATTERNS.customerDetail]: {
-    url: ROUTES.customerDetail("CUS-1"),
-    heading: "Customers",
+    url: ROUTES.customerDetail("CUST-4460"),
+    heading: "Anita Sharma",
   },
   [ROUTES.tickets]: { url: ROUTES.tickets, heading: "Support tickets" },
+  // The ticket detail names itself with the subject (§6.26). TKT-260 is a seeded mock record.
   [ROUTE_PATTERNS.ticketDetail]: {
-    url: ROUTES.ticketDetail("TCK-1"),
-    heading: "Support tickets",
+    url: ROUTES.ticketDetail("TKT-260"),
+    heading: "Technician was aggressive at the door",
   },
   [ROUTES.analytics]: { url: ROUTES.analytics, heading: "Analytics" },
   [ROUTES.audit]: { url: ROUTES.audit, heading: "Audit log" },
