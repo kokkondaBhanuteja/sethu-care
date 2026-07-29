@@ -3,6 +3,7 @@ import { useTranslation } from "@sethu/i18n";
 import { SidebarMenuButton, SidebarMenuItem, StatusPill, useSidebar } from "@sethu/ui-web";
 
 import { Icon } from "../components/ui/Icon";
+import { isPlaceholderDestination } from "./navigation.gating";
 import type { ShellCounters } from "../queries/shell.types";
 import type { NavItem } from "./navigation.constants";
 
@@ -16,7 +17,8 @@ export function SidebarNavItem({ item, counters }: SidebarNavItemProps) {
   const { t } = useTranslation("adminShell");
   const { pathname } = useLocation();
   const { open } = useSidebar();
-  const count = item.badge && !item.comingSoon ? counters[item.badge] : 0;
+  const isPlaceholder = isPlaceholderDestination(item);
+  const count = item.badge && !isPlaceholder ? counters[item.badge] : 0;
   const label = t(item.labelKey);
   // NavLink's own matching rule, computed here because the button's `active` look needs it too.
   const isActive = item.end
@@ -34,7 +36,14 @@ export function SidebarNavItem({ item, counters }: SidebarNavItemProps) {
         className={isActive ? "is-active" : undefined}
         icon={<Icon glyph={item.icon} size="nav" />}
         badgeDotClassName={item.badgeTone === "brand" ? "bg-primary" : undefined}
-        badge={badgeFor({ item, count, label, open, versionTag: t("nav.versionTag") })}
+        badge={badgeFor({
+          item,
+          count,
+          label,
+          open,
+          isPlaceholder,
+          versionTag: t("nav.versionTag"),
+        })}
       >
         {label}
       </SidebarMenuButton>
@@ -47,11 +56,13 @@ interface BadgeForInput {
   count: number;
   label: string;
   open: boolean;
+  /** Undrawn, or drawn-but-unbacked — either way the row gets the version pill, never a count. */
+  isPlaceholder: boolean;
   versionTag: string;
 }
 
-function badgeFor({ item, count, label, open, versionTag }: BadgeForInput) {
-  if (item.comingSoon) {
+function badgeFor({ item, count, label, open, isPlaceholder, versionTag }: BadgeForInput) {
+  if (isPlaceholder) {
     // Only while expanded: collapsed, a version note earns no attention dot (audit W2-4).
     if (!open) return undefined;
     return (

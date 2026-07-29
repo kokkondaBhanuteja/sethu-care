@@ -20,9 +20,14 @@ export function TicketListBody({ list }: { list: UseTicketListResult }) {
   const { t } = useTranslation("adminTickets");
 
   const count = (segment: TicketSegment) => list.counts?.[segment] ?? 0;
-  const segmentOptions = [TICKET_SEGMENTS.open, TICKET_SEGMENTS.pending, TICKET_SEGMENTS.resolved].map(
-    (segment) => ({ value: segment, label: `${t(SEGMENT_LABEL_KEYS[segment])} ${count(segment)}` }),
-  );
+  const segmentOptions = [
+    TICKET_SEGMENTS.open,
+    TICKET_SEGMENTS.pending,
+    TICKET_SEGMENTS.resolved,
+  ].map((segment) => ({
+    value: segment,
+    label: `${t(SEGMENT_LABEL_KEYS[segment])} ${count(segment)}`,
+  }));
 
   const categoryOptions: SelectOption[] = [
     { value: CATEGORY_ALL, label: t("filters.allCategories") },
@@ -57,7 +62,11 @@ export function TicketListBody({ list }: { list: UseTicketListResult }) {
         skeleton={<SkeletonList rows={5} rowClassName="h-row-72" label={t("list.loading")} />}
         isEmpty={(rows) => rows.length === 0}
         empty={
-          <EmptyState icon={MessageSquare} title={t("list.emptyTitle")} body={t("list.emptyBody")} />
+          <EmptyState
+            icon={MessageSquare}
+            title={t("list.emptyTitle")}
+            body={t("list.emptyBody")}
+          />
         }
       >
         {(rows) => (

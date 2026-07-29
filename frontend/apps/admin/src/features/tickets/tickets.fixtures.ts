@@ -32,9 +32,30 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.customer,
     resolutionReason: null,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Anita Sharma", text: "The technician for #B-8817 was aggressive when I asked him to wear shoe covers.", createdAt: "2026-07-20T15:05:00.000Z", internal: false },
-      { id: "m2", author: A.system, authorName: "System", text: "Priority raised to Urgent — safety category.", createdAt: "2026-07-20T15:06:00.000Z", internal: false },
-      { id: "m3", author: A.customer, authorName: "Anita Sharma", text: "I felt unsafe and asked him to leave.", createdAt: "2026-07-20T15:10:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Anita Sharma",
+        text: "The technician for #B-8817 was aggressive when I asked him to wear shoe covers.",
+        createdAt: "2026-07-20T15:05:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m2",
+        author: A.system,
+        authorName: "System",
+        text: "Priority raised to Urgent — safety category.",
+        createdAt: "2026-07-20T15:06:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m3",
+        author: A.customer,
+        authorName: "Anita Sharma",
+        text: "I felt unsafe and asked him to leave.",
+        createdAt: "2026-07-20T15:10:00.000Z",
+        internal: false,
+      },
     ],
   },
   {
@@ -54,9 +75,30 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.customer,
     resolutionReason: null,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Meena Reddy", text: "I was charged a cancellation fee on #B-8809 but the provider never arrived.", createdAt: "2026-07-20T11:20:00.000Z", internal: false },
-      { id: "m2", author: A.admin, authorName: "Priya Sharma", text: "Sorry about that, Meena — let me check the booking timeline.", createdAt: "2026-07-20T11:25:00.000Z", internal: false },
-      { id: "m3", author: A.customer, authorName: "Meena Reddy", text: "The provider never arrived, why the fee?", createdAt: "2026-07-20T11:30:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Meena Reddy",
+        text: "I was charged a cancellation fee on #B-8809 but the provider never arrived.",
+        createdAt: "2026-07-20T11:20:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m2",
+        author: A.admin,
+        authorName: "Priya Sharma",
+        text: "Sorry about that, Meena — let me check the booking timeline.",
+        createdAt: "2026-07-20T11:25:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m3",
+        author: A.customer,
+        authorName: "Meena Reddy",
+        text: "The provider never arrived, why the fee?",
+        createdAt: "2026-07-20T11:30:00.000Z",
+        internal: false,
+      },
     ],
   },
   {
@@ -76,7 +118,14 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.customer,
     resolutionReason: null,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Vikram Rao", text: "I booked AC repair but got a cleaning.", createdAt: "2026-07-20T09:00:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Vikram Rao",
+        text: "I booked AC repair but got a cleaning.",
+        createdAt: "2026-07-20T09:00:00.000Z",
+        internal: false,
+      },
     ],
   },
   {
@@ -96,7 +145,14 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.customer,
     resolutionReason: null,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Karthik Iyer", text: "The app freezes right after I tap Pay.", createdAt: "2026-07-20T08:00:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Karthik Iyer",
+        text: "The app freezes right after I tap Pay.",
+        createdAt: "2026-07-20T08:00:00.000Z",
+        internal: false,
+      },
     ],
   },
   {
@@ -116,8 +172,22 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.admin,
     resolutionReason: null,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Priya Nair", text: "Payment failed twice on #B-8790 but the money was debited.", createdAt: "2026-07-19T09:30:00.000Z", internal: false },
-      { id: "m2", author: A.admin, authorName: "Ravi Kumar", text: "Please share the bank reference number.", createdAt: "2026-07-19T10:00:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Priya Nair",
+        text: "Payment failed twice on #B-8790 but the money was debited.",
+        createdAt: "2026-07-19T09:30:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m2",
+        author: A.admin,
+        authorName: "Ravi Kumar",
+        text: "Please share the bank reference number.",
+        createdAt: "2026-07-19T10:00:00.000Z",
+        internal: false,
+      },
     ],
   },
   {
@@ -137,9 +207,30 @@ const DETAILS: readonly TicketDetail[] = [
     lastMessageAuthor: A.admin,
     resolutionReason: RESOLUTION_REASONS.refunded,
     messages: [
-      { id: "m1", author: A.customer, authorName: "Ravi Kumar", text: "I still haven't received the refund for #B-8590.", createdAt: "2026-07-05T09:00:00.000Z", internal: false },
-      { id: "m2", author: A.admin, authorName: "Priya Sharma", text: "Refund completed to the original method.", createdAt: "2026-07-06T09:00:00.000Z", internal: false },
-      { id: "m3", author: A.system, authorName: "System", text: "Ticket resolved — refunded.", createdAt: "2026-07-06T09:01:00.000Z", internal: false },
+      {
+        id: "m1",
+        author: A.customer,
+        authorName: "Ravi Kumar",
+        text: "I still haven't received the refund for #B-8590.",
+        createdAt: "2026-07-05T09:00:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m2",
+        author: A.admin,
+        authorName: "Priya Sharma",
+        text: "Refund completed to the original method.",
+        createdAt: "2026-07-06T09:00:00.000Z",
+        internal: false,
+      },
+      {
+        id: "m3",
+        author: A.system,
+        authorName: "System",
+        text: "Ticket resolved — refunded.",
+        createdAt: "2026-07-06T09:01:00.000Z",
+        internal: false,
+      },
     ],
   },
 ];

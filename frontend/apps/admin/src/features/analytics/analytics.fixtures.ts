@@ -1,4 +1,9 @@
-import { ANALYTICS_PERIODS, ZONE_HEALTH, type AnalyticsPeriod, type AnalyticsSummary } from "./analytics.types";
+import {
+  ANALYTICS_PERIODS,
+  ZONE_HEALTH,
+  type AnalyticsPeriod,
+  type AnalyticsSummary,
+} from "./analytics.types";
 
 // Deterministic mock summaries, one per period, until `/ops/analytics/summary` lands. The Today
 // figures are the spec's §6.28 sketch verbatim (142 bookings, ₹2.1L, 94.2% completion, 3m12s
@@ -40,10 +45,10 @@ const TODAY: AnalyticsSummary = {
     { service: "Washing Machine", count: 12 },
   ],
   cancellationReasons: [
-    { reason: "No provider available", count: 12 },
-    { reason: "Customer requested", count: 8 },
-    { reason: "Payment failed", count: 3 },
-    { reason: "Duplicate booking", count: 2 },
+    { reasonCode: "no_provider_available", count: 12 },
+    { reasonCode: "customer_unreachable", count: 8 },
+    { reasonCode: "pricing_dispute", count: 3 },
+    { reasonCode: "duplicate_booking", count: 2 },
   ],
   zones: [
     { zone: "Kompally", jobs: 42, completionRate: 0.96, health: ZONE_HEALTH.good },
@@ -85,10 +90,10 @@ const WEEK: AnalyticsSummary = {
     { service: "Washing Machine", count: 76 },
   ],
   cancellationReasons: [
-    { reason: "No provider available", count: 68 },
-    { reason: "Customer requested", count: 41 },
-    { reason: "Payment failed", count: 22 },
-    { reason: "Duplicate booking", count: 9 },
+    { reasonCode: "no_provider_available", count: 68 },
+    { reasonCode: "customer_unreachable", count: 41 },
+    { reasonCode: "pricing_dispute", count: 22 },
+    { reasonCode: "duplicate_booking", count: 9 },
   ],
   zones: [
     { zone: "Kompally", jobs: 290, completionRate: 0.95, health: ZONE_HEALTH.good },
@@ -130,10 +135,10 @@ const MONTH: AnalyticsSummary = {
     { service: "Washing Machine", count: 330 },
   ],
   cancellationReasons: [
-    { reason: "No provider available", count: 290 },
-    { reason: "Customer requested", count: 180 },
-    { reason: "Payment failed", count: 96 },
-    { reason: "Duplicate booking", count: 40 },
+    { reasonCode: "no_provider_available", count: 290 },
+    { reasonCode: "customer_unreachable", count: 180 },
+    { reasonCode: "pricing_dispute", count: 96 },
+    { reasonCode: "duplicate_booking", count: 40 },
   ],
   zones: [
     { zone: "Kompally", jobs: 1_240, completionRate: 0.95, health: ZONE_HEALTH.good },

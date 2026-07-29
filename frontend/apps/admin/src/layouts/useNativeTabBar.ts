@@ -68,8 +68,8 @@ export function useNativeTabBar(isTask: boolean): void {
     return () => {
       void listener.then((handle) => handle.remove());
     };
-    // Configure is idempotent; re-run only when the translated labels change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Configure is idempotent; re-run only when the translated labels change. The badge counters and
+    // the active tab are pushed by the two effects below, so they are deliberately not dependencies.
   }, [available, t]);
 
   // Keep the highlighted tab in step with the route.

@@ -10,7 +10,8 @@ import {
 } from "./tickets.types";
 
 export const TICKET_QUERY_KEYS = {
-  list: (segment: TicketSegment, category: string) => ["tickets", "list", segment, category] as const,
+  list: (segment: TicketSegment, category: string) =>
+    ["tickets", "list", segment, category] as const,
   detail: (ticketId: string) => ["tickets", "detail", ticketId] as const,
 };
 
@@ -70,7 +71,10 @@ export const PRIORITY_TONE: Record<TicketPriority, PillTone> = {
 };
 
 /** SLA dot: token colour + caption key. Colour never stands alone (§4.8) — the word ships with it. */
-export const SLA_PRESENTATION: Record<SlaState, { readonly dotClassName: string; readonly labelKey: string }> = {
+export const SLA_PRESENTATION: Record<
+  SlaState,
+  { readonly dotClassName: string; readonly labelKey: string }
+> = {
   [SLA_STATES.ok]: { dotClassName: "bg-success-fg", labelKey: "sla.ok" },
   [SLA_STATES.approaching]: { dotClassName: "bg-warning-fg", labelKey: "sla.approaching" },
   [SLA_STATES.breached]: { dotClassName: "bg-danger-fg", labelKey: "sla.breached" },

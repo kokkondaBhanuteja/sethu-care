@@ -26,7 +26,7 @@ mobile BOX (§6.28 sketch).
   idea — a shared `components/ui/MetricTrend` would retire both.
 - `AnalyticsCard.tsx` — the icon-headed Card the three breakdowns share.
 - `TopServicesCard.tsx` (horizontal `ProgressBar`s scaled to the busiest service),
-  `CancellationReasonsCard.tsx` (reason · count list), `ZonePerformanceCard.tsx` (name · jobs ·
+  `CancellationReasonsCard.tsx` (reason · count list, labelled from the cancel form's own map), `ZonePerformanceCard.tsx` (name · jobs ·
   completion · a health dot — colour never stands alone, so the dot ships an sr-only word).
 - `AnalyticsFooter.tsx` — the "deeper cuts live in Reports" link (§6.28).
 - `AnalyticsPeriodSwitch.tsx` — the Today / Week / Month `Segmented`.
@@ -41,18 +41,27 @@ mobile BOX (§6.28 sketch).
   here — they belong in Reports.
 - **Semantic trend colour**, never directional — see `MetricTrend`. The single source of the
   good/bad call is each metric's `MetricDelta.isGood`, set by the server.
-- **Server content is rendered as-is.** Service names, zone names and cancellation-reason text are
-  data (they may arrive in Devanagari/Telugu), not UI chrome — only the chrome is localised.
+- **Server content is rendered as-is.** Service names and zone names are data (they may arrive in
+  Devanagari/Telugu), not UI chrome — only the chrome is localised. Cancellation reasons are the
+  exception and travel as CODES, because they are a closed vocabulary this console already words in
+  three locales.
 - **Metrics can fail independently** (§6.28 Partial state): the contract allows a metric to be
   absent server-side without blanking the screen. The mock ships a complete summary; when the real
   endpoint can return partial data, widen the metric fields to nullable and dash the missing ones.
 
 ## Backend
 
-`GET /ops/analytics/summary?period=` is on the backend's list (`docs/admin-api-contract.md`,
-"MISSING — v1.1"). Until it lands `analytics.api.ts` reads the mock in every mode; wiring the real
-endpoint is an `env.useMocks` guard + a pure mapper in that one file, exactly as `dashboard.api.ts`
-does. `analytics.types.ts` is the normative shape until then.
+`GET /ops/analytics/summary?period=` is **REAL** (`backend/internal/ops/analytics.go`): with mocks
+off the read is sdk call → pure mapper (`analytics.api.map.ts`) → `AnalyticsSummary`. Every metric
+ships a delta against the same window shifted back by its own length, and the four figures the Live
+dashboard also shows are computed by the same `windowMetrics` helper, so the two screens can never
+disagree about one number for one window. The mock branch is untouched.
+
+Cancellation reasons arrive as CODES, not prose, and are labelled from
+`adminBookingActions:cancel.reason.*` — the same map the cancel form offers — so an operator sees the
+exact words they picked when they cancelled. A cancellation recorded outside the rescue flow arrives
+as `unspecified` (grouped, never dropped: a silently smaller total would misstate the picture) and is
+labelled from this feature's own namespace.
 
 Reaching the states in dev: `VITE_MOCK_MODE=error|empty|slow` drives error / empty / skeleton.
 
@@ -72,5 +81,5 @@ arbitrary Tailwind values.
 
 ## Impacted modules
 
-`pages/AnalyticsPage.tsx`; the Analytics item in `layouts/navigation.constants.ts` (no longer a
-`comingSoon` v1.1 placeholder).
+`pages/AnalyticsPage.tsx`; the Analytics item in `layouts/navigation.constants.ts` and the More-menu
+row in `features/settings/settings.constants.ts`.

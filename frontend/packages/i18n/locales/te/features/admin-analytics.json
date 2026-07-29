@@ -29,7 +29,8 @@
     "topServices": "Top services",
     "cancellationReasons": "Cancellation reasons",
     "zonePerformance": "Zone performance",
-    "serviceBar": "{{service}}: {{count}} jobs"
+    "serviceBar": "{{service}}: {{count}} jobs",
+    "reasonUnspecified": "Not recorded"
   },
   "zones": {
     "jobs": "{{count}} jobs",

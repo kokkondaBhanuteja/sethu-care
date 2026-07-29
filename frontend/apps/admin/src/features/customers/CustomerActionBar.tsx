@@ -1,4 +1,4 @@
-import { Ban, Gift, MessageSquare, Phone, StickyNote } from "lucide-react";
+import { Ban, MessageSquare, Phone } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 
 import { Button } from "../../components/ui/Button";
@@ -7,23 +7,20 @@ import { CUSTOMER_STATUSES, type CustomerProfile } from "./customers.types";
 
 export interface CustomerActionBarProps {
   profile: CustomerProfile;
-  onAddNote: () => void;
-  onGrantCredit: () => void;
   onBlock: () => void;
 }
 
 /**
  * The §6.24 actions. Call and Message are one-tap masked contact (the native/telephony bridge lands
- * with Capacitor — until then they confirm the intent); Add note, Grant credit and Block open their
- * flows. Block is hidden once the customer is already blocked — unblocking is a desktop action
- * (§6.24), so mobile never offers a toggle it cannot honour.
+ * with Capacitor — until then they confirm the intent); Block opens its flow. Block is hidden once
+ * the customer is already blocked — unblocking is a desktop action (§6.24), so mobile never offers
+ * a toggle it cannot honour.
+ *
+ * Add note and Grant credit are NOT offered: `/ops/customers*` carries no such mutation and nothing
+ * stores a note or a goodwill balance, so both buttons could only ever report a success the system
+ * did not perform.
  */
-export function CustomerActionBar({
-  profile,
-  onAddNote,
-  onGrantCredit,
-  onBlock,
-}: CustomerActionBarProps) {
+export function CustomerActionBar({ profile, onBlock }: CustomerActionBarProps) {
   const { t } = useTranslation("adminCustomers");
   const isBlocked = profile.status === CUSTOMER_STATUSES.blocked;
 
@@ -44,12 +41,6 @@ export function CustomerActionBar({
         onClick={() => showToast({ message: t("actions.messaging", { name: profile.name }) })}
       >
         {t("actions.message")}
-      </Button>
-      <Button variant="outline" size="section" iconStart={StickyNote} onClick={onAddNote}>
-        {t("actions.addNote")}
-      </Button>
-      <Button variant="outline" size="section" iconStart={Gift} onClick={onGrantCredit}>
-        {t("actions.grantCredit")}
       </Button>
       {isBlocked ? null : (
         <Button variant="danger" size="section" iconStart={Ban} onClick={onBlock}>

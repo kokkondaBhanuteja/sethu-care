@@ -1,23 +1,14 @@
-import { CreditCard, MapPin, MessageSquare, Wallet } from "lucide-react";
-import { Link } from "react-router";
+import { MapPin } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 
-import { Pill } from "../../components/ui/Pill";
-import { formatMoney } from "../../lib/format";
-import { ROUTES } from "../../routes/routes.constants";
 import { CustomerSection } from "./CustomerSection";
-import type { CustomerTicketRef, PaymentMethodRef, SavedAddress } from "./customers.types";
+import type { SavedAddress } from "./customers.types";
 
-/** Wallet / credits balance (§6.24). */
-export function WalletCard({ balancePaise }: { balancePaise: number }) {
-  const { t } = useTranslation("adminCustomers");
-  return (
-    <CustomerSection icon={<Wallet />} accent="green" title={t("wallet.title")}>
-      <p className="text-kpi font-semibold text-ink">{formatMoney(balancePaise)}</p>
-      <p className="text-caption text-text-3">{t("wallet.caption")}</p>
-    </CustomerSection>
-  );
-}
+// The profile's aside. The artifact draws four cards here — wallet, addresses, payments, tickets —
+// and only Addresses survives: `/ops/customers/{id}` carries saved addresses and nothing else of
+// the four. There is no wallet or credit ledger for a customer, no stored payment instrument (the
+// gateway holds per-transaction records, not a vault), and no ticket table anywhere in the system.
+// A card that could only render invented data does not belong on a support operator's screen.
 
 /** Saved addresses (§6.24). */
 export function AddressesCard({ addresses }: { addresses: readonly SavedAddress[] }) {
@@ -34,53 +25,6 @@ export function AddressesCard({ addresses }: { addresses: readonly SavedAddress[
               <span className="block text-caption text-text-3">
                 {address.line} · {address.area}
               </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </CustomerSection>
-  );
-}
-
-/** Payment methods — MASKED references only, never card data (§6.24). */
-export function PaymentsCard({ methods }: { methods: readonly PaymentMethodRef[] }) {
-  const { t } = useTranslation("adminCustomers");
-  return (
-    <CustomerSection icon={<CreditCard />} accent="blue" title={t("payments.title")}>
-      {methods.length === 0 ? (
-        <p className="text-label text-text-3">{t("payments.empty")}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {methods.map((method) => (
-            <li key={method.id} className="flex items-center justify-between gap-2">
-              <span className="truncate text-label text-ink">{method.label}</span>
-              {method.isDefault ? <Pill tone="neutral">{t("payments.default")}</Pill> : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </CustomerSection>
-  );
-}
-
-/** Linked support tickets (§6.24) — each opens the ticket. */
-export function TicketsCard({ tickets }: { tickets: readonly CustomerTicketRef[] }) {
-  const { t } = useTranslation("adminCustomers");
-  return (
-    <CustomerSection icon={<MessageSquare />} accent="amber" title={t("tickets.title")}>
-      {tickets.length === 0 ? (
-        <p className="text-label text-text-3">{t("tickets.empty")}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {tickets.map((ticket) => (
-            <li key={ticket.id}>
-              <Link
-                to={ROUTES.ticketDetail(ticket.id)}
-                className="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="truncate text-label text-ink">{ticket.subject}</span>
-                <span className="shrink-0 text-caption text-text-3">{ticket.status}</span>
-              </Link>
             </li>
           ))}
         </ul>

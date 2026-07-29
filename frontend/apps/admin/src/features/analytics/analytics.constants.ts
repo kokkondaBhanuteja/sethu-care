@@ -1,4 +1,9 @@
-import { ANALYTICS_PERIODS, ZONE_HEALTH, type AnalyticsPeriod, type ZoneHealth } from "./analytics.types";
+import {
+  ANALYTICS_PERIODS,
+  ZONE_HEALTH,
+  type AnalyticsPeriod,
+  type ZoneHealth,
+} from "./analytics.types";
 
 /** Query keys for the summary. Keyed by period so switching windows is a cache hit, not a refetch. */
 export const ANALYTICS_QUERY_KEYS = {
@@ -27,3 +32,11 @@ export const ZONE_HEALTH_PRESENTATION: Record<
 
 /** Spec §6.28: cached 5 minutes; the refresh control forces revalidation. */
 export const ANALYTICS_STALE_MS = 5 * 60 * 1000;
+
+/**
+ * The reason the server sends for a cancellation it has no recorded code for — anything cancelled
+ * outside the rescue flow. It is grouped rather than dropped, because a silently smaller total
+ * would misstate the cancellation picture; it is the one code with no entry in the cancel form's
+ * vocabulary, so the card labels it from this feature's own namespace.
+ */
+export const UNSPECIFIED_CANCELLATION_REASON = "unspecified";

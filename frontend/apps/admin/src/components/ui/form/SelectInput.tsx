@@ -1,11 +1,5 @@
 import { useId } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@sethu/ui-web";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@sethu/ui-web";
 
 import { Field, fieldDescribedBy } from "./Field";
 

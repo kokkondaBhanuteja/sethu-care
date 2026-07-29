@@ -1,7 +1,19 @@
 # Admin Console — API contract
 
-**Status:** the frontend is built against this contract. Everything marked **MISSING** is served by a
-typed mock in `frontend/apps/admin/src/features/<feature>/<feature>.mock.ts` today.
+**Status (2026-07-29):** this document is STALE below the summary and is being corrected in place as
+each family lands. What is true today:
+
+- **Implemented and live**: shell counters, dashboard (summary / band / attention / activity),
+  bookings list + detail, the booking ACTIONS family, alerts, live map, audit, providers,
+  applications, admin auth + settings, and — as of this change — **customers**
+  (`internal/customerops`) and **analytics** (`internal/ops/analytics.go`).
+- **Still 501**: `opsListTickets`, `opsGetTicket`, `opsReplyToTicket` and `opsCurrentPayoutCycle`.
+  Tickets has no table, domain service or intake flow anywhere in the system — it is a subsystem to
+  design, not an endpoint to write. The console gates that section off the mock branch.
+
+Everything still marked **MISSING** further down is served by a typed mock in
+`frontend/apps/admin/src/features/<feature>/<feature>.mock.ts` today; the six-endpoint table below
+describes the state in July 2026 and no longer reflects the server.
 
 This document is the backend's work list. Each mock's TypeScript types are the normative shape — if
 this document and `<feature>.types.ts` disagree, the types win and this document should be corrected.

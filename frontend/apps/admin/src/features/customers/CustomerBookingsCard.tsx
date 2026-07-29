@@ -27,7 +27,8 @@ export function CustomerBookingsCard({ bookings }: { bookings: readonly Customer
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-body text-ink">{booking.service}</span>
                   <span className="block text-caption text-text-3">
-                    {booking.reference} · {formatDateShort(booking.slotAt)}
+                    {booking.reference}
+                    {booking.slotAt ? ` · ${formatDateShort(booking.slotAt)}` : ""}
                   </span>
                 </div>
                 <span className="hidden shrink-0 text-label text-text-3 sm:block">

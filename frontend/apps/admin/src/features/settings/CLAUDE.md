@@ -167,4 +167,8 @@ permissions,toast,http,cx}`, `hooks/{useBreakpoint,useStepUp}`, `queries/useShel
 ## Impacted modules
 
 The More menu is the mobile entry point to Customers, Tickets, Analytics and the Audit log; changing
-`MORE_*_ITEMS` changes what is reachable from a phone. `useSignOut` is the app's only logout path.
+`MORE_*_ITEMS` changes what is reachable from a phone. Those rows carry no static `comingSoon`:
+`MoreMenuSection` asks `layouts/navigation.gating`'s `isPlaceholderDestination`, the same helper the
+desktop rail uses, so the two surfaces can never disagree about whether a section is real — they did
+before the gate existed. Customers and Analytics now pass it (their endpoints are live); Tickets does
+not. `useSignOut` is the app's only logout path.

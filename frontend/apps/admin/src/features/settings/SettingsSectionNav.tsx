@@ -41,10 +41,7 @@ export function SettingsSectionNav() {
       )}
     >
       <div
-        className={cx(
-          "mb-1 flex items-center px-1",
-          collapsed ? "justify-center" : "justify-end",
-        )}
+        className={cx("mb-1 flex items-center px-1", collapsed ? "justify-center" : "justify-end")}
       >
         <button
           type="button"

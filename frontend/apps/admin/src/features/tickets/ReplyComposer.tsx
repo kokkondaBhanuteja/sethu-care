@@ -86,7 +86,11 @@ export function ReplyComposer({
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Switch checked={internal} onCheckedChange={setInternal} label={t("composer.internalToggle")} />
+        <Switch
+          checked={internal}
+          onCheckedChange={setInternal}
+          label={t("composer.internalToggle")}
+        />
         <div className="flex items-center gap-2">
           <Button variant="outline" size="section" iconStart={CircleCheck} onClick={onResolve}>
             {t("actions.resolve")}

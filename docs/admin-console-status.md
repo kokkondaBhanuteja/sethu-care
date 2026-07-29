@@ -1,7 +1,7 @@
 # Admin Console — build status and handover
 
-**Branch:** `feat/admin-console-ui` (off `feat/be-fe-restructure`)
-**Last updated:** 2026-07-22
+**Branch:** `feat/be-fe-restructure`
+**Last updated:** 2026-07-29
 
 This is the working state of `frontend/apps/admin`. It exists because the console was built in one
 long session across several parallel workstreams; this file is what a fresh pair of eyes needs.
@@ -20,16 +20,26 @@ re-dispatch, manual completion, refund · Provider roster, profile, suspend, app
 Alerts feed and detail · Audit log · Settings (More, notifications, security, profile, help,
 payouts, the desktop-only notices).
 
-Section G (Customers, Tickets, Refunds, Analytics) has routes, navigation and a "coming in v1.1"
-panel — matching the artifacts' own staging.
+Section G is built: Customers (§6.23/6.24) and Analytics (§6.28) run on REAL endpoints
+(`internal/customerops`, `internal/ops/analytics.go`); Refunds always did, being a booking action.
+**Support tickets is the one section still behind the placeholder**, and not for want of UI — there
+is no ticket table, domain service or intake flow anywhere in the system, so `/ops/tickets*` answers
+501. `layouts/navigation.gating` keeps it gated off the mock branch; building the subsystem (and
+deciding who files a ticket in the first place) is a product decision, not an endpoint to write.
 
 Architecture, conventions and the reasoning behind them: `frontend/apps/admin/CLAUDE.md`, and a
 `CLAUDE.md` in every folder under `src/`.
 
-### Gates, all green
+### Gates
 
-`turbo build` · `turbo typecheck` (0 errors) · `eslint` (0 errors, 0 warnings) · `prettier --check`
-· `i18n:check` · production build. Zero `any`, zero `@ts-ignore`.
+Green as of 2026-07-29: `turbo build` · `turbo typecheck` · `eslint` · `prettier --check` ·
+`i18n:check` · `turbo test` (663 admin + 87 ui-web) · Playwright · `make -C backend check`. Zero
+`any`, zero `@ts-ignore`.
+
+**Note for whoever runs these next:** `pnpm lint` is a ROOT `eslint .`, not a turbo task — no package
+defines a `lint` script, so `turbo lint` executes nothing and reports success. CI (`ci/frontend.yml`)
+runs typecheck, lint and format:check only: it does not build, does not run tests and does not run
+`i18n:check`.
 
 ### Performance
 
@@ -66,27 +76,25 @@ halves of the 60-second window).
 
 ---
 
-## In flight right now
+## Next scope item — support tickets
 
-| Track                                                  | State         |
-| ------------------------------------------------------ | ------------- |
-| Go API contract (`backend/internal/httpapi/admin*.go`) | Agent running |
-| Playwright E2E suite (`apps/admin/e2e/`)               | Agent running |
-| Design-system unit tests                               | Agent running |
+The screens are built (desktop BOX 68–84, mobile BOX 110–134) and gated. What is missing is
+everything behind them: a `tickets` + `ticket_messages` schema, sqlc queries, a domain service, the
+three handlers — and, first, the product decision of **who files a ticket**. Nothing in the customer
+or provider app creates one today, so the subsystem would launch permanently empty until a
+customer-facing "contact support" flow exists.
 
----
+`Services`, `Pricing`, `Reports` and `Platform settings` are stubs for a different reason: the
+spec's route table names them and **no artifact draws them**. They cannot be built without inventing
+UI. They need design before they need engineering.
 
-## Next scope item — build section G
+## Sections drawn but deliberately not built
 
-Customers (lookup + profile), Support tickets (list + detail) and Analytics are currently
-`ComingSoonState` stubs. They **are** fully drawn — desktop BOX 68–84, mobile BOX 110–134 — so they
-can be built to the same fidelity as A–F, one agent per feature as before. Refunds, despite being
-listed in section G, is already built in full (desktop BOX 78–81, mobile 125–130) because it is a
-booking action.
-
-Separately, `Services`, `Pricing`, `Reports` and `Platform settings` are also stubs, but for a
-different reason: the spec's route table names them and **no artifact draws them**. They cannot be
-built without inventing UI. They need design before they need engineering.
+Customer **notes**, **goodwill credit**, **saved payment instruments**, **wallet balance** and
+**email** are in the artifact and are NOT rendered. None has a store or an endpoint: the contract's
+only customer mutation is `block`. They were shipped once against mock data and removed, because a
+Grant-credit button that reports success against an in-memory store is worse than an absent one.
+Adding any of them starts with a migration, not a component.
 
 ---
 
@@ -110,13 +118,10 @@ If a numbered pager is ever wanted, it is a design change, not a missing feature
 
 ## Not done — the remaining work, in priority order
 
-1. **Migrate feature types onto the generated client.** Once the Go contract lands and
-   `pnpm api:generate` runs, ~200 hand-written `*.types.ts` shapes are replaced by generated ones,
-   and ~41 local `as const` enum blocks can be deleted. The full migration map is in the OpenAPI
-   agent's report; the reasoning is in `docs/admin-api-contract.md`.
-2. **Full verification sweep.** Only 6 of 39 routes have been driven in a browser, and those 6
-   produced 5 real bugs. Needs: every route at 390/768/1024/1440, the `VITE_MOCK_MODE=error|empty`
-   sweep, keyboard-only passes, both multi-step destructive flows end to end.
+1. **Support tickets** — see above.
+2. **Full verification sweep.** Needs: every route at 390/768/1024/1400 against a LIVE backend (the
+   Playwright suite runs mocks-only, so it cannot catch a broken real-API mapping), the
+   `VITE_MOCK_MODE=error|empty` sweep, keyboard-only passes, both multi-step destructive flows.
 3. **List virtualisation** — spec §2.4 requires it above ~30 rows. The audit log will render 500
    DOM rows if an operator keeps loading more. The list components are shaped to be wrapped.
 4. **Offline cache** — spec §5.6 wants TanStack Query persistence in IndexedDB with a 12h TTL,
@@ -132,8 +137,13 @@ If a numbered pager is ever wanted, it is a design change, not a missing feature
 9. **`pnpm cap:sync`** — the native projects still hold an older web build.
 10. **Scaffolding to remove before production**: `src/mocks/counterStore.ts` (a dev crutch so the
     badges move) and the `?shell=mobile` dev override in `hooks/useBreakpoint.ts`.
-11. **Debug scratch files** left in `frontend/` by an agent: `_dbg.mjs`, `_discover*.mjs`,
-    `_walk.mjs`, `d_actions.txt`, `d_mc*.txt`. Delete them.
+11. **`VITE_USE_MOCKS` defaults to `true`** (`src/lib/env.ts`). A production build that forgets the
+    variable ships the whole console on mocks while `APP_BUILD.label` still reads "Production". A
+    naive build-time guard would break the Playwright suite, which builds production bundles with
+    mocks on deliberately — so this needs a deploy-time check, not a bundler one.
+12. **No deployment path**: no container build for the Go API, no deploy job in either CI workflow,
+    and **no SPA fallback config anywhere** — with 38 React Router routes, a direct load of
+    `/bookings/:id` 404s on any static host without a rewrite rule.
 
 ---
 

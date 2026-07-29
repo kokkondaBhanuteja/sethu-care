@@ -31,7 +31,8 @@ const PRIORITY_RANK: Record<string, number> = {
 
 /** Safety first, then SLA urgency, then priority, then oldest — the §6.25 sort (never chronological). */
 function compareTickets(first: Ticket, second: Ticket): number {
-  const safety = Number(second.category === TICKET_CATEGORIES.safety) -
+  const safety =
+    Number(second.category === TICKET_CATEGORIES.safety) -
     Number(first.category === TICKET_CATEGORIES.safety);
   if (safety !== 0) return safety;
   if (SLA_RANK[first.slaState] !== SLA_RANK[second.slaState]) {
@@ -139,7 +140,10 @@ export async function resolveTicketMock(
   });
 }
 
-export async function reopenTicketMock(ticketId: string, systemText: string): Promise<TicketDetail> {
+export async function reopenTicketMock(
+  ticketId: string,
+  systemText: string,
+): Promise<TicketDetail> {
   return mockWrite(() => {
     const ticket = store[ticketId];
     if (!ticket) throw new Error(`Unknown ticket ${ticketId}`);

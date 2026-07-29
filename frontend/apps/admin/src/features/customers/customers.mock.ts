@@ -1,31 +1,28 @@
 import { mockRead, mockWrite } from "../../mocks/mockTransport";
 import { CUSTOMER_PROFILES, toSummary } from "./customers.fixtures";
 import { CUSTOMER_STATUSES } from "./customers.types";
-import type {
-  BlockCustomerInput,
-  CustomerNote,
-  CustomerProfile,
-  CustomerSummary,
-  GrantCreditInput,
-} from "./customers.types";
+import type { BlockCustomerInput, CustomerProfile, CustomerSummary } from "./customers.types";
 
-// A mutable in-memory store seeded from the fixtures, so a note added / credit granted / block
-// applied survives the invalidation refetch the mutation triggers — the mock behaves like the real
-// endpoint will, not like a frozen snapshot. Reset only by a full reload.
+// A mutable in-memory store seeded from the fixtures, so a block applied survives the invalidation
+// refetch the mutation triggers — the mock behaves like the real endpoint does, not like a frozen
+// snapshot. Reset only by a full reload.
+//
+// It mirrors `/ops/customers*` and nothing more: there is no note or credit write here, because
+// there is none on the server either, and a mock that offered one would let the two branches drift.
+
 const store: Record<string, CustomerProfile> = JSON.parse(JSON.stringify(CUSTOMER_PROFILES));
 
-function noteId(): string {
-  return `note_${Object.values(store).reduce((sum, profile) => sum + profile.notes.length, 0) + 1}`;
-}
-
-/** Search across name, email, phone (digits) and booking reference (§6.23). */
+/**
+ * Search across name, phone digits and booking reference. The server matches name and phone; the
+ * reference match is a mock-only convenience for reaching a fixture quickly in dev, and it costs
+ * nothing because the real branch never runs this function.
+ */
 function matches(profile: CustomerProfile, rawQuery: string): boolean {
   const query = rawQuery.trim().toLowerCase();
   if (query.length === 0) return false;
   const digits = query.replace(/\D/g, "");
 
   if (profile.name.toLowerCase().includes(query)) return true;
-  if (profile.email.toLowerCase().includes(query)) return true;
   if (digits.length >= 4 && profile.phone.replace(/\D/g, "").includes(digits)) return true;
   return profile.recentBookings.some(
     (booking) =>
@@ -60,38 +57,6 @@ export async function fetchCustomerProfileMock(
   );
 }
 
-export async function addCustomerNoteMock(
-  customerId: string,
-  author: string,
-  text: string,
-): Promise<CustomerNote> {
-  return mockWrite(() => {
-    const profile = store[customerId];
-    if (!profile) throw new Error(`Unknown customer ${customerId}`);
-    const note: CustomerNote = {
-      id: noteId(),
-      author,
-      text,
-      createdAt: "2026-07-20T10:12:00.000Z",
-    };
-    store[customerId] = { ...profile, notes: [note, ...profile.notes] };
-    return note;
-  });
-}
-
-export async function grantCreditMock(input: GrantCreditInput): Promise<CustomerProfile> {
-  return mockWrite(() => {
-    const profile = store[input.customerId];
-    if (!profile) throw new Error(`Unknown customer ${input.customerId}`);
-    const updated: CustomerProfile = {
-      ...profile,
-      walletBalancePaise: profile.walletBalancePaise + input.amountPaise,
-    };
-    store[input.customerId] = updated;
-    return updated;
-  });
-}
-
 export async function blockCustomerMock(input: BlockCustomerInput): Promise<CustomerProfile> {
   return mockWrite(() => {
     const profile = store[input.customerId];
@@ -99,7 +64,15 @@ export async function blockCustomerMock(input: BlockCustomerInput): Promise<Cust
     const flags = profile.flags.includes("blocked")
       ? profile.flags
       : [...profile.flags, "blocked" as const];
-    const updated: CustomerProfile = { ...profile, status: CUSTOMER_STATUSES.blocked, flags };
+    // The version advances exactly as the server's CAS does, so a second block against a stale
+    // version behaves the same way in dev as it will in production.
+    const updated: CustomerProfile = {
+      ...profile,
+      status: CUSTOMER_STATUSES.blocked,
+      blockedReasonCode: input.reasonCode,
+      flags,
+      version: profile.version + 1,
+    };
     store[input.customerId] = updated;
     return updated;
   });

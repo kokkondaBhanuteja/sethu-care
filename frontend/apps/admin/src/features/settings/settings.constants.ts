@@ -143,17 +143,22 @@ export interface MoreMenuItem {
   readonly icon?: LucideIcon;
   /** Rows whose count comes from the shell counters (spec §3.1 badge discipline). */
   readonly badge?: "openTickets";
-  /** Coming-soon destinations show a version pill, never a live count — a number is a promise
-   *  of actionable work, and these rows lead to a placeholder (audit W2-4). */
-  readonly comingSoon?: true;
+  /** Set only where the section is undrawn. Rows that are built but unbacked are resolved at render
+   *  time instead — see `layouts/navigation.gating`. Either way a placeholder row shows a version
+   *  pill, never a live count: a number is a promise of actionable work (audit W2-4). */
+  readonly comingSoon?: boolean;
   /** Rows that display a live preference value rather than only a chevron. */
   readonly valueFrom?: "appearance";
 }
 
+// Customers, Tickets and Analytics carry no static `comingSoon`: whether they lead anywhere real is
+// an env question, and `MoreMenuSection` asks `layouts/navigation.gating` — the same helper the
+// desktop rail uses, so the two surfaces cannot disagree. They did until now: the rail presented all
+// three as shipped, Tickets even carrying a live count, while this menu still showed a version pill.
 export const MORE_OPERATIONS_ITEMS: readonly MoreMenuItem[] = [
-  { to: ROUTES.customers, labelKey: "more.itemCustomers", icon: User, comingSoon: true },
-  { to: ROUTES.tickets, labelKey: "more.itemTickets", icon: MessageSquare, comingSoon: true },
-  { to: ROUTES.analytics, labelKey: "more.itemAnalytics", icon: BarChart3, comingSoon: true },
+  { to: ROUTES.customers, labelKey: "more.itemCustomers", icon: User },
+  { to: ROUTES.tickets, labelKey: "more.itemTickets", icon: MessageSquare },
+  { to: ROUTES.analytics, labelKey: "more.itemAnalytics", icon: BarChart3 },
   { to: ROUTES.audit, labelKey: "more.itemAudit", icon: FileText },
 ];
 

@@ -1,15 +1,30 @@
+import { opsAnalyticsSummary } from "@sethu/api-client";
+
+import { env } from "../../lib/env";
+import { normalizeError } from "../../lib/http/apiError";
+import { mapAnalyticsSummary } from "./analytics.api.map";
 import { fetchAnalyticsSummaryMock } from "./analytics.mock";
 import type { AnalyticsPeriod, AnalyticsSummary } from "./analytics.types";
 
 // The one boundary between the Analytics screen and its data.
 //
-// `GET /ops/analytics/summary` is still on the backend's list (docs/admin-api-contract.md,
-// "MISSING — v1.1"), so this reads the mock in every mode today. When the endpoint lands, add the
-// real branch here exactly as dashboard.api.ts does — `env.useMocks` guard → sdk call → pure mapper
-// → AnalyticsSummary — and nothing above this file changes.
+// `GET /ops/analytics/summary` is REAL (backend internal/ops/analytics.go): with mocks off the read
+// is sdk call → pure mapper → AnalyticsSummary. The mock branch is untouched, so unit tests and the
+// designed-state walks behave exactly as before — nothing above this file changed.
+//
+// The period vocabulary is shared literal-for-literal with the server (`today | week | month`), so
+// it travels as-is; a value the server does not serve is a 400, never a silent fallback to today.
 export async function fetchAnalyticsSummary(
   period: AnalyticsPeriod,
   signal?: AbortSignal,
 ): Promise<AnalyticsSummary> {
-  return fetchAnalyticsSummaryMock(period, signal);
+  try {
+    if (env.useMocks) return await fetchAnalyticsSummaryMock(period, signal);
+
+    const result = await opsAnalyticsSummary({ query: { period }, signal });
+    if (result.data === undefined) throw result.response;
+    return mapAnalyticsSummary(result.data);
+  } catch (thrown) {
+    throw normalizeError(thrown, "The analytics summary could not be loaded.");
+  }
 }

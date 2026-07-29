@@ -115,11 +115,11 @@ describe("badges", () => {
     expect(screen.getByRole("link", { name: /7 Needs attention/ })).toBeInTheDocument();
   });
 
-  it("counts open tickets now that Support tickets has shipped (§6.25)", () => {
-    // Audit W2-4 suppressed this count while Tickets was a coming-soon placeholder — "Support
-    // tickets 4" luring into a dead end. The screen exists now, so the live count is shown, and no
-    // rail item carries the v1.1 pill any more (Customers §6.23/6.24, Tickets §6.25/6.26 and
-    // Analytics §6.28 all landed).
+  it("counts open tickets on the mock branch, where the section has data (§6.25)", () => {
+    // Audit W2-4 suppressed this count while Tickets was a placeholder — "Support tickets 4" luring
+    // into a dead end. Tests run on the mock branch, where the section is genuinely populated, so
+    // the live count shows and no rail item carries the v1.1 pill. Off the mock branch the gate in
+    // `navigation.gating` reverses both of these, because `/ops/tickets*` answers 501 there.
     renderSidebar({ ...NO_COUNTERS, openTickets: 4 });
 
     expect(screen.getByRole("link", { name: /4 Support tickets/ })).toBeInTheDocument();

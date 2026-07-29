@@ -37,9 +37,14 @@ export interface ServiceVolume {
   readonly count: number;
 }
 
-/** A "CANCELLATION REASONS" row — the reason text (server content) and how often it occurred. */
+/**
+ * A "CANCELLATION REASONS" row. The server sends the reason CODE, never prose — it is the same
+ * vocabulary the cancel flow writes (`adminBookingActions:cancel.reason.*`), so the analytics
+ * screen shows an operator the exact words they picked, in whichever of the three locales they
+ * read. A cancellation recorded outside the rescue flow arrives as `unspecified`.
+ */
 export interface CancellationReason {
-  readonly reason: string;
+  readonly reasonCode: string;
   readonly count: number;
 }
 

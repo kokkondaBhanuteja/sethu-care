@@ -43,3 +43,17 @@ export const env = {
   mockMode: readMockMode(import.meta.env.VITE_MOCK_MODE),
   isDev: import.meta.env.DEV,
 } as const;
+
+/**
+ * Whether the Support Tickets section has real data behind it.
+ *
+ * Tickets is drawn and fully built, but there is no ticket table, domain service or intake flow
+ * anywhere in the system, and `/ops/tickets*` answers 501 — so `tickets.api.ts` reads the mock on
+ * every branch. With mocks off that would put invented threads in front of an operator and let
+ * Reply report that a real customer had been answered, so the section shows the coming-soon
+ * placeholder instead. Customers and Analytics used to be gated the same way; both now run on real
+ * endpoints (`internal/customerops`, `internal/ops/analytics.go`).
+ *
+ * Building the ticket subsystem is what retires this flag.
+ */
+export const TICKETS_BACKED = env.useMocks;

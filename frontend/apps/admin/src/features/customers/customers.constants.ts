@@ -26,13 +26,14 @@ type PillTone = "danger" | "warning" | "success" | "neutral" | "brand" | "info";
 
 /** flag → StatusPill tone + label key. Colour never carries meaning alone (§4.8): every pill has
  *  its word. */
-export const FLAG_PRESENTATION: Record<CustomerFlag, { readonly tone: PillTone; readonly labelKey: string }> = {
+export const FLAG_PRESENTATION: Record<
+  CustomerFlag,
+  { readonly tone: PillTone; readonly labelKey: string }
+> = {
   [CUSTOMER_FLAGS.blocked]: { tone: "danger", labelKey: "flags.blocked" },
   [CUSTOMER_FLAGS.vip]: { tone: "brand", labelKey: "flags.vip" },
   [CUSTOMER_FLAGS.highCancellation]: { tone: "warning", labelKey: "flags.highCancellation" },
   [CUSTOMER_FLAGS.repeatedRefunds]: { tone: "warning", labelKey: "flags.repeatedRefunds" },
-  [CUSTOMER_FLAGS.multipleComplaints]: { tone: "warning", labelKey: "flags.multipleComplaints" },
-  [CUSTOMER_FLAGS.paymentFailures]: { tone: "warning", labelKey: "flags.paymentFailures" },
 };
 
 /** Reason vocabulary for a goodwill credit (§6.24 action). */

@@ -6,7 +6,10 @@ Purpose: The cross-cutting machinery every feature depends on — environment, e
 
 Contents:
 
-- `env.ts` — the ONLY reader of `import.meta.env`.
+- `env.ts` — the ONLY reader of `import.meta.env`. Also exports `TICKETS_BACKED`: Support Tickets
+  is built but no ticket table, service or intake flow exists and `/ops/tickets*` answers 501, so
+  off the mock branch those routes render the coming-soon placeholder rather than invented threads.
+  Customers and Analytics were gated the same way until their endpoints landed.
 - `cx.ts` — class-name join.
 - `http/apiError.ts` — normalises every thrown value into one `ApiError { code, message, status, retryable, fieldErrors? }`.
 - `query/queryClient.ts` — retry policy, stale time, mutation-error → toast bridge. Mutations never retry: this console cancels bookings and issues refunds.

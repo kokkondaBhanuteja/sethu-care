@@ -15,7 +15,8 @@ export interface BlockCustomerDialogProps {
   isOpen: boolean;
   isPending: boolean;
   onDismiss: () => void;
-  onSubmit: (input: BlockCustomerInput) => Promise<boolean>;
+  /** The version travels with the loaded profile, not through this dialog — see useCustomerProfile. */
+  onSubmit: (input: Omit<BlockCustomerInput, "version">) => Promise<boolean>;
 }
 
 /** Block a customer (§6.24) — high risk, step-up + reason (via `useCustomerProfile`). The dialog

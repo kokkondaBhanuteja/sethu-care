@@ -43,10 +43,7 @@ export function SupplyBannerDesktop({ shortfall }: SupplyBannerProps) {
             })}
           </p>
         </div>
-        <Link
-          className="shrink-0 text-sm font-medium text-link underline"
-          to={ROUTES.liveMap}
-        >
+        <Link className="shrink-0 text-sm font-medium text-link underline" to={ROUTES.liveMap}>
           {t("roster.supplyViewZone")}
         </Link>
       </div>

@@ -20,12 +20,19 @@ import type { LucideIcon } from "lucide-react";
 
 import { ROUTES, TABS, type Tab } from "../routes/routes.constants";
 
+// Nothing here may import `lib/env`. The Playwright suite imports this table directly in Node
+// (`e2e/support/navigation.ts`) to drive the rail from the app's own data, and `lib/env` reaches for
+// Vite-only globals (`__APP_VERSION__`, `import.meta.env`) that do not exist there. The env-derived
+// half of "is this destination real" therefore lives in `navigation.gating.ts`, which only rendered
+// code imports.
+
 /** Which live counter, if any, drives an item's badge. */
 export const BADGE_SOURCES = {
   criticalAlerts: "criticalAlerts",
   needsAttention: "needsAttention",
   pendingApplications: "pendingApplications",
-  // Unused by the rail while Tickets is coming-soon (W2-4); the counter itself stays live.
+  // Declared on the Tickets row but suppressed while that section is a placeholder (W2-4); the
+  // counter itself stays live, so the badge appears the moment the section becomes real.
   openTickets: "openTickets",
 } as const;
 
@@ -44,9 +51,11 @@ export interface NavItem {
    */
   readonly badgeTone?: "danger" | "brand";
   /**
-   * A v1.1 destination that exists for deep-link and rail completeness only. It never carries a
-   * live counter — a count on a coming-soon screen lures the operator into a dead end — and the
-   * rail marks it with a version pill instead (audit W2-4).
+   * A destination no artifact draws yet (Services, Pricing, Reports, Platform settings). It keeps
+   * its route for deep-link and rail completeness but never carries a live counter — a count on a
+   * placeholder lures the operator into a dead end — and the rail marks it with a version pill
+   * (audit W2-4). This is the STATIC half; the env-derived half is `navigation.gating.ts`, and
+   * renderers ask `isPlaceholderDestination(item)` rather than reading this field directly.
    */
   readonly comingSoon?: boolean;
   /** Match only the exact path — set on section roots that are prefixes of their children. */
@@ -97,7 +106,12 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
         badgeTone: "danger",
       },
       { to: ROUTES.customers, labelKey: "nav.customers", icon: User },
-      { to: ROUTES.tickets, labelKey: "nav.tickets", icon: MessageSquare, badge: BADGE_SOURCES.openTickets },
+      {
+        to: ROUTES.tickets,
+        labelKey: "nav.tickets",
+        icon: MessageSquare,
+        badge: BADGE_SOURCES.openTickets,
+      },
     ],
   },
   {

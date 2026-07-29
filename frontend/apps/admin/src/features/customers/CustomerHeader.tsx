@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 
 import { Avatar } from "../../components/ui/Avatar";
@@ -34,7 +34,9 @@ export function CustomerHeader({ profile }: { profile: CustomerProfile }) {
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-text-3">
           <span className="inline-flex items-center gap-1">
             <Icon glyph={Phone} size="sm" />
-            <span className="tabular-nums">{revealed ? profile.phone : maskPhone(profile.phone)}</span>
+            <span className="tabular-nums">
+              {revealed ? profile.phone : maskPhone(profile.phone)}
+            </span>
             <button
               type="button"
               onClick={() => setRevealed((value) => !value)}
@@ -42,10 +44,6 @@ export function CustomerHeader({ profile }: { profile: CustomerProfile }) {
             >
               {revealed ? t("header.hide") : t("header.reveal")}
             </button>
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Icon glyph={Mail} size="sm" />
-            <span className="truncate">{profile.email}</span>
           </span>
           <span>{t("header.joined", { date: formatDate(profile.joinedAt) })}</span>
         </div>

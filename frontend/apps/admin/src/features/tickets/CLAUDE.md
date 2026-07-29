@@ -68,4 +68,11 @@ values. Components never import a `*.mock.ts` — only `tickets.api.ts` does.
 ## Impacted modules
 
 `pages/{TicketsPage,TicketDetailPage}.tsx`; the Support-tickets item in
-`layouts/navigation.constants.ts` (no longer `comingSoon`; now carries the live `openTickets` count).
+`layouts/navigation.constants.ts` and the More-menu row in `features/settings/settings.constants.ts`.
+
+Both entry points and both pages are gated on `lib/env`'s `V11_SECTIONS_BACKED`. `opsListTickets` /
+`opsGetTicket` / `opsReplyToTicket` are declared in the contract and generated client but answer 501
+(`backend/internal/httpapi/admin_v11.go`), so `tickets.api.ts` reads the mock on every branch — and
+an invented queue is worse than none, because an operator who works it believes real customers have
+been answered. The row's `openTickets` count is declared and suppressed while gated, so it lights up
+the moment the endpoints land and the flag flips.

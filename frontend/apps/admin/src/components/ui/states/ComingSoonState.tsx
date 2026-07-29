@@ -20,11 +20,12 @@ export interface ComingSoonStateProps {
 }
 
 /**
- * The placeholder for a routed-but-not-yet-built section. Customers, Tickets and Analytics have
- * shipped; this now backs only the Finance & config screens (Services, Pricing, Reports, Platform
- * settings) that the route table names but no artifact draws yet — they need design before
- * engineering (docs/admin-console-status.md), so the copy promises no version, only that they are
- * on the way.
+ * The placeholder for a section the operator can route to but cannot yet trust. Two kinds reach it:
+ * the Finance & config screens (Services, Pricing, Reports, Platform settings) that the route table
+ * names but no artifact draws — they need design before engineering — and Customers, Tickets and
+ * Analytics, which are drawn and built but whose endpoints answer 501, so they fall back here off
+ * the mock branch (`lib/env`'s `V11_SECTIONS_BACKED`). The copy promises no version, only that the
+ * section is on the way; the `interim` path is what makes it a detour rather than a dead end.
  */
 export function ComingSoonState({ section, interim }: ComingSoonStateProps) {
   const { t } = useTranslation("adminShell");

@@ -1,21 +1,24 @@
-// Shapes for Customer Lookup (spec §6.23) and Customer Profile (spec §6.24). Normative until the
-// `/ops/customers*` endpoints in docs/admin-api-contract.md ("MISSING — v1.1") land.
+// Shapes for Customer Lookup (spec §6.23) and Customer Profile (spec §6.24), mapped from the REAL
+// `/ops/customers*` payloads in `customers.api.map.ts`.
 //
-// Privacy is a type-level concern here: the list carries a MASKED phone only (§6.23); the full
-// number lives on the profile and is revealed on demand (§6.24). Payment instruments are never more
-// than a masked reference (§6.24) — there is no field on any shape that could hold a card number.
+// Privacy is a type-level concern here: the list carries a MASKED phone only (§6.23) — masked by the
+// server, at the source — while the full number lives on the profile and is revealed on demand
+// (§6.24). No shape here can hold a payment instrument at all.
 
 /**
- * The flags that change how a support conversation should go, surfaced automatically (§6.24). The
- * list shows the three loudest (blocked / high-cancellation / VIP); the profile shows them all.
+ * The flags that change how a support conversation should go, DERIVED by the server on every read
+ * (a stored flag goes stale the moment the next booking lands). The list shows the loudest; the
+ * profile shows them all.
+ *
+ * The spec also names `multiple_complaints` and `payment_failures`. Neither is here, because
+ * nothing stores either fact — and an operator reads a missing flag as "no problem", so a flag the
+ * data cannot support is worse than its absence.
  */
 export const CUSTOMER_FLAGS = {
   blocked: "blocked",
   vip: "vip",
   highCancellation: "high_cancellation",
   repeatedRefunds: "repeated_refunds",
-  multipleComplaints: "multiple_complaints",
-  paymentFailures: "payment_failures",
 } as const;
 
 export type CustomerFlag = (typeof CUSTOMER_FLAGS)[keyof typeof CUSTOMER_FLAGS];
@@ -28,11 +31,12 @@ export const CUSTOMER_STATUSES = {
 
 export type CustomerStatus = (typeof CUSTOMER_STATUSES)[keyof typeof CUSTOMER_STATUSES];
 
-/** How a lookup query was recognised — drives the `customer_search` analytics and the result hint. */
+/** How a lookup query was recognised — drives the `customer_search` analytics and the result hint.
+ *  The server matches name and phone; the other two are how the console CLASSIFIES what was typed,
+ *  not a promise about what it will search. */
 export const LOOKUP_QUERY_KINDS = {
   phone: "phone",
   name: "name",
-  email: "email",
   booking: "booking",
 } as const;
 
@@ -51,7 +55,7 @@ export interface CustomerSummary {
   readonly flags: readonly CustomerFlag[];
 }
 
-/** The lifetime stats block (§6.24). */
+/** The lifetime stats block (§6.24). Every figure is computed server-side, including the rate. */
 export interface CustomerStats {
   readonly totalBookings: number;
   readonly completedBookings: number;
@@ -59,6 +63,8 @@ export interface CustomerStats {
   /** 0..1. */
   readonly cancellationRate: number;
   readonly lifetimeValuePaise: number;
+  /** Credit issued back to this customer — refunds and apologies. */
+  readonly refundsPaise: number;
   /** 0..5, the mean rating this customer GAVE providers. */
   readonly avgRatingGiven: number;
 }
@@ -76,63 +82,39 @@ export interface CustomerBooking {
   readonly reference: string;
   readonly service: string;
   readonly state: string;
-  readonly slotAt: string;
+  /** Absent on a booking with no scheduled slot yet. */
+  readonly slotAt?: string;
   readonly amountPaise: number;
 }
 
-/** A linked support ticket, summarised for the profile's Tickets section. */
-export interface CustomerTicketRef {
-  readonly id: string;
-  readonly reference: string;
-  readonly subject: string;
-  readonly status: string;
-  readonly openedAt: string;
-}
-
-/** A payment instrument — a MASKED reference and nothing more (§6.24). */
-export interface PaymentMethodRef {
-  readonly id: string;
-  /** e.g. "UPI · vikram@okhdfc", "Card •••• 4242". */
-  readonly label: string;
-  readonly isDefault: boolean;
-}
-
-/** An internal note left by an admin — visible to admins only. */
-export interface CustomerNote {
-  readonly id: string;
-  readonly author: string;
-  readonly text: string;
-  readonly createdAt: string;
-}
-
-/** The full profile (§6.24). Phone is the real number — the header reveals it on demand. */
+/**
+ * The full profile (§6.24). Phone is the real number — the header reveals it on demand.
+ *
+ * This is exactly what `/ops/customers/{id}` serves. The artifact also draws a wallet balance,
+ * internal notes, saved payment instruments and linked tickets; none of the four has a store behind
+ * it, so no field here can hold one. A shape that cannot carry invented data is the cheapest place
+ * to enforce that the screen never shows any.
+ */
 export interface CustomerProfile {
   readonly id: string;
   readonly name: string;
   readonly phone: string;
-  readonly email: string;
   readonly joinedAt: string;
   readonly status: CustomerStatus;
+  /** Set only while `status` is blocked — the code the operator picked. */
+  readonly blockedReasonCode?: string;
   readonly flags: readonly CustomerFlag[];
   readonly stats: CustomerStats;
-  readonly walletBalancePaise: number;
   readonly addresses: readonly SavedAddress[];
   readonly recentBookings: readonly CustomerBooking[];
-  readonly tickets: readonly CustomerTicketRef[];
-  readonly paymentMethods: readonly PaymentMethodRef[];
-  readonly notes: readonly CustomerNote[];
+  /** The optimistic-concurrency token the block echoes back; 0 for a customer never acted on. */
+  readonly version: number;
 }
 
-/** Inputs for the two step-up mutations (§6.24). */
-export interface GrantCreditInput {
-  readonly customerId: string;
-  readonly amountPaise: number;
-  readonly reasonCode: string;
-  readonly note: string;
-}
-
+/** Input for the one step-up mutation this screen offers (§6.24). */
 export interface BlockCustomerInput {
   readonly customerId: string;
   readonly reasonCode: string;
   readonly note: string;
+  readonly version: number;
 }

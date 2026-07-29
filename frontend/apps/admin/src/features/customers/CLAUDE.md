@@ -13,9 +13,9 @@ note, goodwill credit, block.
   the full number lives on `CustomerProfile.phone` and the header reveals it on a deliberate tap
   (§6.23/§6.24). Payment instruments are never more than a masked reference — no shape here could
   hold a card number.
-- **Policy is read, never restated.** Grant credit (`goodwillCredit`) and Block (`blockCustomer`)
-  are high-risk with step-up + reason; `useCustomerProfile` reads that from the action registry via
-  `useStepUp` and gates the write on a fresh challenge. Nothing hardcodes "requires biometric".
+- **Policy is read, never restated.** Block (`blockCustomer`) is high-risk with step-up + reason;
+  `useCustomerProfile` reads that from the action registry via `useStepUp` and gates the write on a
+  fresh challenge. Nothing hardcodes "requires biometric".
 - **Blocking stops NEW bookings only** (§6.24): active bookings are untouched, the customer is
   notified by SMS, and unblocking is a desktop action — so mobile hides the Block button once
   blocked rather than offering a toggle it cannot honour.
@@ -34,20 +34,32 @@ note, goodwill credit, block.
   the two step-up challenges.
 - `CustomerHeader.tsx` (identity + phone reveal + status + flags), `CustomerActionBar.tsx`
   (call/message/note/credit/block), `CustomerFlags.tsx` (loud-three on the list, all on the
-  profile), the section cards, and the three dialogs (`AddNoteDialog`, `GrantCreditDialog` with the
-  §6.27 cap, `BlockCustomerDialog` with the consequences banner).
-- `useCustomerLookup.ts`, `useCustomerProfile.ts` (query + the three mutations; credit/block return
-  `false` when the step-up is cancelled so the form stays open).
-- `customers.{types,constants,fixtures,mock,api}.ts` — the data boundary. The mock holds a mutable
-  in-memory store so a note / credit / block survives the invalidation refetch.
+  profile), the section cards, and the three dialogs (`BlockCustomerDialog`, with the
+  consequences banner).
+- `useCustomerLookup.ts`, `useCustomerProfile.ts` (query + the block mutation, which returns `false`
+  when the step-up is cancelled so the form stays open). The CAS `version` the block sends comes from
+  the LOADED profile, not from the dialog: it is the record as this operator actually read it, which
+  is exactly what the server's compare-and-swap is asking about.
+- `customers.{types,constants,fixtures,mock,api,api.map}.ts` — the data boundary. The mock holds a
+  mutable in-memory store so a block survives the invalidation refetch, and it advances the version
+  exactly as the server does.
 
 ## Backend
 
-`/ops/customers`, `/ops/customers/{id}`, `/ops/customers/{id}/block` are on the backend's list
-(`docs/admin-api-contract.md`, "MISSING — v1.1"). Until they land `customers.api.ts` reads/writes
-the mock in every mode; wiring each real endpoint is that one file. `customers.types.ts` is the
-normative shape. Call/Message are one-tap masked contact — the telephony/Capacitor bridge is the
-remaining native piece; today they confirm the intent.
+`/ops/customers`, `/ops/customers/{id}` and `/ops/customers/{id}/block` are **REAL**
+(`backend/internal/customerops`). With mocks off every read is sdk call → pure mapper
+(`customers.api.map.ts`) → feature types, and the block sends an `Idempotency-Key` plus the standing
+CAS `version` the operator read; a stale version is the 409 the console renders as "someone else
+just changed this". The mock branch is untouched.
+
+**What the endpoints do NOT carry, and what this feature therefore does not draw**: a wallet or
+credit balance, internal notes, saved payment instruments, an email address, and linked tickets. None
+of the five has a store behind it. The types cannot hold them, the aside renders Addresses only, and
+the action bar offers Call / Message / Block — Add note and Grant credit are gone rather than mocked,
+because a button that reports a success the system never performed is worse than an absent one.
+
+Call and Message are one-tap masked contact — the telephony/Capacitor bridge is the remaining native
+piece; today they confirm the intent.
 
 Reaching states in dev: `VITE_MOCK_MODE=error|empty|slow`; a query that matches nothing is the
 no-results state.
@@ -68,4 +80,5 @@ arbitrary Tailwind values. Components never import a `*.mock.ts` — only `custo
 ## Impacted modules
 
 `pages/{CustomerLookupPage,CustomerProfilePage}.tsx`; the Customers item in
-`layouts/navigation.constants.ts` (no longer a `comingSoon` v1.1 placeholder).
+`layouts/navigation.constants.ts` and the More-menu row in `features/settings/settings.constants.ts`
+— both now lead somewhere real, so neither is gated by `layouts/navigation.gating` any more.

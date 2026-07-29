@@ -5,7 +5,7 @@ import { CustomerProfileDesktop } from "../features/customers/CustomerProfile.de
 import { CustomerProfileMobile } from "../features/customers/CustomerProfile.mobile";
 
 /** `/customers/:customerId` — Customer Profile (spec §6.24). Full context for a support call: the
- *  record and its Call / Note / Credit / Block actions. */
+ *  record and its Call / Message / Block actions, on the real `/ops/customers/{id}` endpoint. */
 export default function CustomerProfilePage() {
   const { customerId = "" } = useParams();
   return useIsDesktop() ? (

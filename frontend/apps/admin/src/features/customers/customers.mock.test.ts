@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  addCustomerNoteMock,
-  blockCustomerMock,
-  fetchCustomerProfileMock,
-  grantCreditMock,
-  searchCustomersMock,
-} from "./customers.mock";
+import { blockCustomerMock, fetchCustomerProfileMock, searchCustomersMock } from "./customers.mock";
 
 describe("customers mock — search (§6.23)", () => {
   it("matches by name, case-insensitively", async () => {
@@ -31,30 +25,29 @@ describe("customers mock — search (§6.23)", () => {
   });
 });
 
-describe("customers mock — mutations (§6.24)", () => {
-  it("adds a note to the front of the thread and persists it through a refetch", async () => {
-    await addCustomerNoteMock("CUST-4460", "Tester", "Called about a refund.");
-    const profile = await fetchCustomerProfileMock("CUST-4460");
-    expect(profile.notes[0]?.text).toBe("Called about a refund.");
-    expect(profile.notes[0]?.author).toBe("Tester");
-  });
-
-  it("grants credit by increasing the wallet balance", async () => {
-    const before = (await fetchCustomerProfileMock("CUST-4471")).walletBalancePaise;
-    await grantCreditMock({
-      customerId: "CUST-4471",
-      amountPaise: 20_000,
-      reasonCode: "goodwill",
+describe("customers mock — block (§6.24)", () => {
+  it("blocks a customer — sets the status, records the reason and adds the flag", async () => {
+    await blockCustomerMock({
+      customerId: "CUST-4288",
+      reasonCode: "fraud_suspected",
       note: "",
+      version: 0,
     });
-    const after = (await fetchCustomerProfileMock("CUST-4471")).walletBalancePaise;
-    expect(after).toBe(before + 20_000);
-  });
-
-  it("blocks a customer — sets the status and adds the flag", async () => {
-    await blockCustomerMock({ customerId: "CUST-4288", reasonCode: "fraud", note: "" });
     const profile = await fetchCustomerProfileMock("CUST-4288");
     expect(profile.status).toBe("blocked");
     expect(profile.flags).toContain("blocked");
+    expect(profile.blockedReasonCode).toBe("fraud_suspected");
+  });
+
+  it("advances the version, so a second block against the stale one is detectably stale", async () => {
+    const before = (await fetchCustomerProfileMock("CUST-4460")).version;
+    await blockCustomerMock({
+      customerId: "CUST-4460",
+      reasonCode: "other",
+      note: "",
+      version: before,
+    });
+    const after = (await fetchCustomerProfileMock("CUST-4460")).version;
+    expect(after).toBe(before + 1);
   });
 });

@@ -1,6 +1,7 @@
 import { useTranslation } from "@sethu/i18n";
 
 import { Badge } from "../../components/ui/Badge";
+import { isPlaceholderDestination } from "../../layouts/navigation.gating";
 import { Pill } from "../../components/ui/Pill";
 import { SettingsCard, SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./SettingsRow";
@@ -36,9 +37,10 @@ export function MoreMenuSection({
     <SettingsGroup title={title} description={description} foot={foot}>
       <SettingsCard muted={muted}>
         {items.map((item) => {
-          const count = item.badge && !item.comingSoon && counters ? counters[item.badge] : 0;
+          const isPlaceholder = isPlaceholderDestination(item);
+          const count = item.badge && !isPlaceholder && counters ? counters[item.badge] : 0;
           const label = t(item.labelKey);
-          const control = item.comingSoon ? (
+          const control = isPlaceholder ? (
             <Pill tone="neutral">{tShell("nav.versionTag")}</Pill>
           ) : count > 0 ? (
             <Badge count={count} label={label} tone="brand" />

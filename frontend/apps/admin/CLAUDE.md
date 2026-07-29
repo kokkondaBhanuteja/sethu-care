@@ -67,9 +67,16 @@ reaches every designed state.
 
 ## Backend
 
-Six `/ops/*` endpoints exist. Everything else is mock-backed —
-**`docs/admin-api-contract.md` is the backend's work list**, and each feature's `*.types.ts` is the
-normative shape. Swapping a mock for a real endpoint is a change inside one `.api.ts` file.
+Almost the whole console runs on real endpoints: dashboard, bookings, the rescue actions, alerts,
+live map, audit, providers, applications, auth, settings, **customers** (`internal/customerops`) and
+**analytics** (`internal/ops/analytics.go`). Every one keeps its mock branch behind `env.useMocks`,
+so dev and the e2e suite need no backend.
+
+Two families are still 501 and stay mock-backed on both branches: **payouts**, and **support
+tickets** — the latter has no table, domain service or intake flow anywhere in the system, so
+`layouts/navigation.gating` keeps that section behind the coming-soon placeholder off the mock
+branch rather than let it show invented threads. Each feature's `*.types.ts` is the normative shape;
+swapping a mock for a real endpoint is a change inside one `.api.ts` file plus its `.api.map.ts`.
 
 Dependencies: `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, TanStack Query,
 zustand, react-hook-form + zod, lucide-react, maplibre-gl (the live map only), `@capacitor/*`.

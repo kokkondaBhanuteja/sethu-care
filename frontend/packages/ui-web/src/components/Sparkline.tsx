@@ -49,7 +49,12 @@ export function Sparkline({ values, label, tone, className, ...props }: Sparklin
     .join(" ");
 
   return (
-    <div role="img" aria-label={label} className={cn(sparklineVariants({ tone }), className)} {...props}>
+    <div
+      role="img"
+      aria-label={label}
+      className={cn(sparklineVariants({ tone }), className)}
+      {...props}
+    >
       <svg
         viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
         preserveAspectRatio="none"
