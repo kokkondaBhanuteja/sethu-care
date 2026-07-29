@@ -1,6 +1,6 @@
-# Customer app — Slice 1
+# Customer app + technician link — Slice 1
 
-**Date:** 2026-07-29 (third pass; two review rounds, technical + product)
+**Date:** 2026-07-29 (fourth pass; two review rounds, technical + product)
 **Status:** design approved, implementation plan pending
 
 ---
@@ -14,7 +14,7 @@ also cut a vertical slice through customer **and** provider apps.
 **v2** fixed the premise and re-cut to customer app + an ops concierge, where an operator phones
 the customer to collect the OTP and drives the job from the admin console.
 
-**v3 (this)** replaces the concierge. It could not survive its own SMS: the DLT-approved
+**v3** replaced the concierge. It could not survive its own SMS: the DLT-approved
 template the customer holds
 (`internal/notifications/notifications.go:152`) reads *"Your SETHU-CARE start code is %s.
 **Share it with your technician** to begin."* An operator ringing from an unknown number to ask
@@ -22,9 +22,21 @@ for that code is the exact shape of UPI/OTP fraud in India, aimed at exactly thi
 meaningful share of customers would refuse — correctly — stalling the job with a technician on
 the clock. The template lives on MSG91's side under TRAI rules and cannot be reworded here.
 
+**v4 (this)** automates job assignment, by decision. That removes ops from the happy path — and
+therefore forces a technician surface into the slice, because assignment the technician never
+learns about is not automation, it is a relocated phone call. It also makes the 60-second cancel
+window honest again, so that returns.
+
+Recorded deviation: `ROADMAP.md` §12 launches P1 on manual assignment and §4.4 argues for running
+the business on the manual escape hatch first to learn what a good match is before automating.
+This slice overrides that deliberately.
+
 ## The slice
 
-**Customer app + ops-assisted fulfilment, where the customer attests in their own app.**
+**Customer app + automated dispatch + a tokenised technician job link.**
+
+The customer attests in their own app; the technician drives the journey from a one-page web
+link; nothing in the happy path requires an operator.
 
 The insight that resolves it: **the OTP exists because the customer had no app.** It is a channel
 for customer consent to reach the system *through* the technician. Slice 1 gives the customer an
@@ -39,17 +51,18 @@ watched by the `exhaustive` linter, so the change is explicit by construction.
 | Actor | Does |
 |---|---|
 | **Customer** (app) | book · cancel · **"My technician is here"** · **"Work is done — I'm satisfied"** · pay · review |
-| **Ops** (admin console) | assign · mark depart/arrive from the technician's phone-in · exception handling |
-| **Technician** | no surface yet — phones ops. Gets one in slice 2 |
+| **Dispatch worker** | assigns automatically from the ranked candidate list; fails honestly after a timeout |
+| **Technician** (SMS link) | on my way · arrived · before/after photos · work done |
+| **Ops** (admin console) | exceptions only — escalations, rescue, refunds, cash deposit-on-behalf |
 
-Roughly two operator calls per job instead of six. OTP-over-SMS is retained as the fallback for a
-customer who cannot attest, and returns as the primary mechanism in slice 2 when a technician has
-a surface to enter it at.
+OTP-over-SMS is retained as the fallback for a customer who cannot attest, and becomes the
+primary mechanism again in slice 2 when the technician has a full app.
 
-**Why customer-first at all:** technicians are salaried. `permission.go:14` gives admin every
-transition and the admin console is 39 routes done. With gig contractors a provider app is
-mandatory; with staff on payroll it is not. Demand is the unvalidated risk; supply is on the
-payroll. `ROADMAP.md` §12 already launches P1 on manual assignment.
+**Why a link and not an app:** it is one mobile web page — no store release, no push
+infrastructure, no auth build, no Capacitor project. It restores the parts of the trust model the
+concierge destroyed (the customer reads a code to the person at their door, exactly as the
+DLT-approved SMS instructs) and it recovers the before/after photos that the manual-completion
+evidence gate depends on.
 
 ## Backend work — in scope, sequenced
 
@@ -66,43 +79,66 @@ Each item ripples handler → `make openapi` → `pnpm api:generate` in one PR.
 3. **`RoleCustomer` on `ActionVerifyStart` / `ActionVerifyCompletion`** (`permission.go:26`),
    plus a `version` field on `transitionRequest` — it carries none today, so every transition
    bypasses the stale-version CAS that `rescue.requireVersion` enforces everywhere else.
-4. **Cancel until `ASSIGNED`**, not a 60-second timer. `Booking-Workflow-Decisions.md` §3.3
-   justifies D2 explicitly: *"by the time the window closes, dispatch has genuinely happened or
-   escalated."* Without auto-dispatch that premise is gone — at T+60s nothing has happened, and
-   the customer would lose their only self-service exit having received nothing. Simpler to
-   build than the timestamp guard, and honest. The 60-second rule returns in slice 3.
-5. **Serviceability gate.** No `service_areas` table exists; `addresses.city` is free text and
+4. **The dispatch worker** — the reason this slice exists in this shape. `ops.Candidates` already
+   ranks eligible technicians and `ops.StartSearch` shows the system-actor pattern
+   (`Actor: nil, ActorRole: identity.RoleAdmin`). What is missing is the loop: on `SEARCHING`,
+   take the top candidate and assign; retry on a short interval while none is eligible; after a
+   timeout, `FAIL` — which already issues the goodwill credit through the existing
+   `booking.failed → IssueFailureCredit` subscription. `ops.Assign` currently demands a non-nil
+   `adminID`, so it needs a system variant.
+
+   **Honest limit:** eligibility is city-scoped. `db/queries/ops.sql:22` describes it as *"same
+   city as the job (a coarse stand-in for service radius until P2)"*, so there is no radius and
+   nothing to widen. The customer workflow's "auto-widening rounds (~15s each)" is not backed by
+   anything yet — this slice ships retry-until-timeout within a city, not widening rings, and the
+   UI must not imply otherwise.
+5. **`cancellable_until` + the 60-second cancel guard.** Restored from v2. Automating dispatch
+   makes D2's own justification true again — `Booking-Workflow-Decisions.md` §3.3: *"by the time
+   the window closes, dispatch has genuinely happened or escalated."* `CanPerform`
+   (`permission.go:19`) is role-only and takes no time argument, so the guard is new work.
+6. **The technician job link.** A tokenised per-job URL, SMS'd on assignment. One page: on my way
+   / arrived / start-code field / before-after photo capture / work done. Needs a token issue +
+   resolve endpoint scoped to one booking, and the existing `signPhotoUpload` → Cloudinary →
+   `recordPhoto` flow behind it.
+7. **Serviceability gate.** No `service_areas` table exists; `addresses.city` is free text and
    dispatch joins `job.city = t.city` on **exact string equality** (`db/queries/ops.sql:47`), so
    "Secunderabad" silently yields zero candidates. Check a serviceable-pincode list **before**
    the Book Now tap, and derive city from pincode rather than customer free text.
-6. **Operating-hours gate + stale-`SEARCHING` sweep.** Booking creation has no time validation
-   and there is no SLA timer anywhere — `SLA_AT_RISK`/`SLA_BREACHED` are declared but never
-   produced. A 2am booking polls "Finding your technician…" until someone opens the queue at 9am,
-   which `ROADMAP.md` §5.3 names as the worst failure mode there is.
-7. **`GET /me`** for boot hydrate. `verifyOTP` returns `{token, role, name}` once and nothing
+8. **Operating-hours gate.** Booking creation has no time validation. Less critical now — the
+   dispatch worker's timeout means a 2am booking fails honestly with a credit within minutes
+   rather than sitting until someone opens a queue at 9am, which is exactly the outcome
+   `ROADMAP.md` §5.3 prefers. Still worth having, so the customer is told "we open at 8am" rather
+   than being failed after trying.
+9. **`GET /me`** for boot hydrate. `verifyOTP` returns `{token, role, name}` once and nothing
    re-reads it, so boot can only decode the stored JWT locally.
-8. **Idempotency store.** `Idempotency-Key` is decorative without Redis, and `docker-compose.yml`
+10. **Idempotency store.** `Idempotency-Key` is decorative without Redis, and `docker-compose.yml`
    ships Postgres only with the Redis block commented out. Either enable Redis in compose and CI,
    or back it with Postgres — `rescue.replayInto` is the precedent.
-9. **Payment ordering decision.** `getPayment` reads a collection row created **only** by
+11. **Payment ordering decision.** `getPayment` reads a collection row created **only** by
    `RecordCompletion` on `booking.completed`, and `capturePayment` is admin-only. So a UPI link
    exists only *after* completion. Either state "pay after completion, ops captures", or add
    pre-completion collection.
-10. **`listMyBookings` summary fields.** It returns seven fields with no technician and no
+12. **`listMyBookings` summary fields.** It returns seven fields with no technician and no
     payment status, so the history screen would be an N+1 of `getBooking` + `getPayment` per row.
-11. **Admin deposit-on-behalf** for cash — see below.
-12. **Technician photo + employee id.** `users` has no photo column and `technicians.rating`
+13. **Admin deposit-on-behalf** for cash — see below.
+14. **Technician photo + employee id.** `users` has no photo column and `technicians.rating`
     defaults to `5.00`, so a trust card would show a fabricated perfect score.
 
 Dropped from v2: the in-app *start code* and the OTP *re-issue* endpoint. Customer attestation
 removes the need for both on the happy path.
 
-**Unresolved and needs a decision:** `rescue.ManualComplete` requires at least one call-attempt
-id (`actions.go:475`), and the server always returns an empty call-attempt list because no call
-log exists (`contexts.go:372`). The admin UI turns that into a hard gate. So the designed
-completion escape hatch is **permanently closed**. If the customer cannot attest and cannot
-receive SMS, the booking sits in `AWAITING_COMPLETION` with no exit. Either seed a call-attempt
-record from the ops console or relax the gate.
+**Decided — the manual-completion gate.** `rescue.ManualComplete` requires at least one
+call-attempt id (`actions.go:475`) and the server always returns an empty list because no call log
+exists (`contexts.go:372`), so the designed completion escape hatch is currently closed. The gate
+is **not** relaxed — it is a real safety control, and an admin closing a job on no evidence is the
+outcome the whole dual-OTP design exists to prevent. Instead:
+
+- **Photos** now exist, because the technician link captures before/after — half the gate is
+  satisfied by construction.
+- **Call attempts** get a "log call attempt" action in the admin booking detail, writing a real
+  record. Small, honest, and it keeps the evidence requirement meaningful.
+
+15. **Call-attempt log** — the table plus the ops action that writes to it.
 
 ## Screens
 
@@ -114,16 +150,30 @@ record from the ops console or relax the gate.
 | 4 | Phone → OTP | at the Book tap; 30s resend cooldown (`ErrOtpRateLimited` is a 429) |
 | 5 | Address | pincode-first (drives serviceability + city), GPS pin, flat/house, optional landmark |
 | 6 | Confirm & Book | `createBooking` → `transitionBooking(CONFIRM)`; cancel policy disclosed before the tap |
-| 7 | **Live booking** (spine) | cancel-until-assigned → `SEARCHING` (with an arrival **band**, not an ETA) → `ASSIGNED` technician card → attest start → attest completion |
+| 7 | **Live booking** (spine) | 60s cancel countdown from `cancellable_until` → `SEARCHING` → `ASSIGNED` technician card → `EN_ROUTE` → attest start → attest completion |
 | 8 | Payment | UPI link via `getPayment`, post-completion |
 | 9 | Review | `reviewBooking` |
 | 10 | History | `listMyBookings`, two groups (Booked / Completed) per D4 |
 
+### The technician link (one page, not an app)
+
+SMS'd on assignment: `sethucare.in/j/<token>`. Four actions and a photo capture —
+*On my way* → `DEPART`, *Arrived* → `ARRIVE`, before/after via `<input capture>` through the
+existing signed-upload flow, *Work done* → `REQUEST_COMPLETION`. The start-code field stays for
+the case where the customer cannot attest in-app. **`ESCALATE` is on this page too** — it is the
+technician's only relief valve (sick, vehicle broken, wrong address, unsafe situation), and
+without it a blocked job strands in `EN_ROUTE` forever.
+
+No store release, no push, no Capacitor project, no auth build — the token is the auth, scoped to
+one booking and expiring with it. It becomes the provider app in slice 2.
+
 **Pricing.** "From ₹499" becoming ₹3,200 after diagnosis is the defining failure mode of Indian
 home services and there is no re-quote flow. Launch restricts the catalogue to genuinely
-fixed-price services. Note the tension to watch: `ROADMAP.md` §1 seeds from warranty owners whose
-jobs price to zero, so if slice 1 is majority warranty work the success metric is **fulfilment
-reliability**, not demand validation. Name the launch catalogue explicitly before build.
+fixed-price services. **Decided — the launch catalogue:** paid, fixed-price services (AC service and deep-clean, RO
+service, geyser install). `ROADMAP.md` §1 seeds from warranty owners whose jobs price to zero, and
+free demand from existing buyers validates almost nothing about willingness to pay a stranger for
+home service. Warranty jobs are accepted but **tracked separately**, so the success metric —
+paid conversion — means something.
 
 **Cash.** Keep it off the in-app picker to steer hard to UPI, but do **not** pretend it is gone —
 a customer will say "I'll pay cash" with a technician in their kitchen. Ops can already record
@@ -205,7 +255,12 @@ unimplemented enum, no FCM).
 
 So without action, a customer learns their technician has arrived only if the app is foregrounded.
 Each message needs its own **DLT template approval** — days to weeks of regulatory lead time,
-**longer than the build**. Start registration for `booking.assigned` and `technician.arrived` now.
+**longer than the build**.
+
+Automating dispatch puts DLT on the critical path **twice**: the customer's status messages, and
+the technician's assignment SMS carrying the job link. The technician SMS is now load-bearing —
+an automatically assigned job that nobody is told about is worse than a manually assigned one.
+**Start both registrations before any code is written.**
 
 ## Trust, errors and safety
 
@@ -261,12 +316,13 @@ slice once the screens have stopped moving. Recorded so the risk is visible rath
 
 ## Operations
 
-**State the numbers before launch, or the plan is untestable.** Manual fulfilment costs roughly
-two operator calls per job plus assignment, and Indian home-services demand peaks 10am–1pm and
-5–8pm. One operator holds a handful of jobs in flight. Slice 1 needs: a declared operator
-headcount, declared service hours, and a **daily booking cap enforced in the app** ("fully booked
-today — book for tomorrow"). The same person is the tap-to-call support line, and the first
-symptom of overload is that line going unanswered.
+Automating dispatch removes ops from the happy path, so the capacity ceiling that dominated v3 is
+gone. What remains is genuinely exception work: escalations, rescue, refunds, cash deposit-on-
+behalf, logging call attempts, and the tap-to-call support line.
+
+Two things still need stating before launch: **declared service hours** (so the operating-hours
+gate has a value), and **who answers the support number** during them — it is still the only
+safety valve while `/ops/tickets*` is 501.
 
 ## Distribution
 
@@ -276,33 +332,34 @@ screenshots, a privacy policy URL and Data Safety declarations, none of which is
 
 ## Out of scope
 
-Provider app, auto-dispatch, push notifications, technician surface, offers, profile, desktop
+Provider app, push notifications, service radius and widening rings, offers, profile, desktop
 layouts, mid-job re-quote, ticketing, live technician position (nothing writes positions without
 a provider app), share-status links (would need an unauthenticated tokenised endpoint, in direct
 tension with item 1), and **all automated tests** — unit and e2e alike, by decision.
 
-**Slice 2 — provider app:** today + online toggle + location staleness, job detail with navigate
-deep-link and **`ESCALATE`** (the technician's only relief valve), dual-OTP entry at the door,
-photos, UPI QR, cash custody and deposit. **Push is a prerequisite.**
+**Slice 2 — provider app**, replacing the link: today + online toggle + location staleness,
+navigate deep-link, dual-OTP entry at the door, cash custody and deposit, earnings.
+**Push is a prerequisite.**
 
-**Slice 3 — auto-dispatch**, tuned on P1's manual data, per `ROADMAP.md` §4.4. The 60-second
-cancel window returns here, when its premise is true again.
+**Slice 3 — dispatch tuning**: service radius and widening rings (there is no radius today — see
+backend item 4), plus whatever the first few hundred real assignments teach.
 
 ## Open questions
 
 1. **`ROADMAP.md` §5.2 vs `Booking-Workflow-Decisions.md` D3** — broadcast offers with
-   first-accept-wins versus direct assignment with no accept step. D3 won in the workflow docs,
-   but candidate ranking still scores `acceptance_rate`, a metric nothing can produce, held at
-   its `1.0000` default. **Launch dispatch therefore ranks on distance alone.** Reconcile before
-   slice 3.
-2. **The manual-completion gate** (above) — no completion escape hatch exists today.
-3. **Photographic assets do not exist**; no sourcing plan or budget. Hard weight budget needed —
+   first-accept-wins versus direct assignment with no accept step. This now matters *immediately*
+   rather than in a later slice, because the dispatch worker implements one of them. D3 (direct
+   assignment, no accept step) is what this spec builds, consistent with the workflow docs. Note
+   the consequence: candidate ranking still scores `acceptance_rate`, a metric nothing can produce
+   with no accept step, held at its `1.0000` default — so **launch dispatch effectively ranks on
+   distance alone**. Worth deciding whether to drop that factor rather than leave it inert.
+2. **Photographic assets do not exist**; no sourcing plan or budget. Hard weight budget needed —
    admin reached 146 KB gzip by removing weight. The one photograph worth paying for is the
    assigned technician's face.
-4. **Razorpay credentials.** Without them `getPayment` degrades to a bare `upi://` intent with no
+3. **Razorpay credentials.** Without them `getPayment` degrades to a bare `upi://` intent with no
    webhook, so every payment needs a manual admin capture — more load on the ops desk. No QR is
    generated anywhere; rendering one is client work nobody has budgeted.
-5. **Cloudinary vs S3/R2** — `ROADMAP.md` §10 says S3/R2; the code uses Cloudinary.
-6. **Capacitor secure storage does not exist** — tokens sit in WebView localStorage on device.
-7. **Acquisition.** Nothing states how a customer discovers the app. For a slice whose purpose is
+4. **Cloudinary vs S3/R2** — `ROADMAP.md` §10 says S3/R2; the code uses Cloudinary.
+5. **Capacitor secure storage does not exist** — tokens sit in WebView localStorage on device.
+6. **Acquisition.** Nothing states how a customer discovers the app. For a slice whose purpose is
    validating demand, this is the load-bearing omission.
