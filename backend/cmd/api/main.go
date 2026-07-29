@@ -47,6 +47,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/serviceability"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/shared/response"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
@@ -225,6 +226,7 @@ func run() error {
 	}
 
 	catalogService := catalog.New(pool)
+	serviceAreaService := serviceability.NewService(pool)
 	addressService := address.New(pool)
 	razorpayClient := razorpay.New(settings.RazorpayKeyID, settings.RazorpayKeySecret, settings.RazorpayWebhookSecret)
 	if razorpayClient.Configured() {
@@ -241,6 +243,7 @@ func run() error {
 		ledgerService:       ledgerService,
 		identityService:     identityService,
 		catalogService:      catalogService,
+		serviceAreaService:  serviceAreaService,
 		addressService:      addressService,
 		opsService:          opsService,
 		auditService:        auditService,
@@ -322,6 +325,7 @@ type routerDependencies struct {
 	ledgerService       *ledger.Service
 	identityService     *identity.Service
 	catalogService      *catalog.Catalog
+	serviceAreaService  *serviceability.Service
 	addressService      *address.Service
 	opsService          *ops.Service
 	auditService        *audit.Service
@@ -353,6 +357,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 	httpapi.RegisterAll(humaAPI, httpapi.Dependencies{
 		Identity:      dependencies.identityService,
 		Catalog:       dependencies.catalogService,
+		ServiceAreas:  dependencies.serviceAreaService,
 		Address:       dependencies.addressService,
 		Ops:           dependencies.opsService,
 		Ledger:        dependencies.ledgerService,

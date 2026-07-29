@@ -2236,6 +2236,18 @@ export type ServiceVolume = {
     service: string;
 };
 
+export type ServiceabilityResponse = {
+    /**
+     * Canonical name for the area. Empty when unknown — display only, never a second serviceability signal.
+     */
+    city?: string;
+    pincode?: string;
+    /**
+     * Whether a booking may be placed at this pincode. The only field to branch on.
+     */
+    serviceable?: boolean;
+};
+
 export type SetAvailabilityOutputBody = {
     online?: boolean;
 };
@@ -5662,6 +5674,36 @@ export type CapturePaymentResponses = {
 };
 
 export type CapturePaymentResponse = CapturePaymentResponses[keyof CapturePaymentResponses];
+
+export type CheckServiceabilityData = {
+    body?: never;
+    path: {
+        /**
+         * Six-digit Indian pincode.
+         */
+        pincode: string;
+    };
+    query?: never;
+    url: '/serviceability/{pincode}';
+};
+
+export type CheckServiceabilityErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type CheckServiceabilityError = CheckServiceabilityErrors[keyof CheckServiceabilityErrors];
+
+export type CheckServiceabilityResponses = {
+    /**
+     * OK
+     */
+    200: ServiceabilityResponse;
+};
+
+export type CheckServiceabilityResponse = CheckServiceabilityResponses[keyof CheckServiceabilityResponses];
 
 export type ListServicesData = {
     body?: never;

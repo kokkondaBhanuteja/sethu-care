@@ -4955,6 +4955,18 @@ components:
         - count
         - service
       type: object
+    ServiceabilityResponse:
+      additionalProperties: false
+      properties:
+        city:
+          description: Canonical name for the area. Empty when unknown — display only, never a second serviceability signal.
+          type: string
+        pincode:
+          type: string
+        serviceable:
+          description: Whether a booking may be placed at this pincode. The only field to branch on.
+          type: boolean
+      type: object
     SetAvailabilityOutputBody:
       additionalProperties: false
       properties:
@@ -8956,6 +8968,33 @@ paths:
       summary: Confirm a UPI payment landed
       tags:
         - Payments
+  /serviceability/{pincode}:
+    get:
+      operationId: checkServiceability
+      parameters:
+        - description: Six-digit Indian pincode.
+          in: path
+          name: pincode
+          required: true
+          schema:
+            description: Six-digit Indian pincode.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceabilityResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Check whether we serve a pincode
+      tags:
+        - Catalog
   /services:
     get:
       operationId: listServices

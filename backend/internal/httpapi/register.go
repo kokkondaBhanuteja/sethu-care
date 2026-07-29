@@ -22,6 +22,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/serviceability"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
@@ -32,6 +33,7 @@ import (
 type Dependencies struct {
 	Identity     *identity.Service
 	Catalog      *catalog.Catalog
+	ServiceAreas *serviceability.Service
 	Address      *address.Service
 	Ops          *ops.Service
 	Ledger       *ledger.Service
@@ -69,6 +71,7 @@ type Dependencies struct {
 func RegisterAll(api huma.API, deps Dependencies) {
 	NewAuthHandler(deps.Identity, deps.Signer, deps.OTPSender, deps.Logger, deps.DevEchoOTP).RegisterHuma(api)
 	NewCatalogHandler(deps.Catalog, deps.Logger).RegisterHuma(api)
+	NewServiceabilityHandler(deps.ServiceAreas, deps.Logger).RegisterHuma(api)
 	NewAddressHandler(deps.Address, deps.Logger).RegisterHuma(api)
 	NewOpsHandler(deps.Ops, deps.Logger).RegisterHuma(api)
 	NewCashHandler(deps.Ledger, deps.Logger).RegisterHuma(api)

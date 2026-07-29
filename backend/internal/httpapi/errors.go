@@ -128,8 +128,13 @@ func classify(err error) (int, string) {
 		// well-formed but cannot be applied — 422, not 400.
 		return http.StatusUnprocessableEntity, err.Error()
 
-	case errors.Is(err, booking.ErrVariantInactive):
+	case errors.Is(err, booking.ErrVariantInactive),
+		// Well-formed, and the customer did nothing wrong — we simply do not cover their area.
+		errors.Is(err, booking.ErrAreaNotServiceable):
 		return http.StatusUnprocessableEntity, err.Error()
+
+	case errors.Is(err, booking.ErrAddressNotFound):
+		return http.StatusNotFound, err.Error()
 
 	case errors.Is(err, booking.ErrInvalidQuantity),
 		errors.As(err, &badReq):

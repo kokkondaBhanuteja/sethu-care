@@ -302,4 +302,21 @@ ON CONFLICT (email) DO UPDATE
       failed_login_attempts = 0,
       locked_until = NULL;
 
+-- ---------------------------------------------------------------------------
+-- Service areas. Seeding ANY row switches the gate on: from here the roster is
+-- authoritative and a booking outside it is refused at creation. An empty table
+-- would instead serve everywhere (00025_service_areas.sql), so these rows are
+-- what makes the dev environment behave like production.
+--
+-- Both seeded addresses above (560001, 560025) are covered, so the demo funnel
+-- runs end to end. 560100 is here to have something in the roster that no seeded
+-- address uses, and 999999 is deliberately absent so the unserviceable path can
+-- be exercised by hand.
+-- ---------------------------------------------------------------------------
+INSERT INTO service_areas (pincode, city) VALUES
+  ('560001', 'Bengaluru'),
+  ('560025', 'Bengaluru'),
+  ('560100', 'Bengaluru')
+ON CONFLICT (pincode) DO NOTHING;
+
 COMMIT;

@@ -428,6 +428,14 @@ type Service struct {
 	Version          int64
 }
 
+// Pincodes SETHU-CARE accepts bookings in. An EMPTY table means unconfigured and serves everywhere; is_active=false takes one area out of service.
+type ServiceArea struct {
+	Pincode   string
+	City      string
+	IsActive  bool
+	CreatedAt pgtype.Timestamptz
+}
+
 type ServiceRequiredSkill struct {
 	ServiceID uuid.UUID
 	SkillID   uuid.UUID

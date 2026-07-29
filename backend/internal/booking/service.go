@@ -34,6 +34,16 @@ var (
 	ErrVariantNotFound = errors.New("booking: service variant not found")
 	ErrVariantInactive = errors.New("booking: service variant is not active")
 	ErrInvalidQuantity = errors.New("booking: quantity must be at least 1")
+	ErrAddressNotFound = errors.New("booking: address not found")
+
+	// ErrAreaNotServiceable means we do not cover the address's pincode. It is a 422: the
+	// request is well-formed and the customer did nothing wrong, we simply do not go there.
+	//
+	// This gate is what keeps automated dispatch honest. Without it a booking outside coverage
+	// reaches SEARCHING, finds no candidate, sits for the full dispatch timeout, auto-FAILs and
+	// auto-issues a goodwill credit — with nobody in the loop to notice. Refusing at Create says
+	// so while the customer is still on the address screen.
+	ErrAreaNotServiceable = errors.New("booking: we do not serve this area yet")
 )
 
 // ConflictError means someone moved this booking between our read and our write — the
@@ -218,6 +228,21 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 	var out Created
 	err := storage.InTx(ctx, service.pool, func(tx pgx.Tx) error {
 		queries := sqlcgen.New(tx)
+
+		// COVERAGE FIRST. Checked before the variant so a customer outside our area is told the
+		// honest reason rather than something about the service they picked. No row means the
+		// address id is bad, which is a different error — reporting it as "we don't serve your
+		// area" would tell someone their neighbourhood is uncovered over a typo'd id.
+		serviceable, err := queries.IsAddressServiceable(ctx, in.AddressID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrAddressNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("checking serviceability: %w", err)
+		}
+		if !serviceable {
+			return ErrAreaNotServiceable
+		}
 
 		variant, err := queries.GetServiceVariant(ctx, in.VariantID)
 		if errors.Is(err, pgx.ErrNoRows) {
