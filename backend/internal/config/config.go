@@ -68,6 +68,15 @@ type Config struct {
 	RazorpayKeyID         string
 	RazorpayKeySecret     string
 	RazorpayWebhookSecret string
+
+	// The automated dispatch worker (internal/dispatch). Enabled defaults TRUE — with it off,
+	// bookings reach SEARCHING and stop, which looks to a customer exactly like the product not
+	// working. Set it false on every replica but one: see the concurrency note on dispatch.Run.
+	DispatchEnabled        bool
+	DispatchInterval       time.Duration
+	DispatchTimeout        time.Duration
+	DispatchBatchSize      int64
+	DispatchCandidateLimit int64
 }
 
 // Load reads the environment, applies defaults, validates, and returns a Config. The only
@@ -82,6 +91,16 @@ func Load() (Config, error) {
 	}
 
 	jwtTTL, err := durationEnv("JWT_TTL", 24*time.Hour)
+	if err != nil {
+		return Config{}, err
+	}
+
+	dispatchInterval, err := durationEnv("SETHU_DISPATCH_INTERVAL", 5*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+
+	dispatchTimeout, err := durationEnv("SETHU_DISPATCH_TIMEOUT", 10*time.Minute)
 	if err != nil {
 		return Config{}, err
 	}
@@ -109,8 +128,28 @@ func Load() (Config, error) {
 		RazorpayKeyID:            os.Getenv("RAZORPAY_KEY_ID"),
 		RazorpayKeySecret:        os.Getenv("RAZORPAY_KEY_SECRET"),
 		RazorpayWebhookSecret:    os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+
+		DispatchEnabled:        boolEnv("SETHU_DISPATCH_ENABLED", true),
+		DispatchInterval:       dispatchInterval,
+		DispatchTimeout:        dispatchTimeout,
+		DispatchBatchSize:      intEnv("SETHU_DISPATCH_BATCH", 50),
+		DispatchCandidateLimit: intEnv("SETHU_DISPATCH_CANDIDATES", 5),
 	}
 	return configuration, nil
+}
+
+// boolEnv reads a flag that defaults to TRUE. The `os.Getenv(x) == "true"` idiom used elsewhere
+// cannot express that — an unset variable would silently mean off, which for the dispatch worker
+// means bookings quietly never get assigned.
+func boolEnv(key string, fallback bool) bool {
+	switch os.Getenv(key) {
+	case "":
+		return fallback
+	case "true", "1", "yes":
+		return true
+	default:
+		return false
+	}
 }
 
 func intEnv(key string, fallback int64) int64 {

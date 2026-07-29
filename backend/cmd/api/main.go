@@ -31,6 +31,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/config"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/dispatch"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/gateway"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
@@ -191,6 +192,24 @@ func run() error {
 					logger.Info("replayed parked gateway events", "count", applied)
 				}
 			}
+		}
+	}()
+
+	// Automated dispatch: the loop that turns SEARCHING into ASSIGNED without an operator.
+	// Nothing else does — entering SEARCHING publishes no event, so there is no consumer to hook,
+	// and a booking left alone sits on the customer's spinner forever.
+	dispatchWorker := dispatch.New(pool, bookingService, dispatch.Options{
+		Enabled:        settings.DispatchEnabled,
+		Interval:       settings.DispatchInterval,
+		Timeout:        settings.DispatchTimeout,
+		BatchSize:      int32(settings.DispatchBatchSize),
+		CandidateLimit: int32(settings.DispatchCandidateLimit),
+	}, logger)
+	workerDone.Add(1)
+	go func() {
+		defer workerDone.Done()
+		if err := dispatchWorker.Run(rootContext); err != nil && !errors.Is(err, context.Canceled) {
+			logger.Error("dispatch worker stopped", "err", err)
 		}
 	}()
 
