@@ -161,13 +161,20 @@ func codeMessage(purpose, code string) string {
 // customer-facing message and are skipped. Keyed by topics.EventName, so a renamed or mistyped topic
 // is a compile error rather than a silently unsent message.
 var customerMessages = map[topics.EventName]string{
-	topics.BookingAssigned:    "A technician has been assigned to your booking.",
-	topics.TechnicianEnRoute:  "Your technician is on the way.",
-	topics.TechnicianArrived:  "Your technician has arrived. We've texted you a start code to share with them.",
-	topics.BookingStarted:     "Your service has started.",
-	topics.BookingCompleted:   "Your service is complete. Thank you for choosing SETHU-CARE!",
-	topics.BookingEscalated:   "We're personally arranging a technician for you — we'll confirm shortly.",
-	topics.BookingFailed:      "We're sorry — we couldn't find a technician. A credit has been added to your account.",
+	topics.BookingAssigned:   "A technician has been assigned to your booking.",
+	topics.TechnicianEnRoute: "Your technician is on the way.",
+	topics.TechnicianArrived: "Your technician has arrived. We've texted you a start code to share with them.",
+	topics.BookingStarted:    "Your service has started.",
+	topics.BookingCompleted:  "Your service is complete. Thank you for choosing SETHU-CARE!",
+	topics.BookingEscalated:  "We're personally arranging a technician for you — we'll confirm shortly.",
+	// Deliberately promises no credit. IssueFailureCredit returns early when the configured
+	// amount is zero (ledger/service.go:113), so the old copy could be flatly untrue; and even
+	// at the ₹100 default the customer has nowhere to see or spend the credit yet, which turns
+	// a goodwill gesture into a support call asking where it went. FAILED is reachable only from
+	// SEARCHING and ESCALATED (statemachine.go:110-111) — both before any work or payment — so
+	// "not charged" is safe to state, and it is the thing the customer actually wants to know.
+	// Restore the credit line when the customer app can display a balance.
+	topics.BookingFailed:      "We're sorry — we couldn't find a technician for your booking. You have not been charged. Please try booking again.",
 	topics.BookingCancelled:   "Your booking has been cancelled.",
 	topics.BookingRescheduled: "Your booking has been rescheduled.",
 }
