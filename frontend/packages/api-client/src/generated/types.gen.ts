@@ -907,11 +907,35 @@ export type BookingProvider = {
 };
 
 export type BookingResponse = {
+    /**
+     * One line, as the customer entered it.
+     */
+    address?: string;
     allowed_actions?: Array<string> | null;
     booking_id?: string;
+    created_at?: string;
     order_id?: string;
+    /**
+     * Present only once a collection exists, which is after completion.
+     */
+    payment_reference?: string;
+    payment_status?: string;
     quoted_total_paise?: number;
+    scheduled_for?: string;
+    service_name?: string;
     state?: string;
+    /**
+     * When the booking last entered this state — the client stamps each stage from it rather than keeping its own clock.
+     */
+    state_since?: string;
+    /**
+     * Absent until dispatch assigns one.
+     */
+    technician?: BookingTechnician;
+    /**
+     * Echo it back on a transition to get optimistic-concurrency protection.
+     */
+    version?: number;
 };
 
 /**
@@ -933,6 +957,14 @@ export type BookingSegmentCounts = {
  * The closed set of thirteen, verbatim from internal/booking/state.go — this schema is generated from booking.AllStates(), so the two cannot drift.
  */
 export type BookingState = 'DRAFT' | 'CONFIRMED' | 'SEARCHING' | 'ASSIGNED' | 'EN_ROUTE' | 'ARRIVED' | 'IN_PROGRESS' | 'AWAITING_COMPLETION' | 'COMPLETED' | 'ESCALATED' | 'RESCHEDULED' | 'CANCELLED' | 'FAILED';
+
+export type BookingTechnician = {
+    employee_id?: string;
+    name?: string;
+    photo_url?: string;
+    rating?: number;
+    rating_count?: number;
+};
 
 export type BookingVerification = {
     disputeWindowClosesAt: string;
@@ -2360,6 +2392,7 @@ export type TransitionRequest = {
     code?: string;
     payment_method?: string;
     technician_id?: string;
+    version?: number;
 };
 
 export type TrustedDevice = {

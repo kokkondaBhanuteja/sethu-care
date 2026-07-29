@@ -223,13 +223,20 @@ func (q *Queries) InsertTechnician(ctx context.Context, arg InsertTechnicianPara
 
 const recomputeTechnicianRating = `-- name: RecomputeTechnicianRating :exec
 UPDATE technicians
-   SET rating = COALESCE((SELECT AVG(rating)::numeric(3, 2) FROM reviews WHERE technician_id = $1), 5.00),
+   SET rating = COALESCE(
+         (SELECT AVG(r.rating)::numeric(3, 2) FROM reviews r WHERE r.technician_id = $1), 5.00),
+       rating_count =
+         (SELECT count(*) FROM reviews r WHERE r.technician_id = $1),
        updated_at = now()
  WHERE user_id = $1
 `
 
 // Recompute a technician's rating as the average of all their reviews. Idempotent — the
 // review.submitted consumer can run it as often as the event is delivered.
+//
+// rating_count is recomputed alongside it because the 5.00 default makes an unrated technician
+// look perfect. The count is how a reader tells "no reviews yet" from "genuinely five stars",
+// and it is what the customer's trust card renders as "New" (00022_technician_identity.sql).
 func (q *Queries) RecomputeTechnicianRating(ctx context.Context, technicianID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, recomputeTechnicianRating, technicianID)
 	return err

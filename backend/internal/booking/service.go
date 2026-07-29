@@ -231,8 +231,12 @@ type createdEvent struct {
 // View is a read of a booking's current position, for the GET endpoint and callers that
 // need to know what to do next.
 type View struct {
-	ID             uuid.UUID
-	State          State
+	ID    uuid.UUID
+	State State
+	// CustomerID and TechnicianID are the parties GetFor authorises against. CustomerID is not
+	// served to clients — it exists so the ownership decision is made from the row itself
+	// rather than from a second query the caller might forget.
+	CustomerID     uuid.UUID
 	TechnicianID   *uuid.UUID
 	QuotedTotal    money.Money
 	AllowedActions []Action
@@ -254,10 +258,47 @@ func (service *Service) Get(ctx context.Context, bookingID uuid.UUID) (View, err
 	return View{
 		ID:             row.ID,
 		State:          state,
+		CustomerID:     row.CustomerID,
 		TechnicianID:   row.TechnicianID,
 		QuotedTotal:    row.QuotedTotalPaise,
 		AllowedActions: AllowedActions(state),
 	}, nil
+}
+
+// GetFor reads a booking on behalf of a specific actor, refusing anyone who is not a party to
+// it. `Get` filters by id alone, so every caller that serves a booking to a client must come
+// through here instead — otherwise any authenticated user can read any booking by guessing a
+// UUID, and the widened payload carries the customer's address and the technician's identity.
+//
+// The rule matches the one the photo and payment endpoints already apply
+// (`httpapi.mayViewBooking`): admin sees everything, a customer sees their own, an assigned
+// technician sees the job they are on. It takes an identity.Role rather than an auth.AuthedUser
+// because this package must not depend on the transport's auth types.
+func (service *Service) GetFor(ctx context.Context, bookingID, actorID uuid.UUID, role identity.Role) (View, error) {
+	view, err := service.Get(ctx, bookingID)
+	if err != nil {
+		return View{}, err
+	}
+	if !view.visibleTo(actorID, role) {
+		// Deliberately a 403 on a booking that exists rather than a 404: the caller already
+		// proved they hold a valid session, and pretending the record is absent would make an
+		// ownership bug indistinguishable from a bad id in the logs.
+		return View{}, &ForbiddenError{Role: role, Reason: "not a party to this booking"}
+	}
+	return view, nil
+}
+
+func (view View) visibleTo(actorID uuid.UUID, role identity.Role) bool {
+	switch role {
+	case identity.RoleAdmin:
+		return true
+	case identity.RoleCustomer:
+		return actorID == view.CustomerID
+	case identity.RoleTechnician:
+		return view.TechnicianID != nil && actorID == *view.TechnicianID
+	default:
+		return false
+	}
 }
 
 // Summary is a booking as it appears in a customer's history.

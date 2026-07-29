@@ -74,12 +74,34 @@ func (handler *Handler) RegisterHuma(api huma.API) {
 
 // --- shared DTOs ------------------------------------------------------------
 
+// bookingTechnician is who is coming — the customer's trust card.
+//
+// rating_count is served beside rating on purpose: technicians.rating defaults to 5.00, so a
+// client that renders the rating alone shows a perfect score nobody earned. Zero means "no
+// ratings yet", which the client renders as "New".
+type bookingTechnician struct {
+	EmployeeID  string  `json:"employee_id"`
+	Name        string  `json:"name"`
+	PhotoURL    string  `json:"photo_url"`
+	Rating      float64 `json:"rating"`
+	RatingCount int32   `json:"rating_count"`
+}
+
 type bookingResponse struct {
-	BookingID        uuid.UUID `json:"booking_id"`
-	OrderID          uuid.UUID `json:"order_id,omitempty"`
-	State            string    `json:"state"`
-	QuotedTotalPaise int64     `json:"quoted_total_paise"`
-	AllowedActions   []string  `json:"allowed_actions,omitempty"`
+	AllowedActions   []string           `json:"allowed_actions,omitempty"`
+	Address          string             `json:"address,omitempty" doc:"One line, as the customer entered it."`
+	BookingID        uuid.UUID          `json:"booking_id"`
+	CreatedAt        time.Time          `json:"created_at"`
+	OrderID          uuid.UUID          `json:"order_id,omitempty"`
+	PaymentReference string             `json:"payment_reference,omitempty" doc:"Present only once a collection exists, which is after completion."`
+	PaymentStatus    string             `json:"payment_status,omitempty"`
+	QuotedTotalPaise int64              `json:"quoted_total_paise"`
+	ScheduledFor     *time.Time         `json:"scheduled_for,omitempty"`
+	ServiceName      string             `json:"service_name,omitempty"`
+	State            string             `json:"state"`
+	StateSince       *time.Time         `json:"state_since,omitempty" doc:"When the booking last entered this state — the client stamps each stage from it rather than keeping its own clock."`
+	Technician       *bookingTechnician `json:"technician,omitempty" doc:"Absent until dispatch assigns one."`
+	Version          int32              `json:"version" doc:"Echo it back on a transition to get optimistic-concurrency protection."`
 }
 
 type bookingOutput struct {
@@ -162,16 +184,48 @@ func (handler *Handler) get(ctx context.Context, input *bookingIDInput) (*bookin
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
-	view, err := handler.bookings.Get(ctx, id)
+	// The route declares no role metadata, so anyone with a valid session reaches this handler.
+	// GetFor is what stops them reading a booking that is not theirs.
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, huma.Error401Unauthorized("unauthorized")
+	}
+	detail, err := handler.bookings.DetailFor(ctx, id, caller.ID, caller.Role)
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
-	return &bookingOutput{Body: bookingResponse{
-		BookingID:        view.ID,
-		State:            view.State.String(),
-		QuotedTotalPaise: view.QuotedTotal.Paise(),
-		AllowedActions:   actionStrings(view.AllowedActions),
-	}}, nil
+	return &bookingOutput{Body: bookingDetailDTO(detail)}, nil
+}
+
+// bookingDetailDTO projects the domain read model onto the wire shape. Every field is copied
+// explicitly so a change on either side is a compile error here rather than a silently missing
+// value on the customer's tracking screen.
+func bookingDetailDTO(detail booking.Detail) bookingResponse {
+	resp := bookingResponse{
+		AllowedActions:   actionStrings(detail.AllowedActions),
+		Address:          detail.Address,
+		BookingID:        detail.ID,
+		CreatedAt:        detail.CreatedAt,
+		OrderID:          detail.OrderID,
+		PaymentReference: detail.PaymentReference,
+		PaymentStatus:    detail.PaymentStatus,
+		QuotedTotalPaise: detail.QuotedTotal.Paise(),
+		ScheduledFor:     detail.ScheduledFor,
+		ServiceName:      detail.ServiceName,
+		State:            detail.State.String(),
+		StateSince:       detail.StateSince,
+		Version:          detail.Version,
+	}
+	if detail.Technician != nil {
+		resp.Technician = &bookingTechnician{
+			EmployeeID:  detail.Technician.EmployeeID,
+			Name:        detail.Technician.Name,
+			PhotoURL:    detail.Technician.PhotoURL,
+			Rating:      detail.Technician.Rating,
+			RatingCount: detail.Technician.RatingCount,
+		}
+	}
+	return resp
 }
 
 // --- POST /bookings/{id}/transitions ---------------------------------------
@@ -179,10 +233,20 @@ func (handler *Handler) get(ctx context.Context, input *bookingIDInput) (*bookin
 type transitionRequest struct {
 	Action     string     `json:"action"`
 	Technician *uuid.UUID `json:"technician_id,omitempty"`
-	// Code is the dual-OTP code, required for VERIFY_START and VERIFY_COMPLETION.
+	// Code is the dual-OTP code, required for VERIFY_START and VERIFY_COMPLETION — unless the
+	// caller is the customer, who attests from their own session instead.
 	Code string `json:"code,omitempty"`
 	// PaymentMethod (UPI/CASH/ONLINE) is required for VERIFY_COMPLETION — how the customer paid.
 	PaymentMethod string `json:"payment_method,omitempty"`
+	// Version is the booking version the caller read. Send it and a concurrent change makes this
+	// transition fail rather than silently overwrite; omit it and the transition applies to
+	// whatever the booking is now.
+	//
+	// Deliberately OPTIONAL. Making it mandatory would break every existing caller, and this
+	// endpoint is reached by the customer app, the technician's job link and ops alike. That
+	// means the protection is opt-in and only as strong as the client — a weaker guarantee than
+	// the mandatory echo the admin rescue flows enforce, and a knowing trade.
+	Version *int32 `json:"version,omitempty"`
 }
 
 type transitionBookingInput struct {
@@ -213,9 +277,19 @@ func (handler *Handler) transition(ctx context.Context, input *transitionBooking
 		ActorRole:        caller.Role,
 		AssignTechnician: input.Body.Technician,
 	}
+	if input.Body.Version != nil {
+		expected := int64(*input.Body.Version)
+		transitionInput.ExpectedVersion = &expected
+	}
 	// VERIFY_START / VERIFY_COMPLETION gate on the dual OTP. Build the guard so the code check
 	// and the state change happen in one transaction.
-	if purpose, needsOTP := otpPurposeFor(action); needsOTP {
+	// The OTP is how a TECHNICIAN proves the customer consented. A customer acting from their own
+	// authenticated session has already proved it — demanding they also type the code they were
+	// told to read aloud would be asking them to authenticate to themselves, and it is exactly
+	// what makes in-app attestation impossible. Ownership is still enforced downstream in
+	// `Apply`, and the state machine still requires the technician to have moved the job to the
+	// door first, so both parties must act either way.
+	if purpose, needsOTP := otpPurposeFor(action); needsOTP && caller.Role != identity.RoleCustomer {
 		if input.Body.Code == "" {
 			return nil, toHumaError(handler.log, &badRequestError{msg: "code is required for " + input.Body.Action})
 		}

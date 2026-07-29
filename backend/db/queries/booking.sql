@@ -319,3 +319,53 @@ SELECT id
 FROM work_photos
 WHERE booking_id = $1
 ORDER BY created_at, id;
+
+-- name: GetBookingDetail :one
+-- The customer's live-booking read: everything the tracking screen renders, in one query.
+--
+-- It exists because GetBooking returns only ids, a state and a total — the screen also needs the
+-- service being performed, where it is happening, who is coming, and what to pay. Fetching those
+-- separately would be four round trips on a screen that polls every few seconds.
+--
+-- The technician joins are LEFT: for most of a booking's life nobody is assigned yet, and a
+-- SEARCHING booking must still return a row. The service and address joins are LEFT for a
+-- different reason — a DRAFT booking may have no booking_items row yet, and the screen must not
+-- 404 on a booking the customer just created.
+--
+-- rating is served alongside rating_count so the client can show "New" instead of the 5.00
+-- default a never-rated technician carries (00022_technician_identity.sql).
+SELECT
+  b.id,
+  b.order_id,
+  b.state,
+  b.quoted_total_paise,
+  b.scheduled_for,
+  b.created_at,
+  b.version,
+  b.customer_id,
+  b.technician_id,
+  COALESCE(s.name, '')::text  AS service_name,
+  COALESCE(a.line1, '')::text AS address_line1,
+  COALESCE(a.line2, '')::text AS address_line2,
+  COALESCE(a.city, '')::text  AS address_city,
+  COALESCE(t_user.name, '')::text        AS technician_name,
+  COALESCE(t.employee_id, '')::text      AS technician_employee_id,
+  COALESCE(t_user.photo_url, '')::text   AS technician_photo_url,
+  COALESCE(t.rating, 0)::numeric(3,2)    AS technician_rating,
+  COALESCE(t.rating_count, 0)::int       AS technician_rating_count,
+  -- When the booking last entered its current state — the screen stamps each stage from this.
+  (SELECT max(be.created_at) FROM booking_events be
+    WHERE be.booking_id = b.id AND be.to_state = b.state)::timestamptz AS state_since,
+  -- The payment reference exists only once the collection row is written at completion, so both
+  -- of these are NULL for most of a booking's life. COALESCE'd to '' rather than left nullable
+  -- because sqlc infers a scalar subquery as non-nullable and would generate a plain string,
+  -- which fails the scan the moment it meets a booking that has not been paid yet.
+  COALESCE((SELECT p.reference FROM payments p WHERE p.order_id = b.order_id ORDER BY p.created_at DESC LIMIT 1), '')::text AS payment_reference,
+  COALESCE((SELECT p.status    FROM payments p WHERE p.order_id = b.order_id ORDER BY p.created_at DESC LIMIT 1), '')::text AS payment_status
+FROM bookings b
+LEFT JOIN booking_items bi ON bi.booking_id = b.id
+LEFT JOIN services s       ON s.id = bi.service_id
+LEFT JOIN addresses a      ON a.id = b.address_id
+LEFT JOIN technicians t    ON t.user_id = b.technician_id
+LEFT JOIN users t_user     ON t_user.id = b.technician_id
+WHERE b.id = $1;

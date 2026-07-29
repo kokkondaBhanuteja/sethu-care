@@ -1976,6 +1976,9 @@ components:
     BookingResponse:
       additionalProperties: false
       properties:
+        address:
+          description: One line, as the customer entered it.
+          type: string
         allowed_actions:
           items:
             type: string
@@ -1984,13 +1987,37 @@ components:
             - "null"
         booking_id:
           type: string
+        created_at:
+          format: date-time
+          type: string
         order_id:
+          type: string
+        payment_reference:
+          description: Present only once a collection exists, which is after completion.
+          type: string
+        payment_status:
           type: string
         quoted_total_paise:
           format: int64
           type: integer
+        scheduled_for:
+          format: date-time
+          type: string
+        service_name:
+          type: string
         state:
           type: string
+        state_since:
+          description: When the booking last entered this state — the client stamps each stage from it rather than keeping its own clock.
+          format: date-time
+          type: string
+        technician:
+          $ref: "#/components/schemas/BookingTechnician"
+          description: Absent until dispatch assigns one.
+        version:
+          description: Echo it back on a transition to get optimistic-concurrency protection.
+          format: int32
+          type: integer
       type: object
     BookingSegment:
       description: "Three segments, not four: nothing is future-dated, so there is no `scheduled` segment. `cancelled` also holds FAILED."
@@ -2037,6 +2064,22 @@ components:
         - CANCELLED
         - FAILED
       type: string
+    BookingTechnician:
+      additionalProperties: false
+      properties:
+        employee_id:
+          type: string
+        name:
+          type: string
+        photo_url:
+          type: string
+        rating:
+          format: double
+          type: number
+        rating_count:
+          format: int32
+          type: integer
+      type: object
     BookingVerification:
       additionalProperties: false
       properties:
@@ -5284,6 +5327,9 @@ components:
           type: string
         technician_id:
           type: string
+        version:
+          format: int32
+          type: integer
       type: object
     TrustedDevice:
       additionalProperties: false

@@ -51,8 +51,12 @@ openapi-check: ## CI drift guard: fail if the committed api/openapi.yaml is out 
 		&& echo "openapi: up to date" \
 		|| (echo "ERROR: api/openapi.yaml is stale — run 'make openapi' and commit."; exit 1)
 
+# -timeout 30m, not Go's 600s default. Every test here runs against a REAL PostGIS container
+# (internal/storage/storagetest — no mocks, deliberately), so the httpapi package alone sits around
+# nine minutes and was already within seconds of the default. Adding one test to it then fails the
+# gate on the clock rather than on the code, which is the worst kind of red.
 test: ## Run every test with the race detector
-	@go test -race ./...
+	@go test -race -timeout 30m ./...
 
 lint: ## Vet + golangci-lint (includes the `exhaustive` switch check)
 	@go vet ./...

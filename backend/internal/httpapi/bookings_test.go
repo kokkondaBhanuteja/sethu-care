@@ -476,3 +476,136 @@ func (env *testEnv) exec(t *testing.T, sql string, args ...any) {
 		t.Fatalf("seed exec: %v\n  %s", err, sql)
 	}
 }
+
+// A booking read is a private read. The route declares no role metadata, so any valid session
+// reaches the handler — GetFor is the only thing standing between a guessed UUID and another
+// customer's address, phone and assigned technician. This test exists because the endpoint
+// shipped without that check.
+func TestGetBookingRefusesAnotherCustomer(t *testing.T) {
+	env := newServer(t)
+	alice, address := env.seedCustomerAndAddress(t)
+	variant := env.seedService(t, "599")
+	aliceToken := env.token(t, alice, identity.RoleCustomer)
+
+	body := fmt.Sprintf(`{"address_id":%q,"variant_id":%q,"quantity":1}`, address, variant)
+	id := mustString(t, env.do(t, http.MethodPost, "/bookings", body, aliceToken).json, "booking_id")
+
+	if own := env.do(t, http.MethodGet, "/bookings/"+id, "", aliceToken); own.code != http.StatusOK {
+		t.Fatalf("alice reading her own booking = %d, want 200; body=%s", own.code, own.body)
+	}
+
+	bobToken := env.staffToken(t, identity.RoleCustomer) // a different customer
+	if got := env.do(t, http.MethodGet, "/bookings/"+id, "", bobToken); got.code != http.StatusForbidden {
+		t.Errorf("bob reading alice's booking = %d, want 403; body=%s", got.code, got.body)
+	}
+
+	// An unassigned technician is not a party either — being staff is not the same as being on
+	// the job.
+	strangerTech := env.staffToken(t, identity.RoleTechnician)
+	if got := env.do(t, http.MethodGet, "/bookings/"+id, "", strangerTech); got.code != http.StatusForbidden {
+		t.Errorf("an unassigned technician reading the booking = %d, want 403; body=%s", got.code, got.body)
+	}
+
+	// Admin keeps full visibility — ops must be able to read any booking to rescue it.
+	if got := env.do(t, http.MethodGet, "/bookings/"+id, "", env.staffToken(t, identity.RoleAdmin)); got.code != http.StatusOK {
+		t.Errorf("admin reading the booking = %d, want 200; body=%s", got.code, got.body)
+	}
+}
+
+// The customer attests, in their own app, with no code.
+//
+// This is the whole point of the slice: the dual-OTP existed because the customer had no app,
+// and a code read aloud to a technician is weaker evidence than a tap from the customer's own
+// authenticated session. Two things have to be true for it to work, and only one of them is
+// obvious — the role must be permitted (CanPerform), AND the handler must stop attaching the OTP
+// guard, which it keys off the ACTION rather than the caller. Miss the second and attestation
+// still demands the code.
+func TestCustomerAttestsWithoutACode(t *testing.T) {
+	env := newServer(t)
+	customer, address := env.seedCustomerAndAddress(t)
+	variant := env.seedService(t, "599")
+	customerToken := env.token(t, customer, identity.RoleCustomer)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+
+	body := fmt.Sprintf(`{"address_id":%q,"variant_id":%q,"quantity":1}`, address, variant)
+	id := mustString(t, env.do(t, http.MethodPost, "/bookings", body, customerToken).json, "booking_id")
+
+	// Drive the job to the customer's door as ops would: confirm, search, assign, depart, arrive.
+	technicianID := uuid.New()
+	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Tech', 'TECHNICIAN')",
+		technicianID, "+9193"+technicianID.String()[:8])
+	env.exec(t, "INSERT INTO technicians (user_id, city) VALUES ($1, 'Bengaluru')", technicianID)
+
+	for _, step := range []string{
+		`{"action":"CONFIRM"}`,
+		`{"action":"SEARCH"}`,
+		fmt.Sprintf(`{"action":"ASSIGN","technician_id":%q}`, technicianID),
+		`{"action":"DEPART"}`,
+		`{"action":"ARRIVE"}`,
+	} {
+		if got := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", step, adminToken); got.code != http.StatusOK {
+			t.Fatalf("driving %s: got %d, body %s", step, got.code, got.body)
+		}
+	}
+
+	// The moment that matters: no "code" field anywhere in the body.
+	started := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", `{"action":"VERIFY_START"}`, customerToken)
+	if started.code != http.StatusOK {
+		t.Fatalf("customer attesting start: got %d, want 200; body=%s", started.code, started.body)
+	}
+	if state := mustString(t, started.json, "state"); state != "IN_PROGRESS" {
+		t.Errorf("state after attesting start: got %q, want IN_PROGRESS", state)
+	}
+
+	if got := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", `{"action":"REQUEST_COMPLETION"}`, adminToken); got.code != http.StatusOK {
+		t.Fatalf("requesting completion: got %d, body %s", got.code, got.body)
+	}
+
+	done := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions",
+		`{"action":"VERIFY_COMPLETION","payment_method":"UPI"}`, customerToken)
+	if done.code != http.StatusOK {
+		t.Fatalf("customer attesting completion: got %d, want 200; body=%s", done.code, done.body)
+	}
+	if state := mustString(t, done.json, "state"); state != "COMPLETED" {
+		t.Errorf("state after attesting completion: got %q, want COMPLETED", state)
+	}
+}
+
+// A technician still needs the code. Attestation widened WHO may verify; it must not have
+// removed the proof a technician has to supply, or the trust model is gone rather than moved.
+func TestTechnicianStillNeedsTheCode(t *testing.T) {
+	env := newServer(t)
+	customer, address := env.seedCustomerAndAddress(t)
+	variant := env.seedService(t, "599")
+	customerToken := env.token(t, customer, identity.RoleCustomer)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+
+	body := fmt.Sprintf(`{"address_id":%q,"variant_id":%q,"quantity":1}`, address, variant)
+	id := mustString(t, env.do(t, http.MethodPost, "/bookings", body, customerToken).json, "booking_id")
+
+	technicianID := uuid.New()
+	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Tech', 'TECHNICIAN')",
+		technicianID, "+9194"+technicianID.String()[:8])
+	env.exec(t, "INSERT INTO technicians (user_id, city) VALUES ($1, 'Bengaluru')", technicianID)
+	technicianToken := env.token(t, technicianID.String(), identity.RoleTechnician)
+
+	for _, step := range []string{
+		`{"action":"CONFIRM"}`,
+		`{"action":"SEARCH"}`,
+		fmt.Sprintf(`{"action":"ASSIGN","technician_id":%q}`, technicianID),
+	} {
+		if got := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", step, adminToken); got.code != http.StatusOK {
+			t.Fatalf("driving %s: got %d, body %s", step, got.code, got.body)
+		}
+	}
+	for _, step := range []string{`{"action":"DEPART"}`, `{"action":"ARRIVE"}`} {
+		if got := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", step, technicianToken); got.code != http.StatusOK {
+			t.Fatalf("technician driving %s: got %d, body %s", step, got.code, got.body)
+		}
+	}
+
+	got := env.do(t, http.MethodPost, "/bookings/"+id+"/transitions", `{"action":"VERIFY_START"}`, technicianToken)
+	if got.code != http.StatusBadRequest {
+		t.Errorf("technician verifying with no code: got %d, want 400; body=%s", got.code, got.body)
+	}
+}
