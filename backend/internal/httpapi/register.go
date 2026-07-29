@@ -12,6 +12,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
@@ -40,6 +41,7 @@ type Dependencies struct {
 	Alert        *alert.Service
 	Rescue       *rescue.Service
 	Providers    *providerops.Service
+	Customers    *customerops.Service
 	Reviews      *reviews.Service
 	Cloudinary   *media.Cloudinary
 	Signer       *auth.Signer
@@ -75,6 +77,6 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewLocationHandler(deps.Identity, deps.Verification, deps.Logger).RegisterHuma(api)
 	New(deps.Booking, deps.Verification, deps.Reviews, deps.Flow, deps.Logger).RegisterHuma(api)
 	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
-		deps.Alert, deps.Rescue, deps.Providers, deps.Flow,
+		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Flow,
 		deps.AdminAccounts, deps.Signer, deps.OTPSender, deps.DevEchoOTP, deps.Environment).RegisterHuma(api)
 }

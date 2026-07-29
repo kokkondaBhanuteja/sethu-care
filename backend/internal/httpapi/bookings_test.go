@@ -23,6 +23,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
@@ -307,6 +308,7 @@ func newServer(t *testing.T) *testEnv {
 		Alert:         alert.NewService(pool),
 		Rescue:        rescue.New(pool, bookingService, ledgerService, auditService),
 		Providers:     providerops.NewService(pool, identityService, opsService, bookingService),
+		Customers:     customerops.NewService(pool),
 		AdminAccounts: adminaccount.NewService(pool, identityService),
 		Verification:  verifier,
 		Booking:       bookingService,

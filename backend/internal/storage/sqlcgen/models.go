@@ -196,6 +196,18 @@ type Category struct {
 	Version   int64
 }
 
+type CustomerAdminState struct {
+	CustomerID uuid.UUID
+	Standing   string
+	ReasonCode *string
+	Note       string
+	DecidedBy  *uuid.UUID
+	DecidedAt  pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+	Version    int64
+}
+
 type LedgerEntry struct {
 	ID              uuid.UUID
 	Kind            string

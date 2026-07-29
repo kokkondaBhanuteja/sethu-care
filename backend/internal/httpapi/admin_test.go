@@ -14,6 +14,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
@@ -50,6 +51,7 @@ func adminAPI(t *testing.T) (*http.ServeMux, *auth.Signer) {
 		Alert:         alert.NewService(pool),
 		Rescue:        rescue.New(pool, bookingService, ledgerService, auditService),
 		Providers:     providerops.NewService(pool, identityService, opsService, bookingService),
+		Customers:     customerops.NewService(pool),
 		AdminAccounts: adminaccount.NewService(pool, identityService),
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

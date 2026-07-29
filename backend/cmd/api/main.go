@@ -30,6 +30,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/config"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/gateway"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
@@ -127,6 +128,7 @@ func run() error {
 	auditService := audit.NewService(pool)
 	alertService := alert.NewService(pool)
 	providerService := providerops.NewService(pool, identityService, opsService, bookingService)
+	customerService := customerops.NewService(pool)
 	verificationService := verification.NewService(pool)
 	ledgerService := ledger.NewService(pool)
 	reviewService := reviews.NewService(pool)
@@ -220,6 +222,7 @@ func run() error {
 		alertService:        alertService,
 		rescueService:       rescueService,
 		providerService:     providerService,
+		customerService:     customerService,
 		signer:              signer,
 		otpSender:           otpSender,
 		devEchoOTP:          settings.DevEchoOTP,
@@ -299,6 +302,7 @@ type routerDependencies struct {
 	alertService        *alert.Service
 	rescueService       *rescue.Service
 	providerService     *providerops.Service
+	customerService     *customerops.Service
 	signer              *auth.Signer
 	otpSender           sms.Sender
 	devEchoOTP          bool
@@ -331,6 +335,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 		Alert:         dependencies.alertService,
 		Rescue:        dependencies.rescueService,
 		Providers:     dependencies.providerService,
+		Customers:     dependencies.customerService,
 		Reviews:       dependencies.reviewService,
 		Cloudinary:    dependencies.cloudinary,
 		Signer:        dependencies.signer,

@@ -11,8 +11,19 @@ The operations console's back end: the manual-assignment queue and the commands 
 - `StartSearch(bookingID)` — the auto-search consumer of `booking.confirmed`: moves CONFIRMED→SEARCHING as the system (nil actor) with admin authority; **idempotent** (already-moved / conflict / not-found ⇒ nil, so the outbox stops retrying).
 - **Admin dashboard reads** (`dashboard.go`): `AttentionQueue(filter, limit, cursor)` — the needs-attention queue in the server-owned order (ESCALATED tier first, oldest surfaced first) with per-filter counts, healthy-job count and the last-cleared citation; `RecentActivity(limit)` — the last N transitions the console vocabulary can name; `SummaryForPeriod(today|live_now)` — KPIs (bookings, REVENUE, completion rate, SEARCHING→ASSIGNED latency) with same-window-yesterday deltas and 8-point sparklines. These are read-only cross-module views (bookings, booking_events, and the ledger's REVENUE rows at the SQL level — never the `ledger` Go package, never a write).
 
+- **Admin analytics** (`analytics.go`): `AnalyticsSummaryFor(period)` — the §6.28 summary over
+  today / week / month. Ten metrics, each paired with the SAME window shifted back by its own length
+  (so "week" compares against the previous week, not yesterday), plus three breakdowns: top services,
+  cancellation reasons and zone performance. The four figures the Live dashboard already computes go
+  through the same `windowMetrics` helper it uses, so the two screens can never disagree about the
+  same number for the same window. `isGood` — not the sign — is what the console colours by. Zone
+  health is banded server-side (`zoneHealthFor`); a zone with nothing terminal yet reads `good`, not
+  `risk`, because no evidence is not bad evidence. Cancellation reasons come from the CANCEL
+  transition's `meta -> 'cancel' ->> 'reason_code'`, with reasonless cancellations grouped honestly
+  as `unspecified` rather than dropped.
+
 ## Owns
-None (cross-reads booking/identity/services/addresses; commands booking).
+None (cross-reads booking/identity/services/addresses/reviews/alerts; commands booking).
 
 ## Allowed Dependencies
 `booking` (the command surface — a deliberate, documented coupling), `identity` (for `Role`), `money`, `storage/sqlcgen`, stdlib, `pgx`, `google/uuid`.

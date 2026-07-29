@@ -608,50 +608,116 @@ components:
         - items
         - total
       type: object
-    AnalyticsMetric:
-      additionalProperties: false
-      properties:
-        id:
-          type: string
-        points:
-          description: One point per bucket in the requested period.
-          items:
-            format: double
-            type: number
-          type: array
-        unit:
-          $ref: "#/components/schemas/MetricUnit"
-        value:
-          format: double
-          type: number
-      required:
-        - id
-        - points
-        - unit
-        - value
-      type: object
     AnalyticsSummary:
       additionalProperties: false
       properties:
-        bucketStarts:
+        activeProviders:
+          description: Providers who actually worked in the window, not merely those who were online.
+          format: int32
+          type: integer
+        activeProvidersDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        adminVerifiedCompletions:
+          description: "The OTP-trust guard metric (§1.7): completions an admin asserted rather than the customer's OTP proving."
+          format: int32
+          type: integer
+        adminVerifiedDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        avgAckDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        avgAckMs:
+          description: Mean time from a CRITICAL alert surfacing to acknowledgement, in ms.
+          format: int64
+          type: integer
+        avgAssignDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        avgAssignMs:
+          description: Mean SEARCHING → ASSIGNED, in ms — measures the automation.
+          format: int64
+          type: integer
+        avgRating:
+          description: 0–5.
+          format: double
+          type: number
+        avgRatingDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        bookings:
+          format: int32
+          type: integer
+        bookingsDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        bookingsSparkline:
+          description: Oldest → newest, eight points.
           items:
-            format: date-time
-            type: string
+            format: int32
+            type: integer
           type: array
-        metrics:
+        cancellationDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        cancellationRate:
+          description: 0–1.
+          format: double
+          type: number
+        cancellationReasons:
           items:
-            $ref: "#/components/schemas/AnalyticsMetric"
+            $ref: "#/components/schemas/CancellationReasonCount"
           type: array
+        completionDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        completionRate:
+          description: 0–1.
+          format: double
+          type: number
+        escalations:
+          format: int32
+          type: integer
+        escalationsDelta:
+          $ref: "#/components/schemas/MetricDelta"
         period:
           type: string
+        revenueDelta:
+          $ref: "#/components/schemas/MetricDelta"
+        revenuePaise:
+          format: int64
+          type: integer
+        topServices:
+          items:
+            $ref: "#/components/schemas/ServiceVolume"
+          type: array
         updatedAt:
           format: date-time
           type: string
+        zones:
+          items:
+            $ref: "#/components/schemas/ZonePerformance"
+          type: array
       required:
-        - bucketStarts
-        - metrics
+        - activeProviders
+        - activeProvidersDelta
+        - adminVerifiedCompletions
+        - adminVerifiedDelta
+        - avgAckMs
+        - avgAckDelta
+        - avgAssignMs
+        - avgAssignDelta
+        - avgRating
+        - avgRatingDelta
+        - bookings
+        - bookingsDelta
+        - bookingsSparkline
+        - cancellationRate
+        - cancellationDelta
+        - cancellationReasons
+        - completionRate
+        - completionDelta
+        - escalations
+        - escalationsDelta
         - period
+        - revenuePaise
+        - revenueDelta
+        - topServices
         - updatedAt
+        - zones
       type: object
     AppVersion:
       additionalProperties: false
@@ -2126,6 +2192,19 @@ components:
         - bookingId
         - version
       type: object
+    CancellationReasonCount:
+      additionalProperties: false
+      properties:
+        count:
+          format: int32
+          type: integer
+        reasonCode:
+          description: The stored vocabulary, or 'unspecified' for a cancellation recorded outside the rescue flow.
+          type: string
+      required:
+        - count
+        - reasonCode
+      type: object
     CandidateAvailability:
       enum:
         - available
@@ -2307,6 +2386,23 @@ components:
         - slaBreached
         - bookingDisputed
       type: string
+    CustomerAddress:
+      additionalProperties: false
+      properties:
+        area:
+          type: string
+        id:
+          type: string
+        label:
+          type: string
+        line:
+          type: string
+      required:
+        - area
+        - id
+        - label
+        - line
+      type: object
     CustomerBlockReasonCode:
       enum:
         - abusive_behaviour
@@ -2316,19 +2412,46 @@ components:
         - safety_incident
         - other
       type: string
+    CustomerBookingItem:
+      additionalProperties: false
+      properties:
+        amountPaise:
+          format: int64
+          type: integer
+        id:
+          type: string
+        reference:
+          description: "The operator-facing reference, e.g. #B-8823."
+          type: string
+        serviceName:
+          type: string
+        slotAt:
+          format: date-time
+          type: string
+        state:
+          $ref: "#/components/schemas/BookingState"
+      required:
+        - amountPaise
+        - id
+        - reference
+        - serviceName
+        - state
+      type: object
     CustomerDetail:
       additionalProperties: false
       properties:
         address:
           type: string
+        addresses:
+          items:
+            $ref: "#/components/schemas/CustomerAddress"
+          type: array
         blockedReasonCode:
           $ref: "#/components/schemas/CustomerBlockReasonCode"
-        bookings:
-          format: int32
-          type: integer
-        cancellations:
-          format: int32
-          type: integer
+        flags:
+          items:
+            $ref: "#/components/schemas/CustomerFlag"
+          type: array
         id:
           type: string
         joinedAt:
@@ -2337,21 +2460,17 @@ components:
         lastBookingAt:
           format: date-time
           type: string
-        lifetimeValuePaise:
-          format: int64
-          type: integer
         name:
           type: string
         phone:
-          description: Masked at the source.
+          description: The FULL number — the profile is the one place it is served.
           type: string
         recentBookings:
           items:
-            $ref: "#/components/schemas/BookingListItem"
+            $ref: "#/components/schemas/CustomerBookingItem"
           type: array
-        refundsPaise:
-          format: int64
-          type: integer
+        stats:
+          $ref: "#/components/schemas/CustomerStats"
         status:
           $ref: "#/components/schemas/CustomerStatus"
         version:
@@ -2359,24 +2478,34 @@ components:
           type: integer
       required:
         - address
-        - cancellations
-        - recentBookings
-        - refundsPaise
-        - version
-        - bookings
+        - addresses
+        - flags
         - id
         - joinedAt
-        - lifetimeValuePaise
         - name
         - phone
+        - recentBookings
+        - stats
         - status
+        - version
       type: object
+    CustomerFlag:
+      enum:
+        - blocked
+        - vip
+        - high_cancellation
+        - repeated_refunds
+      type: string
     CustomerListItem:
       additionalProperties: false
       properties:
         bookings:
           format: int32
           type: integer
+        flags:
+          items:
+            $ref: "#/components/schemas/CustomerFlag"
+          type: array
         id:
           type: string
         joinedAt:
@@ -2391,18 +2520,54 @@ components:
         name:
           type: string
         phone:
-          description: Masked at the source.
+          description: MASKED at the source — the list is never allowed to carry a full number.
           type: string
         status:
           $ref: "#/components/schemas/CustomerStatus"
       required:
         - bookings
+        - flags
         - id
         - joinedAt
         - lifetimeValuePaise
         - name
         - phone
         - status
+      type: object
+    CustomerStats:
+      additionalProperties: false
+      properties:
+        avgRatingGiven:
+          description: 0–5. The mean rating this customer GAVE providers, not one they received.
+          format: double
+          type: number
+        cancellationRate:
+          description: 0–1, computed server-side so the console never divides.
+          format: double
+          type: number
+        cancelledBookings:
+          format: int32
+          type: integer
+        completedBookings:
+          format: int32
+          type: integer
+        lifetimeValuePaise:
+          format: int64
+          type: integer
+        refundsPaise:
+          format: int64
+          type: integer
+        totalBookings:
+          format: int32
+          type: integer
+      required:
+        - avgRatingGiven
+        - cancellationRate
+        - cancelledBookings
+        - completedBookings
+        - lifetimeValuePaise
+        - refundsPaise
+        - totalBookings
       type: object
     CustomerStatus:
       enum:
@@ -3174,6 +3339,18 @@ components:
         - watch
         - poor
       type: string
+    MetricDelta:
+      additionalProperties: false
+      properties:
+        isGood:
+          type: boolean
+        value:
+          format: double
+          type: number
+      required:
+        - isGood
+        - value
+      type: object
     MetricUnit:
       enum:
         - percent
@@ -4718,6 +4895,19 @@ components:
             - array
             - "null"
       type: object
+    ServiceVolume:
+      additionalProperties: false
+      properties:
+        count:
+          format: int32
+          type: integer
+        service:
+          description: Server content — rendered as-is, never localised.
+          type: string
+      required:
+        - count
+        - service
+      type: object
     SetAvailabilityOutputBody:
       additionalProperties: false
       properties:
@@ -5208,6 +5398,33 @@ components:
           type: string
         token:
           type: string
+      type: object
+    ZoneHealth:
+      enum:
+        - good
+        - watch
+        - risk
+      type: string
+    ZonePerformance:
+      additionalProperties: false
+      properties:
+        completionRate:
+          description: 0–1, over TERMINAL bookings only.
+          format: double
+          type: number
+        health:
+          $ref: "#/components/schemas/ZoneHealth"
+        jobs:
+          format: int32
+          type: integer
+        zone:
+          description: Server content — rendered as-is.
+          type: string
+      required:
+        - completionRate
+        - health
+        - jobs
+        - zone
       type: object
     ZoneSupply:
       additionalProperties: false
@@ -6600,12 +6817,12 @@ paths:
     get:
       operationId: opsAnalyticsSummary
       parameters:
-        - description: Named range, e.g. last7 or last30.
+        - description: One of today | week | month. Omitted takes today.
           explode: false
           in: query
           name: period
           schema:
-            description: Named range, e.g. last7 or last30.
+            description: One of today | week | month. Omitted takes today.
             type: string
       responses:
         "200":

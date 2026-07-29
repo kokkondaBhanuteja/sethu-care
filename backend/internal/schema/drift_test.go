@@ -29,6 +29,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/gateway"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
@@ -70,6 +71,8 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"provider_applications", "decision_reason_code", toStrings(providerops.AllRejectReasons())},
 		{"provider_application_documents", "document_type", toStrings(providerops.AllDocumentTypes())},
 		{"provider_application_documents", "validation", toStrings(providerops.AllDocumentValidations())},
+		{"customer_admin_states", "standing", toStrings(customerops.AllStandings())},
+		{"customer_admin_states", "reason_code", toStrings(customerops.AllBlockReasons())},
 	}
 
 	for _, tc := range cases {

@@ -15,6 +15,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
@@ -56,6 +57,8 @@ type AdminHandler struct {
 	alerts    *alert.Service
 	rescue    *rescue.Service
 	providers *providerops.Service
+	// customers serves the v1.1 customer surface: lookup, profile and the block write.
+	customers *customerops.Service
 	// flow backs Idempotency-Key replay on the provider/application mutations. Optional and
 	// permissive by design (nil or Redis-less means no replay cache) — the version CAS and
 	// the terminal-decision guards are what actually prevent double actions.
@@ -72,14 +75,14 @@ type AdminHandler struct {
 }
 
 // NewAdminHandler builds the admin console handler.
-func NewAdminHandler(log *slog.Logger, opsService *ops.Service, bookingService *booking.Service, ledgerService *ledger.Service, auditService *audit.Service, alertService *alert.Service, rescueService *rescue.Service, providerService *providerops.Service, flowControl *flow.Controller, accountService *adminaccount.Service, signer *auth.Signer, otpSender sms.Sender, devEchoOTP bool, environment string) *AdminHandler {
+func NewAdminHandler(log *slog.Logger, opsService *ops.Service, bookingService *booking.Service, ledgerService *ledger.Service, auditService *audit.Service, alertService *alert.Service, rescueService *rescue.Service, providerService *providerops.Service, customerService *customerops.Service, flowControl *flow.Controller, accountService *adminaccount.Service, signer *auth.Signer, otpSender sms.Sender, devEchoOTP bool, environment string) *AdminHandler {
 	if environment == "" {
 		environment = "development"
 	}
 	return &AdminHandler{
 		log: log, ops: opsService, bookings: bookingService, ledger: ledgerService,
 		audit: auditService, alerts: alertService, rescue: rescueService,
-		providers: providerService, flow: flowControl,
+		providers: providerService, customers: customerService, flow: flowControl,
 		accounts: accountService, signer: signer, otpSender: otpSender, devEchoOTP: devEchoOTP, environment: environment,
 	}
 }

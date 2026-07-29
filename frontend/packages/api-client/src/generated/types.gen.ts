@@ -308,21 +308,57 @@ export type AlertsPage = {
     total: number;
 };
 
-export type AnalyticsMetric = {
-    id: string;
-    /**
-     * One point per bucket in the requested period.
-     */
-    points: Array<number>;
-    unit: MetricUnit;
-    value: number;
-};
-
 export type AnalyticsSummary = {
-    bucketStarts: Array<string>;
-    metrics: Array<AnalyticsMetric>;
+    /**
+     * Providers who actually worked in the window, not merely those who were online.
+     */
+    activeProviders: number;
+    activeProvidersDelta: MetricDelta;
+    /**
+     * The OTP-trust guard metric (§1.7): completions an admin asserted rather than the customer's OTP proving.
+     */
+    adminVerifiedCompletions: number;
+    adminVerifiedDelta: MetricDelta;
+    avgAckDelta: MetricDelta;
+    /**
+     * Mean time from a CRITICAL alert surfacing to acknowledgement, in ms.
+     */
+    avgAckMs: number;
+    avgAssignDelta: MetricDelta;
+    /**
+     * Mean SEARCHING → ASSIGNED, in ms — measures the automation.
+     */
+    avgAssignMs: number;
+    /**
+     * 0–5.
+     */
+    avgRating: number;
+    avgRatingDelta: MetricDelta;
+    bookings: number;
+    bookingsDelta: MetricDelta;
+    /**
+     * Oldest → newest, eight points.
+     */
+    bookingsSparkline: Array<number>;
+    cancellationDelta: MetricDelta;
+    /**
+     * 0–1.
+     */
+    cancellationRate: number;
+    cancellationReasons: Array<CancellationReasonCount>;
+    completionDelta: MetricDelta;
+    /**
+     * 0–1.
+     */
+    completionRate: number;
+    escalations: number;
+    escalationsDelta: MetricDelta;
     period: string;
+    revenueDelta: MetricDelta;
+    revenuePaise: number;
+    topServices: Array<ServiceVolume>;
     updatedAt: string;
+    zones: Array<ZonePerformance>;
 };
 
 export type AppVersion = {
@@ -968,6 +1004,14 @@ export type CancelUndoReceipt = {
     version: number;
 };
 
+export type CancellationReasonCount = {
+    count: number;
+    /**
+     * The stored vocabulary, or 'unspecified' for a cancellation recorded outside the rescue flow.
+     */
+    reasonCode: string;
+};
+
 export type CandidateAvailability = 'available' | 'onJob' | 'declined';
 
 export type CandidateResponse = {
@@ -1064,40 +1108,77 @@ export type CreateVariantRequest = {
  */
 export type CriticalChannel = 'bookingEscalated' | 'assignmentFailed' | 'slaBreached' | 'bookingDisputed';
 
+export type CustomerAddress = {
+    area: string;
+    id: string;
+    label: string;
+    line: string;
+};
+
 export type CustomerBlockReasonCode = 'abusive_behaviour' | 'fraud_suspected' | 'payment_default' | 'repeated_cancellations' | 'safety_incident' | 'other';
+
+export type CustomerBookingItem = {
+    amountPaise: number;
+    id: string;
+    /**
+     * The operator-facing reference, e.g. #B-8823.
+     */
+    reference: string;
+    serviceName: string;
+    slotAt?: string;
+    state: BookingState;
+};
 
 export type CustomerDetail = {
     address: string;
+    addresses: Array<CustomerAddress>;
     blockedReasonCode?: CustomerBlockReasonCode;
-    bookings: number;
-    cancellations: number;
+    flags: Array<CustomerFlag>;
     id: string;
     joinedAt: string;
     lastBookingAt?: string;
-    lifetimeValuePaise: number;
     name: string;
     /**
-     * Masked at the source.
+     * The FULL number — the profile is the one place it is served.
      */
     phone: string;
-    recentBookings: Array<BookingListItem>;
-    refundsPaise: number;
+    recentBookings: Array<CustomerBookingItem>;
+    stats: CustomerStats;
     status: CustomerStatus;
     version: number;
 };
 
+export type CustomerFlag = 'blocked' | 'vip' | 'high_cancellation' | 'repeated_refunds';
+
 export type CustomerListItem = {
     bookings: number;
+    flags: Array<CustomerFlag>;
     id: string;
     joinedAt: string;
     lastBookingAt?: string;
     lifetimeValuePaise: number;
     name: string;
     /**
-     * Masked at the source.
+     * MASKED at the source — the list is never allowed to carry a full number.
      */
     phone: string;
     status: CustomerStatus;
+};
+
+export type CustomerStats = {
+    /**
+     * 0–5. The mean rating this customer GAVE providers, not one they received.
+     */
+    avgRatingGiven: number;
+    /**
+     * 0–1, computed server-side so the console never divides.
+     */
+    cancellationRate: number;
+    cancelledBookings: number;
+    completedBookings: number;
+    lifetimeValuePaise: number;
+    refundsPaise: number;
+    totalBookings: number;
 };
 
 export type CustomerStatus = 'active' | 'blocked';
@@ -1471,6 +1552,11 @@ export type MapZone = {
  * Where a metric sits against its target.
  */
 export type MetricBand = 'good' | 'watch' | 'poor';
+
+export type MetricDelta = {
+    isGood: boolean;
+    value: number;
+};
 
 export type MetricUnit = 'percent' | 'rating' | 'count';
 
@@ -2106,6 +2192,14 @@ export type ServiceResponse = {
     variants?: Array<VariantResponse> | null;
 };
 
+export type ServiceVolume = {
+    count: number;
+    /**
+     * Server content — rendered as-is, never localised.
+     */
+    service: string;
+};
+
 export type SetAvailabilityOutputBody = {
     online?: boolean;
 };
@@ -2320,6 +2414,21 @@ export type VerifyResponse = {
     name?: string;
     role?: string;
     token?: string;
+};
+
+export type ZoneHealth = 'good' | 'watch' | 'risk';
+
+export type ZonePerformance = {
+    /**
+     * 0–1, over TERMINAL bookings only.
+     */
+    completionRate: number;
+    health: ZoneHealth;
+    jobs: number;
+    /**
+     * Server content — rendered as-is.
+     */
+    zone: string;
 };
 
 export type ZoneSupply = {
@@ -3682,7 +3791,7 @@ export type OpsAnalyticsSummaryData = {
     path?: never;
     query?: {
         /**
-         * Named range, e.g. last7 or last30.
+         * One of today | week | month. Omitted takes today.
          */
         period?: string;
     };

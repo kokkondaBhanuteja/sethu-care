@@ -21,6 +21,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
@@ -76,6 +77,7 @@ func newAdminAccountServer(t *testing.T) *testEnv {
 		Alert:         alert.NewService(pool),
 		Rescue:        rescue.New(pool, bookingService, ledgerService, auditService),
 		Providers:     providerops.NewService(pool, identityService, opsService, bookingService),
+		Customers:     customerops.NewService(pool),
 		Verification:  verifier,
 		Booking:       bookingService,
 		Reviews:       reviews.NewService(pool),
