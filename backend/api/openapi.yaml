@@ -6463,6 +6463,27 @@ paths:
       summary: Create a category
       tags:
         - Catalog
+  /jobs/link:
+    get:
+      operationId: getJobByLink
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Read the job this SMS link is for
+      tags:
+        - Bookings
   /me:
     delete:
       operationId: deleteAccount

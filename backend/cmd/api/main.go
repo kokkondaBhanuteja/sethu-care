@@ -36,6 +36,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/gateway"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/joblink"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
@@ -149,6 +150,8 @@ func run() error {
 	// The outbox consumers (auto-search, dual-OTP, billing, credits, notifications, ratings) are
 	// wired in one place — internal/app — so this composition root stays thin as they multiply.
 	dispatcher := outbox.NewDispatcher()
+	jobLinkService := joblink.NewService(pool, settings.JobLinkTTL)
+
 	app.RegisterConsumers(dispatcher, app.ConsumerDeps{
 		Notifications: notificationService,
 		Ops:           opsService,
@@ -159,6 +162,9 @@ func run() error {
 		FailedCredit:  money.FromPaise(settings.FailedBookingCreditPaise),
 		DevEchoOTP:    settings.DevEchoOTP,
 		Logger:        logger,
+
+		JobLinks:       jobLinkService,
+		JobLinkBaseURL: settings.JobLinkBaseURL,
 	})
 	worker := outbox.NewWorker(pool, dispatcher, outbox.WithLogger(logger))
 
@@ -243,6 +249,7 @@ func run() error {
 		providerService:     providerService,
 		customerService:     customerService,
 		signer:              signer,
+		jobLinkService:      jobLinkService,
 		otpSender:           otpSender,
 		devEchoOTP:          settings.DevEchoOTP,
 		upiVPA:              settings.UPIVirtualAddress,
@@ -323,6 +330,7 @@ type routerDependencies struct {
 	providerService     *providerops.Service
 	customerService     *customerops.Service
 	signer              *auth.Signer
+	jobLinkService      *joblink.Service
 	otpSender           sms.Sender
 	devEchoOTP          bool
 	upiVPA              string
@@ -341,7 +349,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 	// The huma API wraps the mux: every operation is registered through it, producing the OpenAPI
 	// contract the mobile client is generated from, and sharing one router. RegisterAll is the
 	// single operation list, shared with the tests and the OpenAPI generator.
-	humaAPI := httpapi.NewHumaAPI(mux, dependencies.signer)
+	humaAPI := httpapi.NewHumaAPI(mux, dependencies.signer, httpapi.WithJobLinks(dependencies.jobLinkService))
 	httpapi.RegisterAll(humaAPI, httpapi.Dependencies{
 		Identity:      dependencies.identityService,
 		Catalog:       dependencies.catalogService,

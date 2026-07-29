@@ -33,17 +33,20 @@ func (handler *PhotoHandler) RegisterHuma(api huma.API) {
 	huma.Register(api, huma.Operation{
 		OperationID: "signPhotoUpload", Method: http.MethodPost, Path: "/bookings/{id}/photos/signature",
 		Summary: "Sign a work-photo upload", Tags: []string{"Photos"},
-		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleTechnician),
+		Security: bearerSecurity(),
+		Metadata: mergeMetadata(roleMetadata(identity.RoleTechnician), jobLinkMetadata(jobScopeBooking)),
 	}, handler.sign)
 	huma.Register(api, huma.Operation{
 		OperationID: "recordPhoto", Method: http.MethodPost, Path: "/bookings/{id}/photos",
 		Summary: "Record an uploaded work photo", Tags: []string{"Photos"}, DefaultStatus: http.StatusCreated,
-		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleTechnician),
+		Security: bearerSecurity(),
+		Metadata: mergeMetadata(roleMetadata(identity.RoleTechnician), jobLinkMetadata(jobScopeBooking)),
 	}, handler.record)
 	huma.Register(api, huma.Operation{
 		OperationID: "listPhotos", Method: http.MethodGet, Path: "/bookings/{id}/photos",
 		Summary: "List a booking's work photos", Tags: []string{"Photos"},
 		Security: bearerSecurity(),
+		Metadata: jobLinkMetadata(jobScopeBooking),
 	}, handler.list)
 }
 

@@ -390,6 +390,48 @@ func (service *Service) ListForTechnician(ctx context.Context, technicianID uuid
 	return jobs, nil
 }
 
+// JobForTechnician reads ONE job as its assigned technician sees it, whatever state it is in.
+//
+// ListForTechnician deliberately filters to active work. This does not: a technician opening a
+// finished job's SMS link must get a calm read-only summary, not an empty screen. What is
+// actionable is decided by AllowedActions, which will be empty for a terminal booking — the
+// visibility and the permission are separate questions, and conflating them is what produces a
+// page that looks broken.
+//
+// ErrBookingNotFound covers "no such booking" and "not this technician's booking" alike; the
+// caller is holding a link, and distinguishing the two would let them probe.
+func (service *Service) JobForTechnician(ctx context.Context, bookingID, technicianID uuid.UUID) (Job, error) {
+	row, err := sqlcgen.New(service.pool).GetTechnicianJob(ctx, sqlcgen.GetTechnicianJobParams{
+		BookingID:    bookingID,
+		TechnicianID: &technicianID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Job{}, ErrBookingNotFound
+	}
+	if err != nil {
+		return Job{}, fmt.Errorf("reading technician job: %w", err)
+	}
+	state, err := ParseState(row.State)
+	if err != nil {
+		return Job{}, err
+	}
+	return Job{
+		BookingID:      row.ID,
+		State:          state,
+		AllowedActions: technicianActions(state),
+		CustomerName:   row.CustomerName,
+		CustomerPhone:  row.CustomerPhone,
+		ServiceName:    row.ServiceName,
+		Line1:          row.Line1,
+		City:           row.City,
+		Pincode:        row.Pincode,
+		Lat:            row.Lat,
+		Lng:            row.Lng,
+		ScheduledFor:   timePointer(row.ScheduledFor),
+		QuotedTotal:    row.QuotedTotalPaise,
+	}, nil
+}
+
 // technicianActions is the legal-from-here actions a TECHNICIAN is allowed to perform.
 func technicianActions(state State) []Action {
 	permitted := make([]Action, 0, 2)

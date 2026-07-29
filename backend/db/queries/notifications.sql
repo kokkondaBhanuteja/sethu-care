@@ -12,3 +12,13 @@ SELECT u.id, u.name, u.phone
   FROM bookings b
   JOIN users u ON u.id = b.customer_id
  WHERE b.id = $1;
+
+-- name: GetUserContact :one
+-- Name and phone for one user, by id.
+--
+-- GetNotificationRecipient resolves a booking to its CUSTOMER, which is right for every
+-- customer-facing message but cannot address the technician. The job-link SMS already knows who
+-- it is for — IssueIfAbsent returns the technician id — so this reads that user directly rather
+-- than re-deriving booking → technician, which would be a second source of truth that can
+-- disagree if the job is reassigned mid-flight.
+SELECT id, name, phone FROM users WHERE id = @user_id;

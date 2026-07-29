@@ -208,6 +208,17 @@ type CustomerAdminState struct {
 	Version    int64
 }
 
+type JobLink struct {
+	ID           uuid.UUID
+	BookingID    uuid.UUID
+	TechnicianID uuid.UUID
+	TokenHash    []byte
+	ExpiresAt    pgtype.Timestamptz
+	RevokedAt    pgtype.Timestamptz
+	LastUsedAt   pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+}
+
 type LedgerEntry struct {
 	ID              uuid.UUID
 	Kind            string
@@ -459,6 +470,8 @@ type Technician struct {
 	LastLat             *float64
 	LastLng             *float64
 	LastLocationAt      pgtype.Timestamptz
+	EmployeeID          *string
+	RatingCount         int32
 }
 
 type TechnicianCashPosition struct {
@@ -484,6 +497,7 @@ type User struct {
 	UpdatedAt pgtype.Timestamptz
 	Version   int64
 	DeletedAt pgtype.Timestamptz
+	PhotoUrl  string
 }
 
 type WorkPhoto struct {

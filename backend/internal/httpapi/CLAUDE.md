@@ -13,7 +13,7 @@ The TRANSPORT layer. Exposes the API as typed [huma v2](https://github.com/danie
 none — the transport layer never writes tables directly.
 
 ## Allowed Dependencies
-Domain services (`booking`, `ledger`, `catalog`, `identity`, `ops`, `address`, `reviews`, `verification`, `gateway`, `adminaccount`), `auth`, `money`, `flow`, adapters it hands off to (`media`, `razorpay`, `sms`). See `register.go` `Dependencies` (now also `AdminAccounts` + `Environment`).
+Domain services (`booking`, `ledger`, `catalog`, `identity`, `ops`, `address`, `reviews`, `verification`, `gateway`, `adminaccount`, `joblink`), `auth`, `money`, `flow`, adapters it hands off to (`media`, `razorpay`, `sms`). See `register.go` `Dependencies` (now also `AdminAccounts` + `Environment`). `joblink` arrives through `NewHumaAPI`'s variadic `HumaOption` (`WithJobLinks`), not `Dependencies` — it is consumed by the middleware, not by a handler, and the variadic keeps the five existing call sites compiling unchanged.
 
 ## Forbidden Dependencies
 - No direct DB / sqlcgen access, no `storage.InTx` — all persistence goes through a domain service.
@@ -23,6 +23,19 @@ Domain services (`booking`, `ledger`, `catalog`, `identity`, `ops`, `address`, `
 ## Contains
 - `register.go` — `Dependencies` struct + `RegisterAll(api, deps)`: THE list of the API surface. `genopenapi` calls it with nil services (registration only reads input/output types).
 - `huma.go` — `NewHumaAPI(mux, signer)`; `authMiddleware` (checks bearer scheme + `roleMetadataKey`, stashes `auth.AuthedUser` under unexported `humaUserKey`, 401/403); `toHumaError` → `classify` (≥500 logged + opaque); `bearerSecurity()`, `roleMetadata(role)`, `userFromContext`. `FieldsOptionalByDefault = true` (known wart — see Phase 11).
+- **Job-link auth (`huma.go`) — read this before adding a technician route.** `authMiddleware` has a
+  second credential path: a token tagged `jt_` is resolved by `joblink.Resolve` into
+  `auth.AuthedUser{ID: technicianID, Role: RoleTechnician}` under the same `humaUserKey`, so
+  `transitionBooking`, `signPhotoUpload`, `recordPhoto` and `listPhotos` work unchanged. Slice 1's
+  technician has no app and no login — the SMS link is the entire credential.
+  **Eligibility is a DEFAULT-DENY ALLOWLIST and must stay one.** A synthesized technician also
+  satisfies every other route gated on `roleMetadata(RoleTechnician)`, and `/me/jobs` and
+  `/me/location` carry no booking `{id}` to scope against — so scoping on `ctx.Param("id")` alone
+  would be a silent no-op exactly there, letting one SMS link enumerate that technician's other
+  customers and overwrite their live location. Only operations declaring `jobLinkMetadata(scope)`
+  accept a job token; everything else 401s. Five opt in today (`getJobByLink`, `transitionBooking`,
+  and the three photo ops). `jobLinkMetadata` merges into existing metadata — it does not replace
+  `roleMetadata`. `joblink_auth_test.go` pins the refusals; add a case there when you extend the list.
 - `errors.go` — `classify(err) → (status, msg)`: THE ONE domain-error→HTTP mapper (400/401/403/404/409/422/429/500); delegates to `classifyAuth` (`auth.go`) first. `badRequestError` / `forbiddenError` are transport-raised.
 - `ratelimit.go` — `RateLimit(control, limit, window, next)`: per-IP fixed-window via `flow.Allow`; exempts `/health` + `/webhooks/*`; fails open; 429 + `Retry-After`. `clientIP` prefers first `X-Forwarded-For` hop.
 - `razorpay_webhook.go` — `RazorpayWebhookHandler`: raw handler, verifies HMAC on raw body, records to `gateway` inbox, captures via `ledger`, excluded from OpenAPI.
@@ -57,5 +70,6 @@ huma.Register(api, huma.Operation{
 ## Common Mistakes
 - Putting validation or DB access in a handler — it belongs in the service.
 - Forgetting `bearerSecurity()`/`roleMetadata` on a protected op (then `userFromContext` returns `ok=false`).
+- Adding `jobLinkMetadata` to an operation with no booking `{id}` in its path — there is then nothing to scope the grant against, and the route becomes reachable by every job link that technician holds.
 - Adding a raw `net/http` handler when a typed huma op would do — raw handlers escape the OpenAPI contract (only the webhook legitimately does).
 - Letting a domain error fall through to the `default` 500 branch in `classify` instead of mapping it.

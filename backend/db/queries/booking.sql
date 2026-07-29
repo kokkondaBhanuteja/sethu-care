@@ -369,3 +369,27 @@ LEFT JOIN addresses a      ON a.id = b.address_id
 LEFT JOIN technicians t    ON t.user_id = b.technician_id
 LEFT JOIN users t_user     ON t_user.id = b.technician_id
 WHERE b.id = $1;
+
+-- name: GetTechnicianJob :one
+-- One job as its assigned technician sees it, REGARDLESS of state.
+--
+-- ListTechnicianJobs deliberately filters to active work, which is right for a job list but wrong
+-- here: a technician opening yesterday's SMS link must see a calm read-only summary of a finished
+-- job, not an empty screen that reads like a broken account. The state machine decides what is
+-- actionable; this query only decides what is visible.
+SELECT
+  b.id, b.state, b.scheduled_for, b.quoted_total_paise,
+  u.name  AS customer_name,
+  u.phone AS customer_phone,
+  COALESCE(s.name, '')::text  AS service_name,
+  COALESCE(a.line1, '')::text AS line1,
+  COALESCE(a.city, '')::text  AS city,
+  COALESCE(a.pincode, '')::text AS pincode,
+  COALESCE(ST_Y(a.geog::geometry), 0)::float8 AS lat,
+  COALESCE(ST_X(a.geog::geometry), 0)::float8 AS lng
+FROM bookings b
+JOIN users u ON u.id = b.customer_id
+LEFT JOIN booking_items bi ON bi.booking_id = b.id
+LEFT JOIN services s       ON s.id = bi.service_id
+LEFT JOIN addresses a      ON a.id = b.address_id
+WHERE b.id = @booking_id AND b.technician_id = @technician_id;

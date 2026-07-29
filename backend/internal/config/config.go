@@ -77,6 +77,12 @@ type Config struct {
 	DispatchTimeout        time.Duration
 	DispatchBatchSize      int64
 	DispatchCandidateLimit int64
+
+	// The technician's per-job SMS link. BaseURL is the origin the job page is served from; TTL is
+	// a hygiene backstop on the credential, NOT its validity rule — a link stops working when the
+	// job is reassigned away, which is decided at resolve time, not by a clock.
+	JobLinkBaseURL string
+	JobLinkTTL     time.Duration
 }
 
 // Load reads the environment, applies defaults, validates, and returns a Config. The only
@@ -101,6 +107,11 @@ func Load() (Config, error) {
 	}
 
 	dispatchTimeout, err := durationEnv("SETHU_DISPATCH_TIMEOUT", 10*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	jobLinkTTL, err := durationEnv("SETHU_JOB_LINK_TTL", 7*24*time.Hour)
 	if err != nil {
 		return Config{}, err
 	}
@@ -134,6 +145,9 @@ func Load() (Config, error) {
 		DispatchTimeout:        dispatchTimeout,
 		DispatchBatchSize:      intEnv("SETHU_DISPATCH_BATCH", 50),
 		DispatchCandidateLimit: intEnv("SETHU_DISPATCH_CANDIDATES", 5),
+
+		JobLinkBaseURL: stringEnv("SETHU_JOB_LINK_BASE_URL", "https://sethucare.in"),
+		JobLinkTTL:     jobLinkTTL,
 	}
 	return configuration, nil
 }

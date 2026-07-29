@@ -868,6 +868,71 @@ func (q *Queries) GetServiceVariant(ctx context.Context, id uuid.UUID) (GetServi
 	return i, err
 }
 
+const getTechnicianJob = `-- name: GetTechnicianJob :one
+SELECT
+  b.id, b.state, b.scheduled_for, b.quoted_total_paise,
+  u.name  AS customer_name,
+  u.phone AS customer_phone,
+  COALESCE(s.name, '')::text  AS service_name,
+  COALESCE(a.line1, '')::text AS line1,
+  COALESCE(a.city, '')::text  AS city,
+  COALESCE(a.pincode, '')::text AS pincode,
+  COALESCE(ST_Y(a.geog::geometry), 0)::float8 AS lat,
+  COALESCE(ST_X(a.geog::geometry), 0)::float8 AS lng
+FROM bookings b
+JOIN users u ON u.id = b.customer_id
+LEFT JOIN booking_items bi ON bi.booking_id = b.id
+LEFT JOIN services s       ON s.id = bi.service_id
+LEFT JOIN addresses a      ON a.id = b.address_id
+WHERE b.id = $1 AND b.technician_id = $2
+`
+
+type GetTechnicianJobParams struct {
+	BookingID    uuid.UUID
+	TechnicianID *uuid.UUID
+}
+
+type GetTechnicianJobRow struct {
+	ID               uuid.UUID
+	State            string
+	ScheduledFor     pgtype.Timestamptz
+	QuotedTotalPaise money.Money
+	CustomerName     string
+	CustomerPhone    string
+	ServiceName      string
+	Line1            string
+	City             string
+	Pincode          string
+	Lat              float64
+	Lng              float64
+}
+
+// One job as its assigned technician sees it, REGARDLESS of state.
+//
+// ListTechnicianJobs deliberately filters to active work, which is right for a job list but wrong
+// here: a technician opening yesterday's SMS link must see a calm read-only summary of a finished
+// job, not an empty screen that reads like a broken account. The state machine decides what is
+// actionable; this query only decides what is visible.
+func (q *Queries) GetTechnicianJob(ctx context.Context, arg GetTechnicianJobParams) (GetTechnicianJobRow, error) {
+	row := q.db.QueryRow(ctx, getTechnicianJob, arg.BookingID, arg.TechnicianID)
+	var i GetTechnicianJobRow
+	err := row.Scan(
+		&i.ID,
+		&i.State,
+		&i.ScheduledFor,
+		&i.QuotedTotalPaise,
+		&i.CustomerName,
+		&i.CustomerPhone,
+		&i.ServiceName,
+		&i.Line1,
+		&i.City,
+		&i.Pincode,
+		&i.Lat,
+		&i.Lng,
+	)
+	return i, err
+}
+
 const insertBookingEvent = `-- name: InsertBookingEvent :exec
 INSERT INTO booking_events (booking_id, from_state, action, to_state, actor_user_id, meta)
 VALUES ($1, $2, $3, $4, $5, $6)

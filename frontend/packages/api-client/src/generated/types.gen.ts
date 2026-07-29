@@ -3427,6 +3427,31 @@ export type CreateCategoryResponses = {
 
 export type CreateCategoryResponse = CreateCategoryResponses[keyof CreateCategoryResponses];
 
+export type GetJobByLinkData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/jobs/link';
+};
+
+export type GetJobByLinkErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetJobByLinkError = GetJobByLinkErrors[keyof GetJobByLinkErrors];
+
+export type GetJobByLinkResponses = {
+    /**
+     * OK
+     */
+    200: JobResponse;
+};
+
+export type GetJobByLinkResponse = GetJobByLinkResponses[keyof GetJobByLinkResponses];
+
 export type DeleteAccountData = {
     body?: never;
     path?: never;

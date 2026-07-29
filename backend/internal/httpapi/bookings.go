@@ -54,6 +54,8 @@ func (handler *Handler) RegisterHuma(api huma.API) {
 		OperationID: "transitionBooking", Method: http.MethodPost, Path: "/bookings/{id}/transitions",
 		Summary: "Apply a state transition to a booking", Tags: []string{"Bookings"},
 		Security: bearerSecurity(),
+		// Reachable by a technician's SMS job link, scoped to that link's own booking.
+		Metadata: jobLinkMetadata(jobScopeBooking),
 	}, handler.transition)
 	huma.Register(api, huma.Operation{
 		OperationID: "listMyBookings", Method: http.MethodGet, Path: "/me/bookings",
@@ -65,6 +67,15 @@ func (handler *Handler) RegisterHuma(api huma.API) {
 		Summary: "List my assigned jobs", Tags: []string{"Bookings"},
 		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleTechnician),
 	}, handler.myJobs)
+	huma.Register(api, huma.Operation{
+		OperationID: "getJobByLink", Method: http.MethodGet, Path: "/jobs/link",
+		Summary: "Read the job this SMS link is for", Tags: []string{"Bookings"},
+		Security: bearerSecurity(),
+		// The ONLY self-scoped job-link operation: it takes no booking id because the link itself
+		// names the job. Deliberately separate from getBooking so that endpoint's ownership rule
+		// stays free of any job-token special case.
+		Metadata: jobLinkMetadata(jobScopeSelf),
+	}, handler.jobByLink)
 	huma.Register(api, huma.Operation{
 		OperationID: "reviewBooking", Method: http.MethodPost, Path: "/bookings/{id}/review",
 		Summary: "Review a completed booking", Tags: []string{"Bookings"}, DefaultStatus: http.StatusCreated,
@@ -481,4 +492,45 @@ func actionStrings(actions []booking.Action) []string {
 		names[index] = action.String()
 	}
 	return names
+}
+
+// --- GET /jobs/link ---------------------------------------------------------
+
+type jobLinkOutput struct {
+	Body jobResponse
+}
+
+// jobByLink serves the one job a technician's SMS link speaks for.
+//
+// It returns the job whatever state it is in. A link to a finished job is not an error — the
+// technician is scrolling yesterday's messages looking for today's work, and a wall of "expired"
+// reads as a broken account. What they get instead is the job with an empty allowed_actions, which
+// the page renders as a read-only summary.
+func (handler *Handler) jobByLink(ctx context.Context, _ *struct{}) (*jobLinkOutput, error) {
+	grant, ok := jobGrantFromContext(ctx)
+	if !ok {
+		// Only reachable with a job link. A session token authenticates fine but has no grant, so
+		// it has no job to name here — /me/jobs is that caller's endpoint.
+		return nil, huma.Error401Unauthorized("unauthorized")
+	}
+
+	job, err := handler.bookings.JobForTechnician(ctx, grant.BookingID, grant.TechnicianID)
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	return &jobLinkOutput{Body: jobResponse{
+		BookingID:      job.BookingID.String(),
+		State:          job.State.String(),
+		AllowedActions: actionStrings(job.AllowedActions),
+		CustomerName:   job.CustomerName,
+		CustomerPhone:  job.CustomerPhone,
+		ServiceName:    job.ServiceName,
+		Line1:          job.Line1,
+		City:           job.City,
+		Pincode:        job.Pincode,
+		Lat:            job.Lat,
+		Lng:            job.Lng,
+		ScheduledFor:   job.ScheduledFor,
+		QuotedTotal:    job.QuotedTotal.Rupees(),
+	}}, nil
 }

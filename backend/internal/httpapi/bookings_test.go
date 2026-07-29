@@ -26,6 +26,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/customerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/httpapi"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/joblink"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
@@ -278,6 +279,7 @@ type testEnv struct {
 	pool     *pgxpool.Pool
 	signer   *auth.Signer
 	verifier *verification.Service
+	jobLinks *joblink.Service
 }
 
 func newServer(t *testing.T) *testEnv {
@@ -296,8 +298,9 @@ func newServer(t *testing.T) *testEnv {
 	reviewer := reviews.NewService(pool)
 	ledgerService := ledger.NewService(pool)
 	auditService := audit.NewService(pool)
+	jobLinkService := joblink.NewService(pool, joblink.DefaultTTL)
 	mux := http.NewServeMux()
-	api := httpapi.NewHumaAPI(mux, signer)
+	api := httpapi.NewHumaAPI(mux, signer, httpapi.WithJobLinks(jobLinkService))
 	httpapi.RegisterAll(api, httpapi.Dependencies{
 		Identity:      identityService,
 		Catalog:       catalog.New(pool),
@@ -323,7 +326,7 @@ func newServer(t *testing.T) *testEnv {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, pool: pool, signer: signer, verifier: verifier}
+	return &testEnv{srv: srv, pool: pool, signer: signer, verifier: verifier, jobLinks: jobLinkService}
 }
 
 // staffToken provisions a user of the given role and returns a token for them — for testing

@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/joblink"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
@@ -34,6 +36,12 @@ type ConsumerDeps struct {
 	FailedCredit  money.Money
 	DevEchoOTP    bool
 	Logger        *slog.Logger
+
+	// JobLinks issues the technician's per-job SMS credential. Optional: without it, assignment
+	// simply sends no link, which is what tests and the spec generator want.
+	JobLinks *joblink.Service
+	// JobLinkBaseURL is the origin the job page is served from, e.g. https://sethucare.in.
+	JobLinkBaseURL string
 }
 
 // RegisterConsumers wires every outbox consumer onto the dispatcher. This is THE list of
@@ -63,6 +71,31 @@ func RegisterConsumers(dispatcher *outbox.Dispatcher, deps ConsumerDeps) {
 	// a redelivery inserts nothing.
 	dispatcher.Subscribe(topics.BookingEscalated.String(), func(ctx context.Context, event outbox.Event) error {
 		return deps.Alert.RecordBookingEscalation(ctx, event.ID, event.AggregateID)
+	})
+
+	// THE JOB LINK: the technician learns about an auto-assigned job the only way they can in
+	// slice 1 — an SMS with a link to it. Without this, dispatch assigns silently and nobody turns
+	// up. Idempotent for the same reason issueOTP is: the outbox delivers at least once, and a
+	// second SMS would read as a second job.
+	dispatcher.Subscribe(topics.BookingAssigned.String(), func(ctx context.Context, event outbox.Event) error {
+		if deps.JobLinks == nil {
+			return nil // job links not configured (tests, spec generation)
+		}
+		token, technicianID, issued, err := deps.JobLinks.IssueIfAbsent(ctx, event.AggregateID)
+		if errors.Is(err, joblink.ErrNoTechnician) {
+			// The booking moved on before we got here. Nothing to send, and retrying will not help.
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !issued {
+			// A redelivery, or the same technician already holds a live link. A second SMS would
+			// read as a second job.
+			return nil
+		}
+		return deps.Notifications.SendJobLink(ctx, event.AggregateID, technicianID,
+			deps.JobLinkBaseURL+"/j/"+token)
 	})
 
 	// DUAL OTP issuance: START code when the technician arrives, COMPLETION code when they say the

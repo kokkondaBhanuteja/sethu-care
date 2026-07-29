@@ -176,3 +176,59 @@ func messageFor(eventType string) (string, bool) {
 	body, ok := customerMessages[topics.EventName(eventType)]
 	return body, ok
 }
+
+// jobLinkEventType is the notification kind for the technician's job link.
+//
+// IT MUST NOT BE topics.BookingAssigned. notification_log is unique on (booking_id, event_type),
+// and the customer's "a technician has been assigned" message already occupies that pair. Reusing
+// it would make InsertNotification return zero rows, Notify's redelivery guard would read that as
+// "already sent", and the technician would silently never be texted — an automatically assigned
+// job nobody is told about, which is worse than a manually assigned one.
+const jobLinkEventType = "technician.job_link"
+
+// SendJobLink texts the assigned technician the link to their job.
+//
+// THE URL IS A CREDENTIAL, so it is never written to notification_log — the same rule SendJobCode
+// follows for OTPs, and for the same reason: an audit log full of live bearer tokens is a worse
+// problem than the one it solves. The logged body records that a link was sent, not which one.
+//
+// In development the generic Sender is a LogSender, so the URL does reach a log file. That is the
+// same accepted exposure as SETHU_DEV_OTP, and in production MSG91's approved template owns the
+// message.
+func (service *Service) SendJobLink(ctx context.Context, bookingID, technicianID uuid.UUID, url string) error {
+	queries := sqlcgen.New(service.pool)
+
+	technician, err := queries.GetUserContact(ctx, technicianID)
+	if err != nil {
+		return fmt.Errorf("finding technician contact: %w", err)
+	}
+
+	bookingRef := bookingID
+	inserted, err := queries.InsertNotification(ctx, sqlcgen.InsertNotificationParams{
+		RecipientID: technician.ID,
+		Channel:     string(ChannelSMS),
+		EventType:   jobLinkEventType,
+		BookingID:   &bookingRef,
+		// Token-free on purpose — see above.
+		Body: "New SETHU-CARE job assigned. Open your job link to start.",
+	})
+	if err != nil {
+		return fmt.Errorf("recording job link notification: %w", err)
+	}
+	if inserted == 0 {
+		return nil // already sent (redelivery)
+	}
+
+	return service.sender.Send(ctx, Outbound{
+		Channel:   ChannelSMS,
+		Recipient: technician.Phone,
+		EventType: jobLinkEventType,
+		Body:      jobLinkMessage(url),
+	})
+}
+
+// jobLinkMessage is the SMS the technician receives. Short, because the link is the payload and a
+// long preamble pushes it onto a second segment.
+func jobLinkMessage(url string) string {
+	return fmt.Sprintf("New SETHU-CARE job. Open %s to start.", url)
+}

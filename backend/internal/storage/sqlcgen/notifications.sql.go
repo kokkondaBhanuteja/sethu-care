@@ -32,6 +32,30 @@ func (q *Queries) GetNotificationRecipient(ctx context.Context, id uuid.UUID) (G
 	return i, err
 }
 
+const getUserContact = `-- name: GetUserContact :one
+SELECT id, name, phone FROM users WHERE id = $1
+`
+
+type GetUserContactRow struct {
+	ID    uuid.UUID
+	Name  string
+	Phone string
+}
+
+// Name and phone for one user, by id.
+//
+// GetNotificationRecipient resolves a booking to its CUSTOMER, which is right for every
+// customer-facing message but cannot address the technician. The job-link SMS already knows who
+// it is for — IssueIfAbsent returns the technician id — so this reads that user directly rather
+// than re-deriving booking → technician, which would be a second source of truth that can
+// disagree if the job is reassigned mid-flight.
+func (q *Queries) GetUserContact(ctx context.Context, userID uuid.UUID) (GetUserContactRow, error) {
+	row := q.db.QueryRow(ctx, getUserContact, userID)
+	var i GetUserContactRow
+	err := row.Scan(&i.ID, &i.Name, &i.Phone)
+	return i, err
+}
+
 const insertNotification = `-- name: InsertNotification :execrows
 INSERT INTO notification_log (recipient_id, channel, event_type, booking_id, body)
 VALUES ($1, $2, $3, $4, $5)
