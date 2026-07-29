@@ -55,8 +55,16 @@ openapi-check: ## CI drift guard: fail if the committed api/openapi.yaml is out 
 # (internal/storage/storagetest — no mocks, deliberately), so the httpapi package alone sits around
 # nine minutes and was already within seconds of the default. Adding one test to it then fails the
 # gate on the clock rather than on the code, which is the worst kind of red.
+#
+# -p 4, not Go's default of GOMAXPROCS. Every package that touches the database starts its OWN
+# PostGIS container, so the default lets one `go test ./...` run eight Postgres instances at once
+# on an 8-core laptop. That starves Docker Desktop's VM: containers miss the "ready to accept
+# connections" wait, and twice it took the daemon down mid-run — which surfaces as a wall of
+# failures that look like broken code but are all "cannot connect to the Docker daemon".
+# Four keeps the gate roughly as fast (the long poles are httpapi and booking, which cannot
+# overlap with themselves anyway) and stops the thrash.
 test: ## Run every test with the race detector
-	@go test -race -timeout 30m ./...
+	@go test -race -timeout 30m -p 4 ./...
 
 lint: ## Vet + golangci-lint (includes the `exhaustive` switch check)
 	@go vet ./...
