@@ -117,7 +117,7 @@ func run() error {
 	}()
 	logger.Info("flow layer", "redis", flowControl.Enabled())
 
-	bookingService := booking.NewService(pool, booking.WithFlow(flowControl))
+	bookingService := booking.NewService(pool, booking.WithFlow(flowControl), booking.WithCancelWindow(settings.CancelWindow))
 	var identityOptions []identity.Option
 	if settings.DemoPhone != "" && settings.DemoOTP != "" {
 		identityOptions = append(identityOptions, identity.WithDemoAccount(settings.DemoPhone, settings.DemoOTP))

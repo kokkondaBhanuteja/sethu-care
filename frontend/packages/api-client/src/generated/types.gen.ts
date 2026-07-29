@@ -913,6 +913,10 @@ export type BookingResponse = {
     address?: string;
     allowed_actions?: Array<string> | null;
     booking_id?: string;
+    /**
+     * Deadline for cancelling this booking yourself. Render the countdown from this, not from a client-side timer. Absent means no deadline applies. Once it passes AND a technician is assigned, CANCEL leaves allowed_actions.
+     */
+    cancellable_until?: string;
     created_at?: string;
     order_id?: string;
     /**

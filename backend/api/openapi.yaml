@@ -1987,6 +1987,10 @@ components:
             - "null"
         booking_id:
           type: string
+        cancellable_until:
+          description: Deadline for cancelling this booking yourself. Render the countdown from this, not from a client-side timer. Absent means no deadline applies. Once it passes AND a technician is assigned, CANCEL leaves allowed_actions.
+          format: date-time
+          type: string
         created_at:
           format: date-time
           type: string

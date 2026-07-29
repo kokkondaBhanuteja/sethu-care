@@ -19,6 +19,18 @@ UPDATE bookings
                            THEN NULL
                          ELSE COALESCE(sqlc.narg('technician_id'), technician_id)
                        END,
+       -- The customer's cancellation deadline, stamped from the DATABASE clock so every
+       -- deadline comes from one clock no matter which instance served the request. Folded
+       -- into this statement rather than a second UPDATE so it shares the version bump and
+       -- cannot land without the transition that justifies it.
+       --
+       -- Gated on a flag, not on `@to_state = 'CONFIRMED'`: RESCHEDULED re-enters CONFIRMED via
+       -- RESUME (statemachine.go:80), and that must not mint the customer a fresh window.
+       cancellable_until = CASE
+                             WHEN @stamp_cancel_window::bool
+                               THEN now() + make_interval(secs => @cancel_window_seconds::int)
+                             ELSE cancellable_until
+                           END,
        version       = version + 1,
        updated_at    = now()
  WHERE id = @id AND version = @expected_version;
@@ -56,7 +68,8 @@ SELECT v.id, v.service_id, v.base_price_paise, v.is_active, s.estimated_minutes
  WHERE v.id = $1;
 
 -- name: GetBooking :one
-SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version
+SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version,
+       cancellable_until
   FROM bookings
  WHERE id = $1;
 
@@ -344,6 +357,7 @@ SELECT
   b.version,
   b.customer_id,
   b.technician_id,
+  b.cancellable_until,
   COALESCE(s.name, '')::text  AS service_name,
   COALESCE(a.line1, '')::text AS address_line1,
   COALESCE(a.line2, '')::text AS address_line2,

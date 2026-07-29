@@ -20,9 +20,36 @@ Four product decisions simplify the booking model:
 | # | Decision | Rationale |
 |---|---|---|
 | D1 | **On-demand booking only.** No time-slot selection anywhere. **No reschedule flow** — rescheduling is removed from the product. | A booking is "come now". Slots and rescheduling add planning complexity the product does not need; a customer who wants a different time cancels inside the window (D2) or books again later. |
-| D2 | **Customer cancellation only within 1 minute of booking.** After 60 seconds the cancel affordance disappears — dispatch is done and the job is committed. | Dispatch completes within the first minute (D3). Cancelling after a technician has been assigned and is moving wastes provider time and trust. A hard, short, honest window is simpler than fees and penalties. |
+| D2 | **Customer cancellation is free for 1 minute, and stays available until a technician is actually assigned.** The affordance disappears only once *both* the minute has passed *and* someone is committed to the job. **Amended — see D2a.** | Cancelling after a technician has been assigned and is moving wastes provider time and trust. Before that, nothing has been committed and there is nothing to protect. Still no fees or penalties. |
 | D3 | **Provider assignment is fully automated and location-based.** The system assigns the best nearby provider itself — distance-ranked, auto-widening over rounds. Admin manual assignment is **not** the routine path. | Assignment in minutes, with no human in the loop. The admin's job shifts from "pick a technician for every booking" to "rescue the rare booking automation could not place". |
 | D4 | **Customers see only booked (active) and completed jobs.** Cancelled bookings are hidden from the customer's history entirely. | The customer's list is about what is happening and what was done — not a graveyard of cancellations. Cancelled records still exist server-side for ops, finance, and audit. |
+
+### D2a — why D2's flat 60-second cutoff was amended (2026-07-30, slice 1)
+
+D2 originally read: *after 60 seconds the cancel affordance disappears — dispatch is done and the
+job is committed*, resting explicitly on D3's promise that dispatch's widening rounds finish in
+*"total worst-case under a minute"*.
+
+**Slice 1 did not build that dispatch.** There are no widening rounds — eligibility is a single
+city-scoped tier (`internal/dispatch`) — and `SETHU_DISPATCH_TIMEOUT` defaults to **ten minutes**.
+
+Under the flat cutoff the customer's cancel button would therefore vanish at second 61 while the
+booking sits in `SEARCHING` with **nobody assigned**, no ETA on screen, no in-app support, and
+`ESCALATE` reserved to technicians. The customer is sealed into a booking with nothing to cancel
+against and no one to ask — and the provider-time D2 exists to protect does not yet exist.
+
+The amendment keeps both halves of D2's own rationale and drops only the broken premise:
+
+- The minute is a **floor**. Even when dispatch assigns in three seconds, the customer still gets
+  their full minute — closer to D2's intent than the original rule, which ended the window early
+  whenever assignment landed first.
+- After the minute, the affordance survives **exactly as long as no technician is committed**.
+  `SEARCHING` and `ESCALATED` both null `technician_id`, so this needs no special-casing.
+- Once both conditions hold, `CANCEL` leaves `allowed_actions` and the API refuses it with **409**.
+
+Revisit if dispatch ever gets the sub-minute widening ladder D3 describes, at which point the flat
+cutoff becomes honest again. **Product note for the live screen:** when cancel is unavailable the
+customer must still see a way to reach a human — never a dead end.
 
 **Two retained ops powers (explicitly decided, veto-able):**
 

@@ -573,16 +573,30 @@ UPDATE bookings
                            THEN NULL
                          ELSE COALESCE($2, technician_id)
                        END,
+       -- The customer's cancellation deadline, stamped from the DATABASE clock so every
+       -- deadline comes from one clock no matter which instance served the request. Folded
+       -- into this statement rather than a second UPDATE so it shares the version bump and
+       -- cannot land without the transition that justifies it.
+       --
+       -- Gated on a flag, not on ` + "`" + `@to_state = 'CONFIRMED'` + "`" + `: RESCHEDULED re-enters CONFIRMED via
+       -- RESUME (statemachine.go:80), and that must not mint the customer a fresh window.
+       cancellable_until = CASE
+                             WHEN $3::bool
+                               THEN now() + make_interval(secs => $4::int)
+                             ELSE cancellable_until
+                           END,
        version       = version + 1,
        updated_at    = now()
- WHERE id = $3 AND version = $4
+ WHERE id = $5 AND version = $6
 `
 
 type ApplyBookingTransitionParams struct {
-	ToState         string
-	TechnicianID    *uuid.UUID
-	ID              uuid.UUID
-	ExpectedVersion int64
+	ToState             string
+	TechnicianID        *uuid.UUID
+	StampCancelWindow   bool
+	CancelWindowSeconds int32
+	ID                  uuid.UUID
+	ExpectedVersion     int64
 }
 
 // THE COMPARE-AND-SWAP. This is the whole concurrency guarantee in one statement.
@@ -593,6 +607,8 @@ func (q *Queries) ApplyBookingTransition(ctx context.Context, arg ApplyBookingTr
 	result, err := q.db.Exec(ctx, applyBookingTransition,
 		arg.ToState,
 		arg.TechnicianID,
+		arg.StampCancelWindow,
+		arg.CancelWindowSeconds,
 		arg.ID,
 		arg.ExpectedVersion,
 	)
@@ -680,7 +696,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (uuid.
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version
+SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version,
+       cancellable_until
   FROM bookings
  WHERE id = $1
 `
@@ -694,6 +711,7 @@ type GetBookingRow struct {
 	State            string
 	QuotedTotalPaise money.Money
 	Version          int64
+	CancellableUntil pgtype.Timestamptz
 }
 
 func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, error) {
@@ -708,6 +726,7 @@ func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, 
 		&i.State,
 		&i.QuotedTotalPaise,
 		&i.Version,
+		&i.CancellableUntil,
 	)
 	return i, err
 }
@@ -723,6 +742,7 @@ SELECT
   b.version,
   b.customer_id,
   b.technician_id,
+  b.cancellable_until,
   COALESCE(s.name, '')::text  AS service_name,
   COALESCE(a.line1, '')::text AS address_line1,
   COALESCE(a.line2, '')::text AS address_line2,
@@ -760,6 +780,7 @@ type GetBookingDetailRow struct {
 	Version               int64
 	CustomerID            uuid.UUID
 	TechnicianID          *uuid.UUID
+	CancellableUntil      pgtype.Timestamptz
 	ServiceName           string
 	AddressLine1          string
 	AddressLine2          string
@@ -800,6 +821,7 @@ func (q *Queries) GetBookingDetail(ctx context.Context, id uuid.UUID) (GetBookin
 		&i.Version,
 		&i.CustomerID,
 		&i.TechnicianID,
+		&i.CancellableUntil,
 		&i.ServiceName,
 		&i.AddressLine1,
 		&i.AddressLine2,

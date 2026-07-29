@@ -160,6 +160,8 @@ type Booking struct {
 	Version          int64
 	DurationMinutes  int32
 	ScheduledEnd     pgtype.Timestamptz
+	// Deadline for customer self-cancellation, stamped on CONFIRM from the database clock. NULL means unrestricted. Admin cancellation ignores it entirely.
+	CancellableUntil pgtype.Timestamptz
 }
 
 type BookingEvent struct {

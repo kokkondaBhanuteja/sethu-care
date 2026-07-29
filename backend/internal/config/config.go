@@ -69,6 +69,11 @@ type Config struct {
 	RazorpayKeySecret     string
 	RazorpayWebhookSecret string
 
+	// CancelWindow is how long after CONFIRM a customer may cancel unconditionally
+	// (Booking-Workflow-Decisions D2, one minute). It is a FLOOR, not the whole rule: past it
+	// the customer keeps CANCEL until a technician is actually committed to the job.
+	CancelWindow time.Duration
+
 	// The automated dispatch worker (internal/dispatch). Enabled defaults TRUE — with it off,
 	// bookings reach SEARCHING and stop, which looks to a customer exactly like the product not
 	// working. Set it false on every replica but one: see the concurrency note on dispatch.Run.
@@ -111,6 +116,13 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	// The literal is deliberate: config is a stdlib-only leaf and must not import booking to
+	// borrow booking.DefaultCancelWindow. Keep the two in step.
+	cancelWindow, err := durationEnv("SETHU_CANCEL_WINDOW", time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
 	jobLinkTTL, err := durationEnv("SETHU_JOB_LINK_TTL", 7*24*time.Hour)
 	if err != nil {
 		return Config{}, err
@@ -139,6 +151,8 @@ func Load() (Config, error) {
 		RazorpayKeyID:            os.Getenv("RAZORPAY_KEY_ID"),
 		RazorpayKeySecret:        os.Getenv("RAZORPAY_KEY_SECRET"),
 		RazorpayWebhookSecret:    os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
+
+		CancelWindow: cancelWindow,
 
 		DispatchEnabled:        boolEnv("SETHU_DISPATCH_ENABLED", true),
 		DispatchInterval:       dispatchInterval,

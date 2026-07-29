@@ -102,6 +102,7 @@ type bookingResponse struct {
 	AllowedActions   []string           `json:"allowed_actions,omitempty"`
 	Address          string             `json:"address,omitempty" doc:"One line, as the customer entered it."`
 	BookingID        uuid.UUID          `json:"booking_id"`
+	CancellableUntil *time.Time         `json:"cancellable_until,omitempty" doc:"Deadline for cancelling this booking yourself. Render the countdown from this, not from a client-side timer. Absent means no deadline applies. Once it passes AND a technician is assigned, CANCEL leaves allowed_actions."`
 	CreatedAt        time.Time          `json:"created_at"`
 	OrderID          uuid.UUID          `json:"order_id,omitempty"`
 	PaymentReference string             `json:"payment_reference,omitempty" doc:"Present only once a collection exists, which is after completion."`
@@ -216,6 +217,7 @@ func bookingDetailDTO(detail booking.Detail) bookingResponse {
 		AllowedActions:   actionStrings(detail.AllowedActions),
 		Address:          detail.Address,
 		BookingID:        detail.ID,
+		CancellableUntil: detail.CancellableUntil,
 		CreatedAt:        detail.CreatedAt,
 		OrderID:          detail.OrderID,
 		PaymentReference: detail.PaymentReference,
@@ -320,6 +322,13 @@ func (handler *Handler) transition(ctx context.Context, input *transitionBooking
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
+	// AllowedActions here is the raw legal-from-state list, NOT the role-filtered one getBooking
+	// serves — this response says "the booking moved", and the live screen re-reads for the
+	// authoritative view. That is safe for the cancel window only because no customer-performable
+	// transition lands in a state where CANCEL is still legal: VERIFY_START leaves ARRIVED for
+	// IN_PROGRESS and VERIFY_COMPLETION leaves AWAITING_COMPLETION for COMPLETED, neither of which
+	// permits CANCEL, and a successful CANCEL ends in CANCELLED. If a future action breaks that,
+	// this list must become role-aware too, or it will advertise a cancel button that 409s.
 	return &bookingOutput{Body: bookingResponse{
 		BookingID:      id,
 		State:          newState.String(),

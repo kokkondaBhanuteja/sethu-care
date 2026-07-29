@@ -79,11 +79,79 @@ func (forbidden *ForbiddenError) Error() string {
 	return fmt.Sprintf("%s may not %s: %s", forbidden.Role, forbidden.Action, forbidden.Reason)
 }
 
+// customerCancelClosed decides whether a CUSTOMER's cancellation must be refused. Pure — `now` is
+// a parameter — so the rule can be tested at any instant without sleeping and without a clock
+// interface (the codebase has none; internal/rescue guards its windows the same way).
+//
+// THE RULE: refuse only when BOTH the deadline has passed AND a technician is committed.
+//
+// Booking-Workflow-Decisions D2 specifies a flat 60-second cutoff, and its rationale is
+// twofold: give the customer a grace period, and stop them "cancelling after a technician has
+// been assigned and is moving", which "wastes provider time and trust". D2 rests that flat cutoff
+// on D3 — automated dispatch with distance-ranked widening rounds whose "total worst-case is
+// under a minute", so that by second 61 a technician has genuinely been found or the booking has
+// escalated.
+//
+// Slice 1 did not build that. There are no widening rounds (eligibility is a single city-scoped
+// tier) and SETHU_DISPATCH_TIMEOUT defaults to ten minutes. Under a flat cutoff the customer's
+// cancel affordance would therefore vanish at second 61 while the booking sits in SEARCHING with
+// nobody assigned, no ETA on screen, no in-app support, and ESCALATE reserved to technicians —
+// sealed into a booking with nothing to cancel against and no one to ask.
+//
+// So the deadline is kept as a FLOOR and paired with the commitment test that D2's own rationale
+// names. The customer never gets less than D2's minute, even when dispatch assigns in three
+// seconds; and they keep the affordance for as long as no technician is committed, because until
+// then there is no provider time to waste. SEARCHING and ESCALATED both null technician_id
+// (ApplyBookingTransition), so they stay cancellable without a special case.
+//
+// A NULL deadline means unrestricted: bookings predating the column must not lose the affordance
+// mid-flight. Admin never reaches here — CanPerform lets admin through and the caller checks role.
+// It is the ONE definition of the rule: the write guard in Apply and both read models call it,
+// so the button the customer sees and the transition the server accepts can never disagree.
+func customerCancelClosed(now time.Time, cancellableUntil *time.Time, technicianCommitted bool) bool {
+	if cancellableUntil == nil || !technicianCommitted {
+		return false
+	}
+	return !now.Before(*cancellableUntil)
+}
+
+// withoutCancel returns actions with CANCEL removed. Allocates a new slice rather than shuffling
+// in place: the caller's slice may be shared with another read of the same booking.
+func withoutCancel(actions []Action) []Action {
+	remaining := make([]Action, 0, len(actions))
+	for _, action := range actions {
+		if action != ActionCancel {
+			remaining = append(remaining, action)
+		}
+	}
+	return remaining
+}
+
+// CancelWindowClosedError means the customer's own cancellation deadline has passed AND a
+// technician is already committed to the job. It is deliberately NOT a ForbiddenError: the
+// customer was permitted to do this a moment ago and nothing about their role changed, so the
+// refusal is a conflict with the booking's current state, not an authorization failure. The HTTP
+// layer turns it into a 409, matching rescue.UndoWindowClosedError.
+type CancelWindowClosedError struct {
+	BookingID uuid.UUID
+	ClosedAt  time.Time
+}
+
+func (closed *CancelWindowClosedError) Error() string {
+	return fmt.Sprintf("the cancellation window for booking %s closed at %s and a technician is assigned",
+		closed.BookingID, closed.ClosedAt.Format(time.RFC3339))
+}
+
+// DefaultCancelWindow is how long after CONFIRM a customer may cancel unconditionally.
+// Booking-Workflow-Decisions D2 sets it at one minute.
+const DefaultCancelWindow = time.Minute
+
 // Service is the only way to change a booking. It owns the bookings aggregate (ROADMAP
 // §4.2): no other module writes these rows.
 type Service struct {
-	pool *pgxpool.Pool
-	flow *flow.Controller // optional; serialises ASSIGN per technician. nil = no locking.
+	pool         *pgxpool.Pool
+	flow         *flow.Controller // optional; serialises ASSIGN per technician. nil = no locking.
+	cancelWindow time.Duration
 }
 
 // Option configures a Service.
@@ -95,8 +163,19 @@ func WithFlow(controller *flow.Controller) Option {
 	return func(service *Service) { service.flow = controller }
 }
 
+// WithCancelWindow overrides how long a customer may cancel unconditionally after CONFIRM.
+// A non-positive duration is ignored rather than honoured: a misconfigured zero must not mean
+// every booking is born uncancellable.
+func WithCancelWindow(window time.Duration) Option {
+	return func(service *Service) {
+		if window > 0 {
+			service.cancelWindow = window
+		}
+	}
+}
+
 func NewService(pool *pgxpool.Pool, opts ...Option) *Service {
-	service := &Service{pool: pool}
+	service := &Service{pool: pool, cancelWindow: DefaultCancelWindow}
 	for _, opt := range opts {
 		opt(service)
 	}
@@ -236,10 +315,14 @@ type View struct {
 	// CustomerID and TechnicianID are the parties GetFor authorises against. CustomerID is not
 	// served to clients — it exists so the ownership decision is made from the row itself
 	// rather than from a second query the caller might forget.
-	CustomerID     uuid.UUID
-	TechnicianID   *uuid.UUID
-	QuotedTotal    money.Money
-	AllowedActions []Action
+	CustomerID   uuid.UUID
+	TechnicianID *uuid.UUID
+	QuotedTotal  money.Money
+	// CancellableUntil is the customer's cancellation deadline, served so the app renders the
+	// countdown from the server's clock rather than its own. nil means no deadline was ever
+	// stamped, which reads as unrestricted — see customerCancelClosed.
+	CancellableUntil *time.Time
+	AllowedActions   []Action
 }
 
 // Get reads a booking and the actions currently legal on it.
@@ -256,13 +339,35 @@ func (service *Service) Get(ctx context.Context, bookingID uuid.UUID) (View, err
 		return View{}, err
 	}
 	return View{
-		ID:             row.ID,
-		State:          state,
-		CustomerID:     row.CustomerID,
-		TechnicianID:   row.TechnicianID,
-		QuotedTotal:    row.QuotedTotalPaise,
-		AllowedActions: AllowedActions(state),
+		ID:               row.ID,
+		State:            state,
+		CustomerID:       row.CustomerID,
+		TechnicianID:     row.TechnicianID,
+		QuotedTotal:      row.QuotedTotalPaise,
+		CancellableUntil: timePointer(row.CancellableUntil),
+		AllowedActions:   AllowedActions(state),
 	}, nil
+}
+
+// withoutClosedCancel removes CANCEL from a CUSTOMER's advertised actions once their window has
+// closed on a committed job.
+//
+// It lives here and not in AllowedActions because AllowedActions is pure and clockless by rule
+// (depguard denies `time` in statemachine.go — a transition that depends on the clock cannot be
+// tested exhaustively). This is also why the filter is applied in the role-aware reads rather
+// than in Get: Get has no actor, and admin must keep CANCEL forever.
+//
+// Without this the app would render a cancel button, driven off allowed_actions, that always
+// returns 409 — the state machine says CANCEL is legal from ASSIGNED, and only the guard in
+// Apply knows otherwise.
+func (view View) withoutClosedCancel(now time.Time, role identity.Role) View {
+	if role != identity.RoleCustomer {
+		return view
+	}
+	if customerCancelClosed(now, view.CancellableUntil, view.TechnicianID != nil) {
+		view.AllowedActions = withoutCancel(view.AllowedActions)
+	}
+	return view
 }
 
 // GetFor reads a booking on behalf of a specific actor, refusing anyone who is not a party to
@@ -285,7 +390,7 @@ func (service *Service) GetFor(ctx context.Context, bookingID, actorID uuid.UUID
 		// ownership bug indistinguishable from a bad id in the logs.
 		return View{}, &ForbiddenError{Role: role, Reason: "not a party to this booking"}
 	}
-	return view, nil
+	return view.withoutClosedCancel(time.Now(), role), nil
 }
 
 func (view View) visibleTo(actorID uuid.UUID, role identity.Role) bool {
@@ -551,6 +656,17 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 			return err
 		}
 
+		// THE CANCEL WINDOW. Role-and-time, so it cannot live in CanPerform (pure, role-only) or
+		// in the state machine (pure, clockless). Read from the row this transaction just loaded,
+		// never from anything the caller sent — a client-supplied deadline would reopen the exact
+		// gap ExpectedVersion exists to close.
+		if action == ActionCancel && in.ActorRole == identity.RoleCustomer {
+			deadline := timePointer(bookingRow.CancellableUntil)
+			if customerCancelClosed(time.Now(), deadline, bookingRow.TechnicianID != nil) {
+				return &CancelWindowClosedError{BookingID: bookingID, ClosedAt: *deadline}
+			}
+		}
+
 		// GUARD runs in this transaction (the OTP check for VERIFY_* actions). A failure here
 		// rolls back everything: no OTP consumed, no state change.
 		if in.Guard != nil {
@@ -580,10 +696,14 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 
 		// THE COMPARE-AND-SWAP. version is the guard: zero rows means someone raced us.
 		rows, err := queries.ApplyBookingTransition(ctx, sqlcgen.ApplyBookingTransitionParams{
-			ToState:         string(to),
-			TechnicianID:    in.AssignTechnician,
-			ID:              bookingID,
-			ExpectedVersion: bookingRow.Version,
+			ToState:      string(to),
+			TechnicianID: in.AssignTechnician,
+			// Gated on the ACTION, not the destination state: RESCHEDULED re-enters CONFIRMED
+			// via RESUME, and that must not mint the customer a second cancellation window.
+			StampCancelWindow:   action == ActionConfirm,
+			CancelWindowSeconds: int32(service.cancelWindow.Seconds()),
+			ID:                  bookingID,
+			ExpectedVersion:     bookingRow.Version,
 		})
 		if err != nil {
 			// The cross-row schedule guard: assigning this technician would overlap another live

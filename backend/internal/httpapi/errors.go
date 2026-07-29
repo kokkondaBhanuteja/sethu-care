@@ -45,6 +45,7 @@ func classify(err error) (int, string) {
 
 	var conflict *booking.ConflictError
 	var scheduleConflict *booking.ScheduleConflictError
+	var cancelWindowClosed *booking.CancelWindowClosedError
 	var illegal *booking.IllegalTransitionError
 	var forbidden *booking.ForbiddenError
 	var transportForbidden *forbiddenError
@@ -113,6 +114,13 @@ func classify(err error) (int, string) {
 
 	case errors.As(err, &scheduleConflict):
 		// Assigning would double-book the technician's time window. Pick another tech/slot.
+		return http.StatusConflict, err.Error()
+
+	case errors.As(err, &cancelWindowClosed):
+		// The customer's cancellation window closed and a technician is already committed.
+		// 409, not 403: their role never changed and this was permitted moments ago — the
+		// request conflicts with where the booking has moved to. Matches how the codebase
+		// already reports a passed deadline (rescue.UndoWindowClosedError).
 		return http.StatusConflict, err.Error()
 
 	case errors.As(err, &illegal):

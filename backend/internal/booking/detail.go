@@ -55,6 +55,10 @@ type Detail struct {
 	ScheduledFor *time.Time
 	CreatedAt    time.Time
 
+	// CancellableUntil is the customer's cancellation deadline. The live screen renders its
+	// countdown from this, never from a client-side timer started at booking time.
+	CancellableUntil *time.Time
+
 	PaymentReference string
 	PaymentStatus    string
 
@@ -98,7 +102,15 @@ func (service *Service) DetailFor(ctx context.Context, bookingID, actorID uuid.U
 		PaymentReference: row.PaymentReference,
 		PaymentStatus:    row.PaymentStatus,
 		Version:          int32(row.Version),
+		CancellableUntil: timePointer(row.CancellableUntil),
 		AllowedActions:   AllowedActions(state),
+	}
+	// Same reason as GetFor: the machine says CANCEL is legal from ASSIGNED, only the guard in
+	// Apply knows the customer's window has closed on a committed job. Advertising it here would
+	// render a button that always 409s. `Technician` is set below, so test the row directly.
+	if role == identity.RoleCustomer &&
+		customerCancelClosed(time.Now(), detail.CancellableUntil, row.TechnicianID != nil) {
+		detail.AllowedActions = withoutCancel(detail.AllowedActions)
 	}
 	if row.StateSince.Valid {
 		stateSince := row.StateSince.Time
