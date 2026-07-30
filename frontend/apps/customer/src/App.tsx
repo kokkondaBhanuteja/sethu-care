@@ -1,44 +1,111 @@
-import { Routes, Route, NavLink } from "react-router";
+import { useEffect } from "react";
+import { Route, Routes } from "react-router";
+import { useSession } from "@sethu/core";
+import { useTranslation } from "@sethu/i18n";
 
-// Runnable shell only: routing + layout frame. Feature screens land per the workflow docs
-// (docs/workflows/) — this file is the skeleton they mount into.
-const TABS = ["Home", "Bookings", "Offers", "Profile"];
+import { AppBar } from "./layouts/AppBar";
+import { MobileShell } from "./layouts/MobileShell";
+import { RequireAuth } from "./routes/RequireAuth";
+import { ROUTE_PATTERNS } from "./routes/routes.constants";
 
-function Placeholder({ name }: { name: string }) {
+/**
+ * The route table, and the only place a screen is bound to a URL.
+ *
+ * Session hydration lives here rather than in main.tsx because it is asynchronous and its result is
+ * rendered: RequireAuth waits on `status === "loading"`, so the read has to happen inside the tree
+ * that observes it.
+ */
+export default function App() {
+  const hydrate = useSession((state) => state.hydrate);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-2 p-6">
-      <h1 className="text-xl font-semibold text-primary">{name}</h1>
-      <p className="text-sm text-muted">Shell screen — feature UI lands here.</p>
-    </main>
+    <Routes>
+      <Route path={ROUTE_PATTERNS.home} element={<PendingScreen titleKey="nav.home" tabs />} />
+      <Route path={ROUTE_PATTERNS.services} element={<PendingScreen titleKey="nav.home" />} />
+      <Route path={ROUTE_PATTERNS.service} element={<PendingScreen titleKey="nav.home" />} />
+      <Route path={ROUTE_PATTERNS.signIn} element={<PendingScreen titleKey="account.title" />} />
+
+      {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
+      <Route
+        path={ROUTE_PATTERNS.address}
+        element={
+          <RequireAuth>
+            <PendingScreen titleKey="nav.account" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.confirm}
+        element={
+          <RequireAuth>
+            <PendingScreen titleKey="nav.bookings" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.booking}
+        element={
+          <RequireAuth>
+            <PendingScreen titleKey="nav.bookings" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.bookings}
+        element={
+          <RequireAuth>
+            <PendingScreen titleKey="nav.bookings" tabs />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.account}
+        element={
+          <RequireAuth>
+            <PendingScreen titleKey="nav.account" tabs />
+          </RequireAuth>
+        }
+      />
+
+      <Route path={ROUTE_PATTERNS.notFound} element={<NotFoundScreen />} />
+    </Routes>
   );
 }
 
-export default function App() {
+/**
+ * Placeholder for a screen that is routed but not yet built (F2–F7).
+ *
+ * It renders inside the real shell rather than instead of it, so the frame — safe areas, the scroll
+ * region, the tab bar — is exercised and reviewable now, and each feature replaces one element in the
+ * table above without touching the chrome.
+ *
+ * It says plainly that the screen is not built. A placeholder dressed up as a finished screen is how
+ * a demo accidentally reports progress that does not exist.
+ */
+function PendingScreen({ titleKey, tabs = false }: { titleKey: string; tabs?: boolean }) {
+  const { t } = useTranslation("common");
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between bg-surface px-4 py-3 shadow-sm">
-        <span className="font-bold text-primary">SETHU-CARE</span>
-      </header>
-      <Routes>
-        <Route path="/" element={<Placeholder name="Reliable home services, just a tap away" />} />
-        {TABS.map((tab) => (
-          <Route key={tab} path={"/" + tab.toLowerCase()} element={<Placeholder name={tab} />} />
-        ))}
-        <Route path="*" element={<Placeholder name="Not found" />} />
-      </Routes>
-      <nav className="flex justify-around border-t border-black/10 bg-surface py-2">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab}
-            to={"/" + tab.toLowerCase()}
-            className={({ isActive }) =>
-              "px-3 py-1 text-sm " + (isActive ? "font-semibold text-primary" : "text-muted")
-            }
-          >
-            {tab}
-          </NavLink>
-        ))}
-      </nav>
-    </div>
+    <MobileShell appBar={<AppBar title={t(titleKey)} showBack={!tabs} />} showTabs={tabs}>
+      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+        <p className="text-base font-semibold text-ink">{t(titleKey)}</p>
+        <p className="text-sm text-muted">Not built yet.</p>
+      </div>
+    </MobileShell>
+  );
+}
+
+function NotFoundScreen() {
+  const { t } = useTranslation("common");
+  return (
+    <MobileShell appBar={<AppBar title={t("notFound.title")} showBack />}>
+      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+        <p className="text-base font-semibold text-ink">{t("notFound.title")}</p>
+        <p className="max-w-xs text-sm text-muted">{t("notFound.subtitle")}</p>
+      </div>
+    </MobileShell>
   );
 }

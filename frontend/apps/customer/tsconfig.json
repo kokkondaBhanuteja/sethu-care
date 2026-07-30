@@ -6,5 +6,9 @@
     "noEmit": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["src", "vite.config.ts", "capacitor.config.ts"]
+  // `.storybook` IS IN HERE ON PURPOSE. Left out, typecheck reports green while the catalog is
+  // broken — the config and decorators are real TypeScript nothing else compiles, so a bad import or
+  // a renamed export there only surfaces when someone runs build-storybook by hand. Storybook is this
+  // app's design review surface; it belongs under the same gate as the app.
+  "include": ["src", "vite.config.ts", "capacitor.config.ts", ".storybook"]
 }

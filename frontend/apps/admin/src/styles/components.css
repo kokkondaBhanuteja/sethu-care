@@ -284,7 +284,7 @@
      the browser dev server and the E2E bundles keep (data-platform="web"), so
      the visual baseline the responsive specs assert against never moves. The
      native WebViews get their platform's real chrome, keyed off
-     <html data-platform> (set once at boot in lib/platform.ts).
+     <html data-platform> (set once at boot by @sethu/core stampPlatform).
      ========================================================================= */
 
   /* ---- iOS 26: the floating Liquid Glass bar --------------------------------

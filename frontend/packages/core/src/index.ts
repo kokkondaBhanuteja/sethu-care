@@ -6,3 +6,7 @@ export type { StorageAdapter } from "./session/storage";
 // token — a generated device id, an offline action queue. App code never touches localStorage.
 export { savePreference, loadPreference } from "./session/storage";
 export { usePreferences } from "./preferences/store";
+// The runtime surface (ios / android / web), stamped on <html data-platform> at boot. Shared
+// because every Capacitor app needs the same stamp before first paint, and a second copy would
+// drift the moment one app learned about a new platform.
+export { currentPlatform, stampPlatform, type Platform } from "./platform";

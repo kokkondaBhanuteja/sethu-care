@@ -1,0 +1,59 @@
+// THE ONLY PLACE A URL IS WRITTEN. Every link, redirect and guard reads from here, so renaming a
+// route is one edit and a typo is a compile error rather than a dead link nobody notices.
+
+export const ROUTES = {
+  home: "/",
+  services: "/services",
+  service: (serviceId: string) => `/services/${serviceId}`,
+  signIn: "/sign-in",
+  address: "/address",
+  confirm: "/confirm",
+  /** The live-booking screen — the spine of the product. */
+  booking: (bookingId: string) => `/bookings/${bookingId}`,
+  bookings: "/bookings",
+  account: "/account",
+} as const;
+
+/**
+ * Path PATTERNS for <Route path>. Kept separate from ROUTES because a route definition needs
+ * `/bookings/:bookingId` while a link needs `/bookings/abc-123`, and conflating the two is how an
+ * app ends up navigating to a literal ":bookingId".
+ */
+export const ROUTE_PATTERNS = {
+  home: "/",
+  services: "/services",
+  service: "/services/:serviceId",
+  signIn: "/sign-in",
+  address: "/address",
+  confirm: "/confirm",
+  booking: "/bookings/:bookingId",
+  bookings: "/bookings",
+  account: "/account",
+  notFound: "*",
+} as const;
+
+/**
+ * The four tabs, in bar order.
+ *
+ * Deliberately not "Offers": there is no offers feature in slice 1, and a tab that opens an empty
+ * screen is worse than one that is not there. `common:nav.*` still carries the key for when it is
+ * real.
+ */
+export const TABS = [
+  { path: ROUTES.home, labelKey: "nav.home" },
+  { path: ROUTES.bookings, labelKey: "nav.bookings" },
+  { path: ROUTES.account, labelKey: "nav.account" },
+] as const;
+
+export type TabDefinition = (typeof TABS)[number];
+
+/**
+ * Routes reachable WITHOUT a session. Browsing the catalog is anonymous on purpose — the backend's
+ * listCategories and listServices carry no security requirement, and asking someone to create an
+ * account before they can see whether you offer what they need loses them at the door.
+ */
+export const PUBLIC_ROUTES: readonly string[] = [
+  ROUTES.home,
+  ROUTES.services,
+  ROUTES.signIn,
+] as const;

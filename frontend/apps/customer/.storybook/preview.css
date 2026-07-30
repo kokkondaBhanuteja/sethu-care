@@ -1,0 +1,4 @@
+/* Storybook loads the app's real stylesheet, so a story is reviewed against the same tokens, the
+   same base typography and the same safe-area custom properties the app ships. Importing a trimmed
+   copy instead is how a catalog drifts from the product it documents. */
+@import "../src/index.css";

@@ -3,20 +3,19 @@
 @source "../../../packages/ui-web/src";
 
 /* Global tokens come from @sethu/ui-web/tokens.css (generated from @sethu/tokens).
-   Nothing visual is defined here — only app-shell plumbing. */
+   Nothing visual is defined here — only app-shell plumbing.
+
+   DELIBERATELY NO @theme BLOCK. The admin console has one, but that is a recorded Part 15 exception
+   for Ops Mode: a px grid, 14px body text, 56px rows — tuned for an operator scanning a queue on a
+   desktop. Copying it here would make a consumer app operator-dense and silently reopen a closed
+   exception. This app takes the global scale as-is. */
 
 html,
 body,
 #root {
   height: 100%;
 }
-/* Native WebView safe areas (viewport-fit=cover): keep chrome out of the notch / home bar. */
-header {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem) !important;
-}
-nav {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem) !important;
-}
+
 body {
   margin: 0;
   background: var(--color-canvas);
@@ -26,4 +25,21 @@ body {
     system-ui,
     -apple-system,
     sans-serif;
+}
+
+/* Native WebView safe areas (viewport-fit=cover): keep chrome out of the notch and the home bar.
+
+   These are CUSTOM PROPERTIES, not rules on `header` and `nav`. The previous version styled those two
+   element selectors directly with `!important`, which worked while the app was three placeholder
+   files and would have broken the moment features existed: every <nav> inside a screen — a segmented
+   control, a breadcrumb, a filter row — would have inherited bottom padding meant for the tab bar,
+   behind an `!important` no component could override.
+
+   The shell components opt in by reading these, so exactly the two elements that frame the viewport
+   get the inset and nothing else does. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }

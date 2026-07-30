@@ -2,8 +2,46 @@
 
 Scope: The customer-facing SPA — web (customer website) and the Capacitor iOS/Android customer app from one responsive codebase. Nothing admin/provider-specific belongs here.
 Purpose: Book on-demand home services, track the job live, verify via dual OTP, pay, review. Flows: docs/workflows/customer-workflow.md (60s cancel window; history = Booked + Completed only).
-Contents: src/main.tsx (boot wiring: api client, i18n, providers), src/App.tsx (shell + routes — placeholder tabs Home/Bookings/Offers/Profile), src/index.css (@theme tokens + safe areas), capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
-Business logic: none yet — runnable shell only; features land under src/features/ per ENGINEERING-STANDARDS.md Part 1.
-Dependencies: @sethu/{api-client,core,domain,i18n,tokens}, react-router, @tanstack/react-query, zustand, @capacitor/*.
+Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client), src/routes/ (routes.constants + RequireAuth), src/layouts/ (MobileShell, AppBar, TabBar, ActionBar), src/components/states/ (ErrorState, QueryBoundary), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
+
+## The four rules this shell is built on
+
+1. **No `@theme` block.** The console has one; that is a recorded Part 15 exception for Ops Mode (px
+   grid, 14px body, 56px rows) tuned for an operator scanning a desktop queue. Copying it here would
+   make a consumer app operator-dense and silently reopen a closed exception.
+2. **Safe areas are `--safe-*` custom properties, never rules on `header`/`nav`.** The earlier version
+   styled those element selectors with `!important`, which worked while this was three placeholder
+   files: with features, every in-screen `<nav>` — a segmented control, a filter row — would inherit
+   tab-bar padding behind an `!important` no component could override.
+3. **`ErrorState` never renders `error.message`.** `normalizeError` fills it from the server's
+   `statusText` (English: "Not Found", "Unprocessable Entity"). The console tolerates that because it
+   is English-only by spec; this app ships hi/te, so copy is keyed off `error.code` and an unmapped
+   code falls back to the generic sentence rather than leaking the raw string.
+4. **Tabs and the action bar are mutually exclusive by construction.** `MobileShell` suppresses the
+   tabs whenever an `actionBar` is present, so a customer mid-booking cannot wander out by tapping a
+   tab — and two bars never stack over the home indicator.
+
+## No mock transport, deliberately
+
+The console has `useMocks` because it was built before its endpoints existed; this app is built
+against endpoints that do. A mock branch would mean every screen carrying two data paths, only one of
+which a customer ever runs — and the mock is the one that always works, so it is the one that hides
+breakage. Storybook covers the visual states from fixtures, with no transport at all.
+
+## Storybook is the design review surface
+
+`.storybook/main.ts` **must** repeat `define: { __APP_VERSION__ }` from `vite.config.ts` — Storybook
+builds with its own Vite config, so without it every story that transitively imports `lib/env.ts`
+dies at runtime on an undefined variable, which reads like a broken story rather than a missing flag.
+`.storybook` is also in `tsconfig.json`'s `include`, because otherwise typecheck reports green while
+the catalog is broken. Four decorators: a fresh QueryClient per story (a shared one leaks cache
+between stories), MemoryRouter, the locale toolbar — which is how hi/te get reviewed at all — and a
+fixed 390×844 frame whose height is fixed rather than min-height so chrome pushed off-screen by
+overflowing content is visible instead of hidden.
+
+## Rules
+
+Business logic: none yet — shell only. Every route resolves to a PendingScreen that says plainly it is not built, rendered inside the real chrome so the frame is exercised now and each feature replaces one entry in App.tsx's table. Features land under src/features/ per ENGINEERING-STANDARDS.md Part 1.
+Dependencies: @sethu/{api-client,core,domain,i18n,tokens,ui-web}, react-router, @tanstack/react-query, zustand, lucide-react, @capacitor/*. The platform stamp comes from @sethu/core (it moved out of apps/admin when this app needed it too).
 Boundaries: never import from apps/provider|admin|landing; no raw fetch (generated client only); no hardcoded text/visual values; server state only in TanStack Query.
 Impacted modules: the customer web deploy and both customer store apps ship from this tree.
