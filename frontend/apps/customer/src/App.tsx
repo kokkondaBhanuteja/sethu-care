@@ -9,6 +9,7 @@ import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { AddressScreen } from "./features/address/AddressScreen";
 import { ConfirmScreen } from "./features/booking/ConfirmScreen";
+import { LiveBookingScreen } from "./features/live/LiveBookingScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
@@ -70,7 +71,7 @@ export default function App() {
         path={ROUTE_PATTERNS.booking}
         element={
           <RequireAuth>
-            <PendingScreen titleKey="nav.bookings" />
+            <LiveBookingScreen />
           </RequireAuth>
         }
       />

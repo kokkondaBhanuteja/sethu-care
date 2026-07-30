@@ -1,0 +1,65 @@
+import { useParams } from "react-router";
+import { useTranslation } from "@sethu/i18n";
+import { Skeleton } from "@sethu/ui-web";
+
+import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { AppBar } from "../../layouts/AppBar";
+import { MobileShell } from "../../layouts/MobileShell";
+import { LiveBookingBody } from "./LiveBookingBody";
+import { useLiveBooking } from "./useLiveBooking";
+
+/**
+ * The live booking screen — the data-owning half.
+ *
+ * Guarded, and the ownership check is server-side too: `getBooking` goes through `GetFor`, so guessing
+ * another customer's booking id returns 403 rather than their address and their technician's identity.
+ */
+export function LiveBookingScreen() {
+  const { bookingId = "" } = useParams();
+  const { t } = useTranslation("live");
+  const { t: tCommon } = useTranslation("common");
+  const live = useLiveBooking(bookingId);
+
+  return (
+    <MobileShell appBar={<AppBar title={t("title")} showBack />}>
+      <QueryBoundary
+        isLoading={live.isLoading}
+        isError={live.isError}
+        error={live.error}
+        skeleton={<LiveSkeleton />}
+        onRetry={live.refresh}
+      >
+        {live.booking ? (
+          <LiveBookingBody
+            booking={live.booking}
+            now={live.now}
+            isStale={live.isStale}
+            onRefresh={live.refresh}
+            onCancel={() => live.act("CANCEL")}
+            onVerifyStart={() => live.act("VERIFY_START")}
+            onVerifyCompletion={() => live.act("VERIFY_COMPLETION")}
+            isActing={live.isActing}
+          />
+        ) : (
+          // Read succeeded but produced nothing renderable — an unknown id, or a state the mapper could
+          // not narrow. Not an error: nothing failed.
+          <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+            <p className="text-base font-semibold text-ink">{tCommon("notFound.title")}</p>
+            <p className="max-w-xs text-sm text-muted">{tCommon("notFound.subtitle")}</p>
+          </div>
+        )}
+      </QueryBoundary>
+    </MobileShell>
+  );
+}
+
+function LiveSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 p-4" aria-busy="true">
+      <Skeleton className="h-6 w-56" />
+      <Skeleton className="h-20 w-full rounded-card" />
+      <Skeleton className="h-16 w-full rounded-card" />
+      <Skeleton className="h-16 w-full rounded-card" />
+    </div>
+  );
+}
