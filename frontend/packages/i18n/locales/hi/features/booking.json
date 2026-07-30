@@ -35,7 +35,10 @@
   },
   "history": {
     "title": "मेरी बुकिंग",
-    "empty": "अभी कोई बुकिंग नहीं"
+    "empty": "अभी कोई बुकिंग नहीं",
+    "active": "Active",
+    "emptyActive": "No bookings in progress.",
+    "emptyCompleted": "Nothing completed yet."
   },
   "otp": {
     "startTitle": "अपना प्रारंभ कोड साझा करें",
@@ -43,11 +46,15 @@
     "completionTitle": "अपना समापन कोड साझा करें"
   },
   "payment": {
-    "title": "भुगतान",
-    "amount": "राशि {{amount}}",
-    "reference": "संदर्भ {{reference}}",
-    "payNow": "यूपीआई से भुगतान करें",
-    "paid": "भुगतान हो गया"
+    "title": "Payment",
+    "amountDue": "Amount due",
+    "reference": "Payment reference",
+    "copyReference": "Copy reference",
+    "copied": "Copied",
+    "payWithUpi": "Pay with UPI",
+    "desktopHint": "Open the app on your phone to pay by UPI, or share this reference.",
+    "statusPending": "Payment pending",
+    "statusPaid": "Paid"
   },
   "review": {
     "title": "अपनी सेवा को रेट करें",

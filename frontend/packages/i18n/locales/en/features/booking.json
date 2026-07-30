@@ -35,7 +35,10 @@
   },
   "history": {
     "title": "My bookings",
-    "empty": "No bookings yet"
+    "empty": "No bookings yet",
+    "active": "Active",
+    "emptyActive": "No bookings in progress.",
+    "emptyCompleted": "Nothing completed yet."
   },
   "otp": {
     "startTitle": "Share your start code",
@@ -44,10 +47,14 @@
   },
   "payment": {
     "title": "Payment",
-    "amount": "Amount {{amount}}",
-    "reference": "Ref {{reference}}",
-    "payNow": "Pay with UPI",
-    "paid": "Paid"
+    "amountDue": "Amount due",
+    "reference": "Payment reference",
+    "copyReference": "Copy reference",
+    "copied": "Copied",
+    "payWithUpi": "Pay with UPI",
+    "desktopHint": "Open the app on your phone to pay by UPI, or share this reference.",
+    "statusPending": "Payment pending",
+    "statusPaid": "Paid"
   },
   "review": {
     "title": "Rate your service",

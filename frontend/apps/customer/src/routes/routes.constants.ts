@@ -10,6 +10,8 @@ export const ROUTES = {
   confirm: "/confirm",
   /** The live-booking screen — the spine of the product. */
   booking: (bookingId: string) => `/bookings/${bookingId}`,
+  payment: (bookingId: string) => `/bookings/${bookingId}/payment`,
+  review: (bookingId: string) => `/bookings/${bookingId}/review`,
   bookings: "/bookings",
   account: "/account",
 } as const;
@@ -27,6 +29,8 @@ export const ROUTE_PATTERNS = {
   address: "/address",
   confirm: "/confirm",
   booking: "/bookings/:bookingId",
+  payment: "/bookings/:bookingId/payment",
+  review: "/bookings/:bookingId/review",
   bookings: "/bookings",
   account: "/account",
   notFound: "*",

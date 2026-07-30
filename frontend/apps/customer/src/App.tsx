@@ -9,7 +9,10 @@ import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { AddressScreen } from "./features/address/AddressScreen";
 import { ConfirmScreen } from "./features/booking/ConfirmScreen";
+import { HistoryScreen } from "./features/history/HistoryScreen";
 import { LiveBookingScreen } from "./features/live/LiveBookingScreen";
+import { PaymentScreen } from "./features/payment/PaymentScreen";
+import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
@@ -79,7 +82,23 @@ export default function App() {
         path={ROUTE_PATTERNS.bookings}
         element={
           <RequireAuth>
-            <PendingScreen titleKey="nav.bookings" tabs />
+            <HistoryScreen />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.payment}
+        element={
+          <RequireAuth>
+            <PaymentScreen />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path={ROUTE_PATTERNS.review}
+        element={
+          <RequireAuth>
+            <ReviewScreen />
           </RequireAuth>
         }
       />
@@ -90,28 +109,6 @@ export default function App() {
 
       <Route path={ROUTE_PATTERNS.notFound} element={<NotFoundScreen />} />
     </Routes>
-  );
-}
-
-/**
- * Placeholder for a screen that is routed but not yet built (F2–F7).
- *
- * It renders inside the real shell rather than instead of it, so the frame — safe areas, the scroll
- * region, the tab bar — is exercised and reviewable now, and each feature replaces one element in the
- * table above without touching the chrome.
- *
- * It says plainly that the screen is not built. A placeholder dressed up as a finished screen is how
- * a demo accidentally reports progress that does not exist.
- */
-function PendingScreen({ titleKey, tabs = false }: { titleKey: string; tabs?: boolean }) {
-  const { t } = useTranslation("common");
-  return (
-    <MobileShell appBar={<AppBar title={t(titleKey)} showBack={!tabs} />} showTabs={tabs}>
-      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-        <p className="text-base font-semibold text-ink">{t(titleKey)}</p>
-        <p className="text-sm text-muted">Not built yet.</p>
-      </div>
-    </MobileShell>
   );
 }
 

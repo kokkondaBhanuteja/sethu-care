@@ -35,7 +35,10 @@
   },
   "history": {
     "title": "నా బుకింగ్‌లు",
-    "empty": "ఇంకా బుకింగ్‌లు లేవు"
+    "empty": "ఇంకా బుకింగ్‌లు లేవు",
+    "active": "Active",
+    "emptyActive": "No bookings in progress.",
+    "emptyCompleted": "Nothing completed yet."
   },
   "otp": {
     "startTitle": "మీ ప్రారంభ కోడ్‌ను షేర్ చేయండి",
@@ -43,11 +46,15 @@
     "completionTitle": "మీ పూర్తి కోడ్‌ను షేర్ చేయండి"
   },
   "payment": {
-    "title": "చెల్లింపు",
-    "amount": "మొత్తం {{amount}}",
-    "reference": "రెఫ్ {{reference}}",
-    "payNow": "యూపీఐతో చెల్లించండి",
-    "paid": "చెల్లించబడింది"
+    "title": "Payment",
+    "amountDue": "Amount due",
+    "reference": "Payment reference",
+    "copyReference": "Copy reference",
+    "copied": "Copied",
+    "payWithUpi": "Pay with UPI",
+    "desktopHint": "Open the app on your phone to pay by UPI, or share this reference.",
+    "statusPending": "Payment pending",
+    "statusPaid": "Paid"
   },
   "review": {
     "title": "మీ సేవను రేట్ చేయండి",
