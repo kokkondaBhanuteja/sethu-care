@@ -4,14 +4,13 @@ import { useMutation } from "@tanstack/react-query";
 import { reviewBooking } from "@sethu/api-client";
 import { normalizeError, type ApiError } from "@sethu/api-client";
 import { useTranslation } from "@sethu/i18n";
-import { Button, Textarea } from "@sethu/ui-web";
+import { Button } from "@sethu/ui-web";
 
-import { ErrorState } from "../../components/states/ErrorState";
 import { ActionBar } from "../../layouts/ActionBar";
 import { AppBar } from "../../layouts/AppBar";
 import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
-import { StarRating } from "./StarRating";
+import { ReviewBody } from "./ReviewBody";
 
 /** The backend accepts 1-5; anything else is a client bug, not a customer choice. */
 const MIN_RATING = 1;
@@ -62,18 +61,14 @@ export function ReviewScreen() {
         </ActionBar>
       }
     >
-      <div className="flex flex-col gap-5 p-4">
-        <StarRating value={rating} onChange={setRating} />
-
-        <Textarea
-          rows={4}
-          placeholder={t("detail.reviews")}
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-        />
-
-        {error ? <ErrorState error={error} onRetry={() => submit.mutate()} /> : null}
-      </div>
+      <ReviewBody
+        rating={rating}
+        onRatingChange={setRating}
+        comment={comment}
+        onCommentChange={setComment}
+        error={error}
+        onRetry={() => submit.mutate()}
+      />
     </MobileShell>
   );
 }

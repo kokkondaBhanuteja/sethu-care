@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "cap:sync": "vite build && cap sync",
     "cap:ios": "vite build && cap sync ios && cap run ios",
-    "cap:android": "vite build && cap sync android && cap run android"
+    "cap:android": "vite build && cap sync android && cap run android",
+    "storybook": "storybook dev -p 6008",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.4",
@@ -28,13 +30,15 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.4.4",
     "@capacitor/android": "^7.4.4",
+    "@capacitor/cli": "^7.4.4",
     "@capacitor/ios": "^7.4.4",
+    "@storybook/react-vite": "^10.2.14",
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "storybook": "^10.2.14",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.0"

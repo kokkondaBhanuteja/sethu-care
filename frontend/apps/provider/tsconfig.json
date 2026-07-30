@@ -6,5 +6,7 @@
     "noEmit": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["src", "vite.config.ts", "capacitor.config.ts"]
+  // `.storybook` included so a broken catalog fails typecheck rather than only surfacing on a manual
+  // build-storybook run — the same trap the customer app hit.
+  "include": ["src", "vite.config.ts", "capacitor.config.ts", ".storybook"]
 }

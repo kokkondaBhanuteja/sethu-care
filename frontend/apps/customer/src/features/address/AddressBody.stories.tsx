@@ -1,0 +1,126 @@
+import { useState } from "react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { AppBar } from "../../layouts/AppBar";
+import { MobileShell } from "../../layouts/MobileShell";
+import { ActionBar } from "../../layouts/ActionBar";
+import { Button } from "@sethu/ui-web";
+import { AddressBody } from "./AddressBody";
+import { AddressFormSheet } from "./AddressFormSheet";
+import type { CustomerAddress } from "./address.api";
+
+const addresses: CustomerAddress[] = [
+  {
+    id: "ad-1",
+    label: "Home",
+    line1: "14 Residency Rd",
+    line2: "Near Mayo Hall",
+    city: "Bengaluru",
+    pincode: "560025",
+    isDefault: true,
+  },
+  {
+    id: "ad-2",
+    label: "Office",
+    line1: "Prestige Shantiniketan, Block 7",
+    line2: "",
+    city: "Bengaluru",
+    pincode: "560048",
+    isDefault: false,
+  },
+];
+
+const meta = {
+  title: "Address/AddressBody",
+  component: AddressBody,
+  parameters: { layout: "centered" },
+  args: { addresses, selectedId: "ad-1", onSelect: () => {}, onAddNew: () => {} },
+} satisfies Meta<typeof AddressBody>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+function Framed({
+  children,
+  canContinue = true,
+}: {
+  children: React.ReactNode;
+  canContinue?: boolean;
+}) {
+  return (
+    <MobileShell
+      appBar={<AppBar title="Select an address" showBack />}
+      actionBar={
+        canContinue ? (
+          <ActionBar>
+            <Button className="h-12 w-full">Use this address</Button>
+          </ActionBar>
+        ) : undefined
+      }
+    >
+      {children}
+    </MobileShell>
+  );
+}
+
+/** The default is preselected — making someone tap a single option carries no information. */
+export const WithSaved: Story = {
+  render: (args) => {
+    const [selected, setSelected] = useState<string | null>("ad-1");
+    return (
+      <Framed>
+        <AddressBody {...args} selectedId={selected} onSelect={setSelected} />
+      </Framed>
+    );
+  },
+};
+
+/** First booking: nothing saved, so there is nothing to continue with until one is added. */
+export const Empty: Story = {
+  render: (args) => (
+    <Framed canContinue={false}>
+      <AddressBody {...args} addresses={[]} selectedId={null} />
+    </Framed>
+  ),
+};
+
+/** The full address on its own lines: this is the one screen where every part must be checkable. */
+export const LongAddress: Story = {
+  render: (args) => (
+    <Framed>
+      <AddressBody
+        {...args}
+        addresses={[
+          {
+            ...addresses[0]!,
+            line1: "Flat 402, Prestige Shantiniketan Block 7, Whitefield Main Road",
+            line2: "Opposite the ITPL gate, beside the water tank",
+          },
+        ]}
+      />
+    </Framed>
+  ),
+};
+
+/** The add-address form. Pincode is validated against the same pattern as the database CHECK. */
+export const FormOpen: Story = {
+  render: (args) => {
+    const [open, setOpen] = useState(true);
+    return (
+      <Framed>
+        <AddressBody {...args} onAddNew={() => setOpen(true)} />
+        <AddressFormSheet open={open} onOpenChange={setOpen} onSave={() => {}} isSaving={false} />
+      </Framed>
+    );
+  },
+};
+
+/** Saving: the submit disables so a double tap cannot create two addresses. */
+export const FormSaving: Story = {
+  render: (args) => (
+    <Framed>
+      <AddressBody {...args} />
+      <AddressFormSheet open onOpenChange={() => {}} onSave={() => {}} isSaving />
+    </Framed>
+  ),
+};
