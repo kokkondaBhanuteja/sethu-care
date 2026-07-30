@@ -1,4 +1,4 @@
-import { Clock, ShieldCheck } from "lucide-react";
+import { Check, Clock, ShieldCheck } from "lucide-react";
 import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { cn } from "@sethu/ui-web";
@@ -25,6 +25,7 @@ export function ServiceDetailBody({
   onSelectVariant,
 }: ServiceDetailBodyProps) {
   const { t } = useTranslation("catalog");
+  const { t: tBooking } = useTranslation("booking");
 
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -49,6 +50,24 @@ export function ServiceDetailBody({
           {t("home.verifiedPros")}
         </li>
       </ul>
+
+      {/* What the price actually buys. This is the question a customer is asking on this screen, and the
+          copy already existed — fully translated into Hindi and Telugu — while the screen showed none of
+          it. Static rather than per-service because it describes the standard of work, not the job. */}
+      <section className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+        <h2 className="text-base font-semibold text-ink">{tBooking("detail.included")}</h2>
+        <ul className="flex flex-col gap-1.5">
+          {(["detail.inc1", "detail.inc2", "detail.inc3", "detail.inc4"] as const).map((key) => (
+            <li key={key} className="flex items-start gap-2 text-sm text-muted">
+              <Check className="mt-0.5 size-4 shrink-0 text-accent-green" aria-hidden="true" />
+              {tBooking(key)}
+            </li>
+          ))}
+        </ul>
+        <p className="pt-1 text-sm text-muted">
+          {tBooking("detail.warranty")} · {tBooking("detail.warrantyValue")}
+        </p>
+      </section>
 
       {service.variants.length > 0 ? (
         <section className="flex flex-col gap-2">
