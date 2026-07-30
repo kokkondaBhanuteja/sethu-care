@@ -13,18 +13,19 @@
     "cap:android": "vite build && cap sync android && cap run android"
   },
   "dependencies": {
+    "@capacitor/core": "^7.4.4",
     "@sethu/api-client": "workspace:*",
     "@sethu/core": "workspace:*",
     "@sethu/domain": "workspace:*",
     "@sethu/i18n": "workspace:*",
     "@sethu/tokens": "workspace:*",
-    "@capacitor/core": "^7.4.4",
+    "@sethu/ui-web": "workspace:*",
     "@tanstack/react-query": "^5.90.0",
+    "lucide-react": "^1.25.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^7.9.0",
-    "zustand": "^5.0.14",
-    "@sethu/ui-web": "workspace:*"
+    "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.4",

@@ -32,7 +32,8 @@
     "requestCompletion": "काम पूरा हुआ",
     "verifyCompletion": "पूरा करें और भुगतान लें",
     "cancel": "रद्द करें",
-    "fail": "समस्या बताएँ"
+    "fail": "समस्या बताएँ",
+    "escalate": "समस्या बताएँ"
   },
   "otp": {
     "startTitle": "ग्राहक का प्रारंभ कोड दर्ज करें",
@@ -47,7 +48,10 @@
     "addBefore": "पहले की फ़ोटो जोड़ें",
     "addAfter": "बाद की फ़ोटो जोड़ें",
     "error": "फ़ोटो नहीं जोड़ी जा सकी। कृपया फिर से कोशिश करें।",
-    "notConfigured": "फ़ोटो अपलोड अभी सेट नहीं है।"
+    "notConfigured": "फ़ोटो अपलोड अभी सेट नहीं है।",
+    "add": "Add a photo",
+    "count": "{{count}} photo added",
+    "count_other": "{{count}} photos added"
   },
   "payment": {
     "methodTitle": "ग्राहक कैसे भुगतान कर रहा है?",
@@ -62,5 +66,8 @@
     "cashHeld": "यह नकद आपके पास है",
     "deposit": "नकद जमा करें",
     "deposited": "नकद जमा हो गया"
+  },
+  "empty": {
+    "noActions": "Nothing to do on this job right now."
   }
 }

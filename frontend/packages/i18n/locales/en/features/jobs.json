@@ -32,7 +32,8 @@
     "requestCompletion": "Mark work done",
     "verifyCompletion": "Complete & collect",
     "cancel": "Cancel",
-    "fail": "Report a problem"
+    "fail": "Report a problem",
+    "escalate": "Report a problem"
   },
   "otp": {
     "startTitle": "Enter the customer's start code",
@@ -47,7 +48,10 @@
     "addBefore": "Add before",
     "addAfter": "Add after",
     "error": "Couldn't add the photo. Please try again.",
-    "notConfigured": "Photo uploads aren't set up yet."
+    "notConfigured": "Photo uploads aren't set up yet.",
+    "add": "Add a photo",
+    "count": "{{count}} photo added",
+    "count_other": "{{count}} photos added"
   },
   "payment": {
     "methodTitle": "How is the customer paying?",
@@ -62,5 +66,8 @@
     "cashHeld": "You are holding this cash",
     "deposit": "Deposit cash",
     "deposited": "Cash deposited"
+  },
+  "empty": {
+    "noActions": "Nothing to do on this job right now."
   }
 }

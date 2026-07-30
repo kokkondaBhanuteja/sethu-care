@@ -32,7 +32,8 @@
     "requestCompletion": "పని పూర్తయింది",
     "verifyCompletion": "పూర్తి చేసి వసూలు చేయండి",
     "cancel": "రద్దు చేయండి",
-    "fail": "సమస్యను తెలియజేయండి"
+    "fail": "సమస్యను తెలియజేయండి",
+    "escalate": "సమస్యను తెలియజేయండి"
   },
   "otp": {
     "startTitle": "వినియోగదారు ప్రారంభ కోడ్‌ను నమోదు చేయండి",
@@ -47,7 +48,10 @@
     "addBefore": "ముందు ఫోటో జోడించండి",
     "addAfter": "తర్వాత ఫోటో జోడించండి",
     "error": "ఫోటోను జోడించలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.",
-    "notConfigured": "ఫోటో అప్‌లోడ్‌లు ఇంకా సెటప్ కాలేదు."
+    "notConfigured": "ఫోటో అప్‌లోడ్‌లు ఇంకా సెటప్ కాలేదు.",
+    "add": "Add a photo",
+    "count": "{{count}} photo added",
+    "count_other": "{{count}} photos added"
   },
   "payment": {
     "methodTitle": "వినియోగదారు ఎలా చెల్లిస్తున్నారు?",
@@ -62,5 +66,8 @@
     "cashHeld": "ఈ నగదు మీ వద్ద ఉంది",
     "deposit": "నగదు జమ చేయండి",
     "deposited": "నగదు జమ అయింది"
+  },
+  "empty": {
+    "noActions": "Nothing to do on this job right now."
   }
 }

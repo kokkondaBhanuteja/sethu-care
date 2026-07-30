@@ -1,44 +1,34 @@
-import { Routes, Route, NavLink } from "react-router";
+import { Route, Routes } from "react-router";
+import { useTranslation } from "@sethu/i18n";
 
-// Runnable shell only: routing + layout frame. Feature screens land per the workflow docs
-// (docs/workflows/) — this file is the skeleton they mount into.
-const TABS = ["Jobs", "Earnings", "Account"];
+import { JobScreen } from "./features/job/JobScreen";
+import { JOB_PATH_PREFIX } from "./lib/jobToken";
 
-function Placeholder({ name }: { name: string }) {
+/**
+ * Two routes, and no navigation between them.
+ *
+ * Slice 1's technician app IS the job page: no tabs, no account, no menu. The tabbed shell that used to be
+ * here was a placeholder for the full provider app, which is slice 2 — leaving it would advertise
+ * Earnings and Account screens that do not exist.
+ *
+ * Everything not `/j/:token` falls to the same "this link is not valid" screen, deliberately without
+ * distinguishing a malformed link from a missing one.
+ */
+export default function App() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-2 p-6">
-      <h1 className="text-xl font-semibold text-primary">{name}</h1>
-      <p className="text-sm text-muted">Shell screen — feature UI lands here.</p>
-    </main>
+    <Routes>
+      <Route path={`${JOB_PATH_PREFIX}:token`} element={<JobScreen />} />
+      <Route path="*" element={<InvalidLink />} />
+    </Routes>
   );
 }
 
-export default function App() {
+function InvalidLink() {
+  const { t } = useTranslation("jobs");
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between bg-surface px-4 py-3 shadow-sm">
-        <span className="font-bold text-primary">SETHU-CARE</span>
-      </header>
-      <Routes>
-        <Route path="/" element={<Placeholder name="Your jobs, earnings and availability" />} />
-        {TABS.map((tab) => (
-          <Route key={tab} path={"/" + tab.toLowerCase()} element={<Placeholder name={tab} />} />
-        ))}
-        <Route path="*" element={<Placeholder name="Not found" />} />
-      </Routes>
-      <nav className="flex justify-around border-t border-black/10 bg-surface py-2">
-        {TABS.map((tab) => (
-          <NavLink
-            key={tab}
-            to={"/" + tab.toLowerCase()}
-            className={({ isActive }) =>
-              "px-3 py-1 text-sm " + (isActive ? "font-semibold text-primary" : "text-muted")
-            }
-          >
-            {tab}
-          </NavLink>
-        ))}
-      </nav>
-    </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-canvas p-6 text-center">
+      <p className="text-base font-semibold text-ink">{t("list.empty")}</p>
+      <p className="max-w-xs text-sm text-muted">{t("photos.notConfigured")}</p>
+    </main>
   );
 }
