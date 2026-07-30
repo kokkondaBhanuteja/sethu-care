@@ -56,4 +56,8 @@ export const PUBLIC_ROUTES: readonly string[] = [
   ROUTES.home,
   ROUTES.services,
   ROUTES.signIn,
+  // Account is public because it owns the LANGUAGE switch. Someone who cannot read English needs to
+  // change language before they can get through sign-in, so gating this tab would strand exactly the
+  // customers the trilingual support exists for. The screen shows its anonymous variant instead.
+  ROUTES.account,
 ] as const;

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Route, Routes } from "react-router";
-import { useSession } from "@sethu/core";
+import { usePreferences, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 
+import { AccountScreen } from "./features/account/AccountScreen";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
 import { RequireAuth } from "./routes/RequireAuth";
@@ -16,11 +17,17 @@ import { ROUTE_PATTERNS } from "./routes/routes.constants";
  * that observes it.
  */
 export default function App() {
-  const hydrate = useSession((state) => state.hydrate);
+  const hydrateSession = useSession((state) => state.hydrate);
+  const hydratePreferences = usePreferences((state) => state.hydrate);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void hydrateSession();
+    // Preferences carry the chosen language. Boot calls initI18n(detectBrowserLanguage()) because the
+    // stored value cannot be read synchronously — without this hydrate, a customer who deliberately
+    // picks Telugu is back in English on the next launch, and a setting that silently forgets is worse
+    // than one that was never offered. useLanguage applies the value once it lands.
+    void hydratePreferences();
+  }, [hydrateSession, hydratePreferences]);
 
   return (
     <Routes>
@@ -62,14 +69,10 @@ export default function App() {
           </RequireAuth>
         }
       />
-      <Route
-        path={ROUTE_PATTERNS.account}
-        element={
-          <RequireAuth>
-            <PendingScreen titleKey="nav.account" tabs />
-          </RequireAuth>
-        }
-      />
+      {/* NOT behind RequireAuth, unlike the rest of the tail. Choosing a language must not require an
+          account — someone who cannot read English needs the language switch BEFORE they can get
+          through sign-in. AccountScreen renders the anonymous variant when there is no session. */}
+      <Route path={ROUTE_PATTERNS.account} element={<AccountScreen />} />
 
       <Route path={ROUTE_PATTERNS.notFound} element={<NotFoundScreen />} />
     </Routes>
