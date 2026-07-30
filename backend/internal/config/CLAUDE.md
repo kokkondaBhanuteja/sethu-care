@@ -18,6 +18,8 @@ stdlib (`os`, `strconv`, `time`, `fmt`) only. (godotenv is loaded in `cmd/api`, 
 
 ## Contains
 - `Config` struct — `DatabaseURL`, `Environment` (`APP_ENV`, default "development"; served by `/admin/version`), `RedisURL`, `ListenAddr`, `JWTSecret`, `JWTTTL`, `UsingDevJWTSecret`, `DevEchoOTP`, `FailedBookingCreditPaise`, UPI (`UPIVirtualAddress`, `UPIPayeeName`), Cloudinary (`CloudinaryCloudName/APIKey/APISecret`), demo login (`DemoPhone`, `DemoOTP`), MSG91 (`MSG91AuthKey/SenderID/TemplateID`), Razorpay (`RazorpayKeyID/KeySecret/WebhookSecret`).
+- Slice-1 additions: `CancelWindow` (`SETHU_CANCEL_WINDOW`, 1m), `OperatingOpenMinute`/`OperatingCloseMinute` (`SETHU_HOURS_*_MINUTE`, both 0 = always open), `Dispatch*` (`SETHU_DISPATCH_*`), `JobLink*` (`SETHU_JOB_LINK_*`). NOTE the deliberate duplication: the cancel-window default is the literal `time.Minute` here and `booking.DefaultCancelWindow` there, because this package is a stdlib-only leaf and must not import `booking` to borrow it. Keep the two in step.
+- `boolEnv` — a flag defaulting to TRUE. The `os.Getenv(x) == "true"` idiom used elsewhere cannot express that, and for the dispatch worker an unset variable silently meaning "off" means bookings quietly never get assigned.
 - `Load() (Config, error)` — the ONLY error is a value that is present but malformed (e.g. an unparseable duration); a MISSING var falls back to a hardcoded default (boot never fails on a missing key). `defaultDevJWTSecret` when `JWT_SECRET` unset (long enough to satisfy the signer, flags `UsingDevJWTSecret`).
 - Helpers: `stringEnv`, `intEnv`, `durationEnv` (accepts a Go duration "24h" or a plain number of seconds).
 

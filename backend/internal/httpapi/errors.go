@@ -46,6 +46,7 @@ func classify(err error) (int, string) {
 	var conflict *booking.ConflictError
 	var scheduleConflict *booking.ScheduleConflictError
 	var cancelWindowClosed *booking.CancelWindowClosedError
+	var outsideHours *booking.OutsideOperatingHoursError
 	var illegal *booking.IllegalTransitionError
 	var forbidden *booking.ForbiddenError
 	var transportForbidden *forbiddenError
@@ -131,6 +132,12 @@ func classify(err error) (int, string) {
 	case errors.Is(err, booking.ErrVariantInactive),
 		// Well-formed, and the customer did nothing wrong — we simply do not cover their area.
 		errors.Is(err, booking.ErrAreaNotServiceable):
+		return http.StatusUnprocessableEntity, err.Error()
+
+	case errors.As(err, &outsideHours):
+		// Closed for the night. Same shape as the coverage refusal: nothing is wrong with the
+		// request, we are simply not open. The message carries the opening time so the app can
+		// say when to come back rather than only that it failed.
 		return http.StatusUnprocessableEntity, err.Error()
 
 	case errors.Is(err, booking.ErrAddressNotFound):

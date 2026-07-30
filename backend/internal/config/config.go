@@ -69,6 +69,12 @@ type Config struct {
 	RazorpayKeySecret     string
 	RazorpayWebhookSecret string
 
+	// OperatingOpenMinute / OperatingCloseMinute bound when a customer may place a booking, in
+	// minutes past midnight IST (7am–9pm is 420/1260). Equal values mean ALWAYS OPEN, which is
+	// the default: an unconfigured deployment must not refuse every booking.
+	OperatingOpenMinute  int64
+	OperatingCloseMinute int64
+
 	// CancelWindow is how long after CONFIRM a customer may cancel unconditionally
 	// (Booking-Workflow-Decisions D2, one minute). It is a FLOOR, not the whole rule: past it
 	// the customer keeps CANCEL until a technician is actually committed to the job.
@@ -152,7 +158,9 @@ func Load() (Config, error) {
 		RazorpayKeySecret:        os.Getenv("RAZORPAY_KEY_SECRET"),
 		RazorpayWebhookSecret:    os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
 
-		CancelWindow: cancelWindow,
+		CancelWindow:         cancelWindow,
+		OperatingOpenMinute:  intEnv("SETHU_HOURS_OPEN_MINUTE", 0),
+		OperatingCloseMinute: intEnv("SETHU_HOURS_CLOSE_MINUTE", 0),
 
 		DispatchEnabled:        boolEnv("SETHU_DISPATCH_ENABLED", true),
 		DispatchInterval:       dispatchInterval,

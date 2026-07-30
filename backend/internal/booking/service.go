@@ -162,6 +162,7 @@ type Service struct {
 	pool         *pgxpool.Pool
 	flow         *flow.Controller // optional; serialises ASSIGN per technician. nil = no locking.
 	cancelWindow time.Duration
+	hours        operatingHours
 }
 
 // Option configures a Service.
@@ -185,7 +186,7 @@ func WithCancelWindow(window time.Duration) Option {
 }
 
 func NewService(pool *pgxpool.Pool, opts ...Option) *Service {
-	service := &Service{pool: pool, cancelWindow: DefaultCancelWindow}
+	service := &Service{pool: pool, cancelWindow: DefaultCancelWindow, hours: alwaysOpen()}
 	for _, opt := range opts {
 		opt(service)
 	}
@@ -223,6 +224,14 @@ type Created struct {
 func (service *Service) Create(ctx context.Context, in CreateInput) (Created, error) {
 	if in.Quantity < 1 {
 		return Created{}, ErrInvalidQuantity
+	}
+	// Closed-for-the-night is checked before the transaction opens: it depends on nothing in the
+	// database, and there is no reason to take a connection to refuse.
+	if !service.hours.admits(time.Now()) {
+		return Created{}, &OutsideOperatingHoursError{
+			OpensAtMinute:  service.hours.openMinute,
+			ClosesAtMinute: service.hours.closeMinute,
+		}
 	}
 
 	var out Created
