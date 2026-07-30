@@ -4,6 +4,7 @@ import { usePreferences, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 
 import { AccountScreen } from "./features/account/AccountScreen";
+import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
 import { RequireAuth } from "./routes/RequireAuth";
@@ -31,8 +32,11 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path={ROUTE_PATTERNS.home} element={<PendingScreen titleKey="nav.home" tabs />} />
-      <Route path={ROUTE_PATTERNS.services} element={<PendingScreen titleKey="nav.home" />} />
+      {/* Home IS the catalog in slice 1: there is no separate landing screen to justify a tab of its
+          own, and an extra hop between the tab and the services helps nobody. /services is the same
+          screen so a deep link into browsing works. */}
+      <Route path={ROUTE_PATTERNS.home} element={<CatalogScreen />} />
+      <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
       <Route path={ROUTE_PATTERNS.service} element={<PendingScreen titleKey="nav.home" />} />
       <Route path={ROUTE_PATTERNS.signIn} element={<PendingScreen titleKey="account.title" />} />
 
