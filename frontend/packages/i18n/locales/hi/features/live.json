@@ -1,0 +1,47 @@
+{
+  "title": "Your booking",
+  "stage": {
+    "confirmed": "Booking confirmed",
+    "searching": "Finding a technician near you",
+    "assigned": "{{name}} is assigned",
+    "enRoute": "{{name}} is on the way",
+    "arrived": "{{name}} has arrived",
+    "inProgress": "Work in progress",
+    "awaitingCompletion": "Confirm the work is done",
+    "completed": "Service complete",
+    "escalated": "We're arranging a technician for you"
+  },
+  "cancel": {
+    "free": "Free cancellation",
+    "countdown": "Free cancellation · {{remaining}}",
+    "action": "Cancel booking",
+    "confirmTitle": "Cancel this booking?",
+    "confirmBody": "You won't be charged.",
+    "keep": "Keep booking",
+    "unavailable": "This booking can no longer be cancelled here.",
+    "contactSupport": "Contact support"
+  },
+  "attest": {
+    "startTitle": "Has your technician started?",
+    "startAction": "Yes, work has started",
+    "completeTitle": "Is the work finished?",
+    "completeAction": "Yes, it's done",
+    "hint": "Only confirm what you have actually seen."
+  },
+  "technician": {
+    "heading": "Your technician",
+    "employeeId": "ID {{id}}",
+    "newTechnician": "New",
+    "ratingCount": "{{rating}} ({{count}})"
+  },
+  "staleness": {
+    "notice": "Not updating. Check your connection.",
+    "refresh": "Refresh now"
+  },
+  "otp": {
+    "startHeading": "Start code",
+    "startHint": "Share this with your technician to begin.",
+    "completionHeading": "Completion code",
+    "completionHint": "Share this once the work is done."
+  }
+}

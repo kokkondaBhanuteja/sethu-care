@@ -1,0 +1,29 @@
+{
+  "account": {
+    "title": "Account",
+    "language": "Language",
+    "guest": "Guest"
+  },
+  "profile": {
+    "savedAddresses": "Saved addresses",
+    "payments": "Payments",
+    "notifications": "Notifications",
+    "help": "Help & support",
+    "statBookings": "Bookings",
+    "statRating": "Rating",
+    "statReviews": "Reviews",
+    "plusActive": "SETHU+ Member",
+    "plusPerks": "Member discounts & priority support",
+    "manage": "Manage",
+    "joinPlus": "Join SETHU+",
+    "joinPlusHint": "Unlock discounts & priority support"
+  },
+  "offers": {
+    "title": "Offers & rewards",
+    "subtitle": "Deals, coupons and your SETHU+ perks.",
+    "apply": "Apply",
+    "code": "Code",
+    "member": "Join SETHU+",
+    "memberJoined": "SETHU+ active"
+  }
+}

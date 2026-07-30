@@ -1,0 +1,42 @@
+{
+  "home": {
+    "eyebrow": "SETHU-CARE",
+    "tagline": "भरोसेमंद मदद, आपके द्वार पर",
+    "search": "सेवा खोजें",
+    "noResults": "आपकी खोज से कोई सेवा मेल नहीं खाती",
+    "greeting": "नमस्ते",
+    "location": "आपका स्थान",
+    "categoriesTitle": "क्या ठीक करवाना है?",
+    "popularTitle": "लोकप्रिय सेवाएँ",
+    "verified": "सत्यापित पेशेवर",
+    "verifiedPros": "सत्यापित पेशेवर",
+    "minutes": "{{count}} मिनट",
+    "startingAt": "{{price}} से",
+    "member": "SETHU+",
+    "promoTitle": "पहली बुकिंग पर 30% तक छूट",
+    "promoSubtitle": "आपके द्वार पर सत्यापित पेशेवर",
+    "promoCta": "अभी बुक करें",
+    "ourServices": "हमारी सेवाएँ",
+    "viewAll": "सभी देखें",
+    "hero1": "भरोसेमंद घरेलू सेवाएँ, बस एक टैप दूर",
+    "hero2": "आपके द्वार पर सत्यापित पेशेवर",
+    "hero3": "मिनटों में बुक करें, घर पर आराम करें",
+    "offerBadge": "20% छूट",
+    "offerTitle": "सीमित समय का ऑफ़र!",
+    "offerSubtitle": "अपनी पहली सेवा पर 20% छूट पाएँ।",
+    "trustVerified": "भरोसेमंद तकनीशियन",
+    "trustWarranty": "1 माह की वारंटी",
+    "trustSupport": "24/7 सहायता"
+  },
+  "allServices": {
+    "title": "सभी सेवाएँ",
+    "seeAll": "सभी देखें"
+  },
+  "search": {
+    "placeholder": "सेवाएँ खोजें",
+    "recent": "हाल का",
+    "trending": "ट्रेंडिंग",
+    "clear": "साफ़ करें",
+    "noResults": "“{{query}}” से मेल खाती कोई सेवा नहीं"
+  }
+}

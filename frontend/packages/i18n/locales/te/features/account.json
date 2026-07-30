@@ -1,0 +1,29 @@
+{
+  "account": {
+    "title": "ఖాతా",
+    "language": "భాష",
+    "guest": "అతిథి"
+  },
+  "profile": {
+    "savedAddresses": "సేవ్ చేసిన చిరునామాలు",
+    "payments": "చెల్లింపులు",
+    "notifications": "నోటిఫికేషన్‌లు",
+    "help": "సహాయం",
+    "statBookings": "బుకింగ్‌లు",
+    "statRating": "రేటింగ్",
+    "statReviews": "సమీక్షలు",
+    "plusActive": "SETHU+ సభ్యుడు",
+    "plusPerks": "సభ్య తగ్గింపులు & ప్రాధాన్య మద్దతు",
+    "manage": "నిర్వహించు",
+    "joinPlus": "SETHU+ చేరండి",
+    "joinPlusHint": "తగ్గింపులు & ప్రాధాన్య మద్దతును అన్‌లాక్ చేయండి"
+  },
+  "offers": {
+    "title": "ఆఫర్లు & రివార్డ్‌లు",
+    "subtitle": "డీల్‌లు, కూపన్‌లు మరియు మీ SETHU+ ప్రయోజనాలు.",
+    "apply": "వర్తింపజేయి",
+    "code": "కోడ్",
+    "member": "SETHU+ చేరండి",
+    "memberJoined": "SETHU+ యాక్టివ్"
+  }
+}

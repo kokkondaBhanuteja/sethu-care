@@ -1,0 +1,29 @@
+{
+  "account": {
+    "title": "खाता",
+    "language": "भाषा",
+    "guest": "अतिथि"
+  },
+  "profile": {
+    "savedAddresses": "सहेजे गए पते",
+    "payments": "भुगतान",
+    "notifications": "सूचनाएँ",
+    "help": "सहायता",
+    "statBookings": "बुकिंग",
+    "statRating": "रेटिंग",
+    "statReviews": "समीक्षाएँ",
+    "plusActive": "SETHU+ सदस्य",
+    "plusPerks": "सदस्य छूट और प्राथमिकता सहायता",
+    "manage": "प्रबंधित करें",
+    "joinPlus": "SETHU+ जॉइन करें",
+    "joinPlusHint": "छूट और प्राथमिकता सहायता अनलॉक करें"
+  },
+  "offers": {
+    "title": "ऑफ़र और रिवॉर्ड",
+    "subtitle": "डील, कूपन और आपके SETHU+ लाभ।",
+    "apply": "लागू करें",
+    "code": "कोड",
+    "member": "SETHU+ जॉइन करें",
+    "memberJoined": "SETHU+ सक्रिय"
+  }
+}

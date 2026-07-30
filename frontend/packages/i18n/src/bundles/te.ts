@@ -5,6 +5,10 @@ import common from "../../locales/te/common.json";
 import auth from "../../locales/te/features/auth.json";
 import booking from "../../locales/te/features/booking.json";
 import jobs from "../../locales/te/features/jobs.json";
+import catalog from "../../locales/te/features/catalog.json";
+import address from "../../locales/te/features/address.json";
+import account from "../../locales/te/features/account.json";
+import live from "../../locales/te/features/live.json";
 import adminShell from "../../locales/te/features/admin-shell.json";
 import adminAuth from "../../locales/te/features/admin-auth.json";
 import adminDashboard from "../../locales/te/features/admin-dashboard.json";
@@ -24,6 +28,10 @@ export const te = {
   auth,
   booking,
   jobs,
+  catalog,
+  address,
+  account,
+  live,
   adminShell,
   adminAuth,
   adminDashboard,

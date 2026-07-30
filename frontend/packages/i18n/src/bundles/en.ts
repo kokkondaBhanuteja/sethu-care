@@ -6,6 +6,10 @@ import common from "../../locales/en/common.json";
 import auth from "../../locales/en/features/auth.json";
 import booking from "../../locales/en/features/booking.json";
 import jobs from "../../locales/en/features/jobs.json";
+import catalog from "../../locales/en/features/catalog.json";
+import address from "../../locales/en/features/address.json";
+import account from "../../locales/en/features/account.json";
+import live from "../../locales/en/features/live.json";
 import adminShell from "../../locales/en/features/admin-shell.json";
 import adminAuth from "../../locales/en/features/admin-auth.json";
 import adminDashboard from "../../locales/en/features/admin-dashboard.json";
@@ -25,6 +29,10 @@ export const en = {
   auth,
   booking,
   jobs,
+  catalog,
+  address,
+  account,
+  live,
   adminShell,
   adminAuth,
   adminDashboard,
