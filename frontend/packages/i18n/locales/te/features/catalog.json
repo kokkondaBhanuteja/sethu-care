@@ -38,5 +38,9 @@
     "trending": "ట్రెండింగ్",
     "clear": "క్లియర్",
     "noResults": "“{{query}}” కు సరిపోలే సేవలు లేవు"
+  },
+  "detail": {
+    "chooseOption": "Choose an option",
+    "unavailable": "This service can't be booked yet."
   }
 }

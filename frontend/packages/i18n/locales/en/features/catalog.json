@@ -38,5 +38,9 @@
     "trending": "Trending",
     "clear": "Clear",
     "noResults": "No services match “{{query}}”"
+  },
+  "detail": {
+    "chooseOption": "Choose an option",
+    "unavailable": "This service can't be booked yet."
   }
 }

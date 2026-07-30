@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { paiseToRupeeString } from "@sethu/domain";
+import { useTranslation } from "@sethu/i18n";
+import { Button, Skeleton } from "@sethu/ui-web";
+
+import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { ActionBar } from "../../layouts/ActionBar";
+import { AppBar } from "../../layouts/AppBar";
+import { MobileShell } from "../../layouts/MobileShell";
+import { ROUTES } from "../../routes/routes.constants";
+import { ServiceDetailBody } from "./ServiceDetailBody";
+import { fetchService } from "./catalog.api";
+import type { CatalogVariant } from "./catalog.types";
+import { CATALOG_QUERY_KEYS } from "./catalog.constants";
+
+/**
+ * One service, and the Book decision.
+ *
+ * Still ANONYMOUS. The sign-in wall is at the Book tap, not here — a customer should be able to read
+ * the whole offer and its price before being asked for a phone number.
+ */
+export function ServiceDetailScreen() {
+  const { serviceId = "" } = useParams();
+  const navigate = useNavigate();
+  const { t } = useTranslation("catalog");
+  const { t: tBooking } = useTranslation("booking");
+  const { t: tCommon } = useTranslation("common");
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+
+  const service = useQuery({
+    queryKey: CATALOG_QUERY_KEYS.service(serviceId),
+    queryFn: () => fetchService(serviceId),
+    enabled: serviceId.length > 0,
+  });
+
+  // Preselect the cheapest variant once the service lands. A radio group with nothing chosen makes the
+  // customer act before they can act, and the lowest price is the honest default given the card they
+  // tapped advertised "from ₹X".
+  const cheapestId = cheapestVariantId(service.data?.variants ?? []);
+
+  useEffect(() => {
+    if (selectedVariantId === null && cheapestId) setSelectedVariantId(cheapestId);
+  }, [cheapestId, selectedVariantId]);
+
+  const selected = service.data?.variants.find((variant) => variant.id === selectedVariantId);
+
+  return (
+    <MobileShell
+      appBar={<AppBar title={service.data?.name ?? t("home.ourServices")} showBack />}
+      actionBar={
+        // The bar appears only once there is something to book. Rendering a disabled button while the
+        // service is still loading advertises an action against data nobody has seen yet.
+        selected ? (
+          <ActionBar
+            caption={tBooking("book.total", { amount: paiseToRupeeString(selected.pricePaise) })}
+          >
+            <Button
+              className="h-12 w-full"
+              onClick={() =>
+                // Sign-in is enforced by the guard on /address, and it carries `state.from` so the
+                // customer returns here rather than to the home screen.
+                void navigate(ROUTES.address)
+              }
+            >
+              {tBooking("book.cta")}
+            </Button>
+          </ActionBar>
+        ) : undefined
+      }
+    >
+      <QueryBoundary
+        isLoading={service.isPending}
+        isError={service.isError}
+        error={service.error}
+        skeleton={<ServiceDetailSkeleton />}
+        onRetry={() => void service.refetch()}
+      >
+        {service.data ? (
+          <ServiceDetailBody
+            service={service.data}
+            selectedVariantId={selectedVariantId}
+            onSelectVariant={setSelectedVariantId}
+          />
+        ) : (
+          // The read SUCCEEDED and returned nothing usable — a service that does not exist, or one the
+          // mappers refused. Not an error state: nothing failed, the thing simply is not there.
+          <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+            <p className="text-base font-semibold text-ink">{tCommon("notFound.title")}</p>
+            <p className="max-w-xs text-sm text-muted">{tCommon("notFound.subtitle")}</p>
+          </div>
+        )}
+      </QueryBoundary>
+    </MobileShell>
+  );
+}
+
+/** One pass, no nested lookup. Returns null for a service with no variants — nothing to preselect. */
+function cheapestVariantId(variants: CatalogVariant[]): string | null {
+  let cheapest: CatalogVariant | null = null;
+  for (const variant of variants) {
+    if (cheapest === null || variant.pricePaise < cheapest.pricePaise) cheapest = variant;
+  }
+  return cheapest?.id ?? null;
+}
+
+function ServiceDetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-5 p-4" aria-busy="true">
+      <Skeleton className="h-6 w-52" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-4/5" />
+      </div>
+      <Skeleton className="h-4 w-32" />
+      {[0, 1].map((row) => (
+        <Skeleton key={row} className="h-14 w-full rounded-card" />
+      ))}
+    </div>
+  );
+}

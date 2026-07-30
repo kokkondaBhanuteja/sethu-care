@@ -38,5 +38,9 @@
     "trending": "ट्रेंडिंग",
     "clear": "साफ़ करें",
     "noResults": "“{{query}}” से मेल खाती कोई सेवा नहीं"
+  },
+  "detail": {
+    "chooseOption": "Choose an option",
+    "unavailable": "This service can't be booked yet."
   }
 }
