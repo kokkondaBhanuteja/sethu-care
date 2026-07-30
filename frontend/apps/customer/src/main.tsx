@@ -9,6 +9,7 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 import App from "./App";
 import { env } from "./lib/env";
 import { createQueryClient } from "./lib/query/queryClient";
+import { showToast } from "./lib/toast/toastStore";
 import "./index.css";
 
 // Stamp <html data-platform> before first paint so each platform gets its native chrome on the very
@@ -36,10 +37,13 @@ initI18n(detectBrowserLanguage());
 
 const queryClient = createQueryClient({
   onMutationError: (error) => {
-    // TODO(F2): route this to the toast surface once the shell has one. Logging beats swallowing —
-    // a failed write with no feedback anywhere is the worst option, and this at least makes it
-    // visible in dev rather than silently lost.
-    console.error("mutation failed", error.code, error.message);
+    // A failed READ renders in place through QueryBoundary. A failed WRITE has no such home — the
+    // screen looks exactly as it did — so without this the customer taps Confirm, sees nothing happen,
+    // and taps it again.
+    //
+    // The CODE, never the message: normalizeError fills message from the server's statusText when there
+    // is one, and this app ships in three languages. The toast translates the code itself.
+    showToast(error.code);
   },
 });
 

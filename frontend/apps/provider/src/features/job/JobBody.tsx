@@ -7,6 +7,8 @@ import type { TechnicianJob } from "./job.api";
 export interface JobBodyProps {
   job: TechnicianJob;
   onAction: (action: string) => void;
+  /** Opens the OTP sheet. Separate from onAction because these two need the customer's code. */
+  onVerifyWithCode: (action: "VERIFY_START" | "VERIFY_COMPLETION") => void;
   onPickPhoto: () => void;
   isBusy: boolean;
   /** Photos uploaded in this session, for immediate feedback. */
@@ -30,7 +32,14 @@ const FLOW_LABELS = {
 } as const;
 
 /** Props-only, so every state is reviewable without a live job. */
-export function JobBody({ job, onAction, onPickPhoto, isBusy, photoCount }: JobBodyProps) {
+export function JobBody({
+  job,
+  onAction,
+  onVerifyWithCode,
+  onPickPhoto,
+  isBusy,
+  photoCount,
+}: JobBodyProps) {
   const { t } = useTranslation("jobs");
   const allows = (action: string) => job.allowedActions.includes(action);
   const flowAction = FLOW_ACTIONS.find(allows);
@@ -77,6 +86,32 @@ export function JobBody({ job, onAction, onPickPhoto, isBusy, photoCount }: JobB
       {flowAction ? (
         <Button onClick={() => onAction(flowAction)} disabled={isBusy} className="h-14 w-full">
           {t(FLOW_LABELS[flowAction])}
+        </Button>
+      ) : null}
+
+      {/* THE FALLBACK PATH. The customer normally attests in their own app — better evidence than a
+          code read aloud. But when they cannot (no app, dead battery, phone left inside) the server
+          still accepts the OTP from the technician, and without these buttons that job is stuck. They
+          appear only while the server actually offers the action. */}
+      {allows("VERIFY_START") ? (
+        <Button
+          variant="outline"
+          onClick={() => onVerifyWithCode("VERIFY_START")}
+          disabled={isBusy}
+          className="h-12 w-full"
+        >
+          {t("otp.verifyStart")}
+        </Button>
+      ) : null}
+
+      {allows("VERIFY_COMPLETION") ? (
+        <Button
+          variant="outline"
+          onClick={() => onVerifyWithCode("VERIFY_COMPLETION")}
+          disabled={isBusy}
+          className="h-12 w-full"
+        >
+          {t("otp.verifyComplete")}
         </Button>
       ) : null}
 

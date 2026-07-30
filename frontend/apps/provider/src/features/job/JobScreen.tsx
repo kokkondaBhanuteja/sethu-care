@@ -5,6 +5,7 @@ import { useTranslation } from "@sethu/i18n";
 import { Skeleton } from "@sethu/ui-web";
 
 import { JobBody } from "./JobBody";
+import { OtpSheet, type OtpPurpose } from "./OtpSheet";
 import { applyJobAction, fetchJob, uploadWorkPhoto } from "./job.api";
 import { downscaleImage } from "./downscale";
 
@@ -22,18 +23,28 @@ export function JobScreen() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [photoCount, setPhotoCount] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
+  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose | null>(null);
+  const [otpRejected, setOtpRejected] = useState(false);
 
   const job = useQuery({ queryKey: JOB_QUERY_KEY, queryFn: fetchJob });
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: JOB_QUERY_KEY });
 
   const act = useMutation({
-    mutationFn: (action: string) => applyJobAction(job.data?.bookingId ?? "", action),
+    mutationFn: (input: { action: string; code?: string }) =>
+      applyJobAction(job.data?.bookingId ?? "", input.action, input.code),
     onSuccess: () => {
       setError(null);
+      // Close the sheet only on success. A rejected code must leave it open, or the technician has to
+      // reopen it to try again while the customer is still reading the digits out.
+      setOtpPurpose(null);
+      setOtpRejected(false);
       refresh();
     },
-    onError: (thrown) => setError(normalizeError(thrown, "")),
+    onError: (thrown, input) => {
+      setError(normalizeError(thrown, ""));
+      if (input.code) setOtpRejected(true);
+    },
   });
 
   const upload = useMutation({
@@ -68,7 +79,11 @@ export function JobScreen() {
     <main className="min-h-dvh bg-canvas">
       <JobBody
         job={job.data}
-        onAction={(action) => act.mutate(action)}
+        onAction={(action) => act.mutate({ action })}
+        onVerifyWithCode={(purpose) => {
+          setOtpRejected(false);
+          setOtpPurpose(purpose);
+        }}
         onPickPhoto={() => fileInput.current?.click()}
         isBusy={act.isPending || upload.isPending}
         photoCount={photoCount}
@@ -79,6 +94,17 @@ export function JobScreen() {
           {t("photos.error")}
         </p>
       ) : null}
+
+      <OtpSheet
+        purpose={otpPurpose}
+        onClose={() => {
+          setOtpPurpose(null);
+          setOtpRejected(false);
+        }}
+        onSubmit={(purpose, code) => act.mutate({ action: purpose, code })}
+        isBusy={act.isPending}
+        invalid={otpRejected}
+      />
 
       {/* `capture="environment"` asks for the REAR camera directly rather than a gallery picker: the
           technician is photographing the work in front of them, not choosing an old picture. */}

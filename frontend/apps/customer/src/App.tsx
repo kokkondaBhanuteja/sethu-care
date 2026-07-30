@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router";
 import { usePreferences, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 
+import { Toaster } from "./components/states/Toaster";
 import { AccountScreen } from "./features/account/AccountScreen";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
@@ -44,71 +45,77 @@ export default function App() {
   }, [hydrateSession, hydratePreferences, hydrateDraft]);
 
   return (
-    <Routes>
-      {/* Home IS the catalog in slice 1: there is no separate landing screen to justify a tab of its
+    <>
+      <Routes>
+        {/* Home IS the catalog in slice 1: there is no separate landing screen to justify a tab of its
           own, and an extra hop between the tab and the services helps nobody. /services is the same
           screen so a deep link into browsing works. */}
-      <Route path={ROUTE_PATTERNS.home} element={<CatalogScreen />} />
-      <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
-      <Route path={ROUTE_PATTERNS.service} element={<ServiceDetailScreen />} />
-      <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
+        <Route path={ROUTE_PATTERNS.home} element={<CatalogScreen />} />
+        <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
+        <Route path={ROUTE_PATTERNS.service} element={<ServiceDetailScreen />} />
+        <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
 
-      {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
-      <Route
-        path={ROUTE_PATTERNS.address}
-        element={
-          <RequireAuth>
-            <AddressScreen />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path={ROUTE_PATTERNS.confirm}
-        element={
-          <RequireAuth>
-            <ConfirmScreen />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path={ROUTE_PATTERNS.booking}
-        element={
-          <RequireAuth>
-            <LiveBookingScreen />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path={ROUTE_PATTERNS.bookings}
-        element={
-          <RequireAuth>
-            <HistoryScreen />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path={ROUTE_PATTERNS.payment}
-        element={
-          <RequireAuth>
-            <PaymentScreen />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path={ROUTE_PATTERNS.review}
-        element={
-          <RequireAuth>
-            <ReviewScreen />
-          </RequireAuth>
-        }
-      />
-      {/* NOT behind RequireAuth, unlike the rest of the tail. Choosing a language must not require an
+        {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
+        <Route
+          path={ROUTE_PATTERNS.address}
+          element={
+            <RequireAuth>
+              <AddressScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.confirm}
+          element={
+            <RequireAuth>
+              <ConfirmScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.booking}
+          element={
+            <RequireAuth>
+              <LiveBookingScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.bookings}
+          element={
+            <RequireAuth>
+              <HistoryScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.payment}
+          element={
+            <RequireAuth>
+              <PaymentScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.review}
+          element={
+            <RequireAuth>
+              <ReviewScreen />
+            </RequireAuth>
+          }
+        />
+        {/* NOT behind RequireAuth, unlike the rest of the tail. Choosing a language must not require an
           account — someone who cannot read English needs the language switch BEFORE they can get
           through sign-in. AccountScreen renders the anonymous variant when there is no session. */}
-      <Route path={ROUTE_PATTERNS.account} element={<AccountScreen />} />
+        <Route path={ROUTE_PATTERNS.account} element={<AccountScreen />} />
 
-      <Route path={ROUTE_PATTERNS.notFound} element={<NotFoundScreen />} />
-    </Routes>
+        <Route path={ROUTE_PATTERNS.notFound} element={<NotFoundScreen />} />
+      </Routes>
+
+      {/* Outside the routes so a toast survives a navigation — a write that fails as the screen changes
+          is exactly when the customer needs to be told. */}
+      <Toaster />
+    </>
   );
 }
 

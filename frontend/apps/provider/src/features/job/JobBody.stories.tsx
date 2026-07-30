@@ -23,6 +23,7 @@ const meta = {
   args: {
     job,
     onAction: () => {},
+    onVerifyWithCode: () => {},
     onPickPhoto: () => {},
     isBusy: false,
     photoCount: 0,
@@ -62,6 +63,22 @@ export const EnRoute: Story = withJob({
 export const Arrived: Story = withJob({
   state: "ARRIVED",
   allowedActions: ["ESCALATE"],
+});
+
+/**
+ * THE FALLBACK. The customer cannot attest — no app, dead battery, phone left inside — so the server
+ * still offers VERIFY_START to the technician, who asks them for the texted code. Without this button
+ * that job is stuck, because the backend requires a code from anyone who is not the customer.
+ */
+export const ArrivedAwaitingCode: Story = withJob({
+  state: "ARRIVED",
+  allowedActions: ["VERIFY_START", "ESCALATE"],
+});
+
+/** The same fallback at the other end of the job. */
+export const AwaitingCompletionCode: Story = withJob({
+  state: "AWAITING_COMPLETION",
+  allowedActions: ["VERIFY_COMPLETION", "ESCALATE"],
 });
 
 export const InProgress: Story = withJob({

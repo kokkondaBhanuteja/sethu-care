@@ -41,11 +41,21 @@ export async function fetchJob(): Promise<TechnicianJob | null> {
   };
 }
 
-/** Drive the job forward. The token scopes this to its own booking; another id returns 403. */
-export async function applyJobAction(bookingId: string, action: string): Promise<void> {
+/**
+ * Drive the job forward. The token scopes this to its own booking; another id returns 403.
+ *
+ * `code` carries the customer's OTP for VERIFY_START and VERIFY_COMPLETION. The backend REQUIRES it
+ * from anyone who is not the customer — the customer attests in their own app, everyone else proves
+ * they were told the code. Omitted for every other action, which takes none.
+ */
+export async function applyJobAction(
+  bookingId: string,
+  action: string,
+  code?: string,
+): Promise<void> {
   await transitionBooking({
     path: { id: bookingId },
-    body: { action },
+    body: { action, ...(code ? { code } : {}) },
     throwOnError: true,
   });
 }
