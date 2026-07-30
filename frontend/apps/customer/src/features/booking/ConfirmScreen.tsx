@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 import { normalizeError, type ApiError } from "@sethu/api-client";
-import { paiseToRupeeString } from "@sethu/domain";
+import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { Button } from "@sethu/ui-web";
 
@@ -95,9 +95,7 @@ export function ConfirmScreen() {
       appBar={<AppBar title={t("book.cta")} showBack />}
       actionBar={
         <ActionBar
-          caption={
-            draft ? t("book.total", { amount: paiseToRupeeString(draft.pricePaise) }) : undefined
-          }
+          caption={draft ? t("book.total", { amount: formatPaise(draft.pricePaise) }) : undefined}
         >
           <Button
             className="h-12 w-full"
@@ -113,7 +111,7 @@ export function ConfirmScreen() {
         <div className="flex flex-col gap-3 p-4">
           <Row label={t("detail.duration")} value={draft.serviceName} />
           <Row label={t("book.cta")} value={draft.variantName} />
-          <Row label={t("book.total")} value={paiseToRupeeString(draft.pricePaise)} emphasise />
+          <Row label={t("book.total")} value={formatPaise(draft.pricePaise)} emphasise />
 
           {/* A booking that was created but not confirmed. Say so plainly: the retry resumes rather
               than starting again, and a customer who saw a failure needs to know they are not about to

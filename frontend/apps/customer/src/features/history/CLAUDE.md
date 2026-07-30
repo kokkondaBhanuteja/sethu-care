@@ -10,8 +10,8 @@ Scope: The Bookings tab — what is happening now, and what was done.
   server-side for ops, finance and audit.
 - **The two empties are distinct.** "Nothing in progress" is normal; "nothing ever completed" is a
   different fact. One shared message would blur them.
-- **`quoted_total` is a pre-formatted STRING**, not paise, and renders verbatim. Parsing a formatted
-  string in order to reformat it is how a currency symbol gets doubled.
+- **`quoted_total` is a BARE DECIMAL STRING** ("599.00"), not paise and not formatted. It needs
+  `formatRupeeString`, or the row reads as a number with no unit.
 - **Rows with no id or no readable state are dropped** — a card that cannot be opened or described is
   worse than one fewer row.
 

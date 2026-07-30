@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
+import { formatRupeeString } from "@sethu/domain";
 import { Button, buttonVariants, cn } from "@sethu/ui-web";
 
 export interface PaymentDetails {
   /**
-   * A pre-formatted money STRING from the server — the one money field in the contract that is not
-   * paise. Rendered verbatim: parsing a formatted string in order to reformat it is how a currency
-   * symbol gets doubled or a rounding rule quietly changes between screens.
+   * A decimal money STRING from the server ("599.00") — one of the few money fields that is not paise.
+   *
+   * It carries NO currency symbol and no grouping, which the end-to-end walkthrough is what caught:
+   * rendering it verbatim showed the customer "599.00" and left them to guess the currency. It goes
+   * through formatRupeeString so every amount in the product reads the same way.
    */
   amount: string;
   reference: string;
@@ -56,7 +59,7 @@ export function PaymentBody({ payment, canOpenUpi }: PaymentBodyProps) {
     <div className="flex flex-col gap-4 p-4">
       <section className="flex flex-col items-center gap-1 rounded-card border border-border bg-surface p-6">
         <p className="text-sm text-muted">{t("payment.amountDue")}</p>
-        <p className="text-2xl font-semibold text-ink">{payment.amount}</p>
+        <p className="text-2xl font-semibold text-ink">{formatRupeeString(payment.amount)}</p>
         <p className="text-sm text-muted">
           {payment.isPaid ? t("payment.statusPaid") : t("payment.statusPending")}
         </p>

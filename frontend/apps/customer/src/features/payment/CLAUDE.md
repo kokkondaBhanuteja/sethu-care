@@ -13,8 +13,10 @@ saying what to do instead. The reference-copy path is therefore the **primary** 
 
 ## Business logic
 
-- **`PaymentResponse.amount` is a pre-formatted STRING**, unlike almost every other money field in the
-  contract. Rendered verbatim.
+- **`PaymentResponse.amount` is a BARE DECIMAL STRING** ("599.00"), unlike almost every other money field
+  in the contract, which is paise. It carries no currency symbol and no grouping, so it goes through
+  `formatRupeeString` from `@sethu/domain`. An earlier version rendered it verbatim on the theory that it
+  was already formatted — the end-to-end walkthrough showed a customer "599.00" with no unit.
 - **The reference is monospaced and `select-all`.** Someone reading it into a banking app, or aloud on the
   phone, needs the characters unambiguous.
 - **A failed clipboard write is swallowed.** Access can be refused (insecure context, denied permission);

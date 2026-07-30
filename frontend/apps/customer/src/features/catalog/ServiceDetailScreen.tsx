@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { paiseToRupeeString } from "@sethu/domain";
+import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { Button, Skeleton } from "@sethu/ui-web";
 
@@ -55,9 +55,7 @@ export function ServiceDetailScreen() {
         // The bar appears only once there is something to book. Rendering a disabled button while the
         // service is still loading advertises an action against data nobody has seen yet.
         selected ? (
-          <ActionBar
-            caption={tBooking("book.total", { amount: paiseToRupeeString(selected.pricePaise) })}
-          >
+          <ActionBar caption={tBooking("book.total", { amount: formatPaise(selected.pricePaise) })}>
             <Button
               className="h-12 w-full"
               onClick={() => {

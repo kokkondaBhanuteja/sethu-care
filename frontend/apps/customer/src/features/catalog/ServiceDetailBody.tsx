@@ -1,5 +1,5 @@
 import { Clock, ShieldCheck } from "lucide-react";
-import { paiseToRupeeString } from "@sethu/domain";
+import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { cn } from "@sethu/ui-web";
 
@@ -103,7 +103,7 @@ function VariantRow({
     >
       <span className="min-w-0 flex-1 truncate">{variant.name}</span>
       <span className={cn("shrink-0", isSelected ? "font-semibold" : "font-medium")}>
-        {paiseToRupeeString(variant.pricePaise)}
+        {formatPaise(variant.pricePaise)}
       </span>
     </button>
   );

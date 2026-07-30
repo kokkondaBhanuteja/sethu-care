@@ -12,7 +12,7 @@ function entry(overrides: Partial<HistoryEntry>): HistoryEntry {
     state: "SEARCHING",
     serviceName: "AC service & deep clean",
     city: "Bengaluru",
-    quotedTotal: "₹599",
+    quotedTotal: "599.00",
     createdAt: new Date("2026-07-30T09:00:00+05:30"),
     ...overrides,
   };

@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronRight } from "lucide-react";
+import { formatRupeeString } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { Tabs, TabsList, TabsTrigger, cn } from "@sethu/ui-web";
 
@@ -77,10 +78,12 @@ function HistoryRow({ entry, onOpen }: { entry: HistoryEntry; onOpen: () => void
         <span className="text-sm text-muted">{stateLabel(entry, t)}</span>
       </span>
 
-      {/* Rendered VERBATIM: the server sends a formatted money string here, not paise, and parsing a
-          formatted string in order to reformat it is how a currency symbol gets doubled. */}
+      {/* The server sends a bare decimal here ("599.00"), not paise and not a formatted amount — so it
+          needs the currency symbol adding, or the row reads as a number with no unit. */}
       {entry.quotedTotal ? (
-        <span className="shrink-0 font-semibold text-ink">{entry.quotedTotal}</span>
+        <span className="shrink-0 font-semibold text-ink">
+          {formatRupeeString(entry.quotedTotal)}
+        </span>
       ) : null}
 
       <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden="true" />

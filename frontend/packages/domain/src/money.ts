@@ -24,3 +24,20 @@ export function paiseToRupees(paise: number): number {
 export function paiseToRupeeString(paise: number): string {
   return (paise / 100).toFixed(2);
 }
+
+/**
+ * Format a rupee STRING from the backend for display, e.g. "599.00" -> "₹599.00".
+ *
+ * Several contract fields carry money as an already-decimalised string rather than paise —
+ * `PaymentResponse.amount`, `SummaryResponse.quoted_total`. Those strings have NO currency symbol and
+ * no grouping, so rendering them verbatim shows a customer "599.00" and leaves them to guess the
+ * currency. This routes them through the same Intl formatter as `formatPaise`, so every amount in the
+ * product reads the same way regardless of which shape the server sent.
+ *
+ * An unparseable value is returned unchanged rather than shown as "NaN" — a wrong-looking number the
+ * customer can still read beats a broken one they cannot.
+ */
+export function formatRupeeString(value: string): string {
+  const rupees = Number(value);
+  return Number.isFinite(rupees) ? inrFormatter.format(rupees) : value;
+}

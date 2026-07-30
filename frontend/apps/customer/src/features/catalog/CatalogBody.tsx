@@ -1,5 +1,5 @@
 import { Clock } from "lucide-react";
-import { paiseToRupeeString } from "@sethu/domain";
+import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { SearchInput, cn } from "@sethu/ui-web";
 
@@ -93,7 +93,7 @@ function ServiceCard({ service, onSelect }: { service: CatalogService; onSelect:
             which reads as free. */}
         {service.fromPaise > 0 ? (
           <span className="font-semibold text-ink">
-            {t("home.startingAt", { price: paiseToRupeeString(service.fromPaise) })}
+            {t("home.startingAt", { price: formatPaise(service.fromPaise) })}
           </span>
         ) : null}
         {service.estimatedMinutes > 0 ? (

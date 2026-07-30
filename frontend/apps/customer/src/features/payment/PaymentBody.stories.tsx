@@ -10,8 +10,9 @@ const meta = {
   parameters: { layout: "centered" },
   args: {
     payment: {
-      // Verbatim from the server: the one money field in the contract that is a formatted string.
-      amount: "₹599",
+      // The server's REAL shape: a bare decimal with no symbol. The fixture said "₹599" until the
+      // end-to-end walkthrough showed what actually comes back.
+      amount: "599.00",
       reference: "SC-PAY-88213-QK",
       isPaid: false,
       upiLink: "upi://pay?pa=sethucare@upi&pn=SETHU-CARE&am=599",

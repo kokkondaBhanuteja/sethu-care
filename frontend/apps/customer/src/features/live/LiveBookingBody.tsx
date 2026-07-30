@@ -1,5 +1,5 @@
 import { AlertTriangle, MapPin, Wrench } from "lucide-react";
-import { paiseToRupeeString } from "@sethu/domain";
+import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { Button } from "@sethu/ui-web";
 
@@ -112,9 +112,7 @@ export function LiveBookingBody({
           <Wrench className="size-4" aria-hidden="true" />
           {booking.serviceName}
         </span>
-        <span className="font-semibold text-ink">
-          {paiseToRupeeString(booking.quotedTotalPaise)}
-        </span>
+        <span className="font-semibold text-ink">{formatPaise(booking.quotedTotalPaise)}</span>
       </section>
 
       {/* ATTESTATION. The customer confirms what they have actually seen — the tap from their own
