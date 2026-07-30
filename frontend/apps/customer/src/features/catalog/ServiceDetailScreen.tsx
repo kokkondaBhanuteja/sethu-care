@@ -10,6 +10,7 @@ import { ActionBar } from "../../layouts/ActionBar";
 import { AppBar } from "../../layouts/AppBar";
 import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
+import { useBookingDraft } from "../booking/draft.store";
 import { ServiceDetailBody } from "./ServiceDetailBody";
 import { fetchService } from "./catalog.api";
 import type { CatalogVariant } from "./catalog.types";
@@ -28,6 +29,7 @@ export function ServiceDetailScreen() {
   const { t: tBooking } = useTranslation("booking");
   const { t: tCommon } = useTranslation("common");
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const startDraft = useBookingDraft((state) => state.start);
 
   const service = useQuery({
     queryKey: CATALOG_QUERY_KEYS.service(serviceId),
@@ -58,11 +60,20 @@ export function ServiceDetailScreen() {
           >
             <Button
               className="h-12 w-full"
-              onClick={() =>
-                // Sign-in is enforced by the guard on /address, and it carries `state.from` so the
-                // customer returns here rather than to the home screen.
-                void navigate(ROUTES.address)
-              }
+              onClick={() => {
+                // Persist the choice BEFORE navigating. /address is guarded, so an anonymous customer
+                // is about to be sent through sign-in — a full route change that in-memory state does
+                // not survive if the WebView is evicted while they read the SMS. Without this they
+                // return signed in to a confirm screen with nothing selected.
+                startDraft({
+                  serviceId: service.data?.id ?? "",
+                  serviceName: service.data?.name ?? "",
+                  variantId: selected.id,
+                  variantName: selected.name,
+                  pricePaise: selected.pricePaise,
+                });
+                void navigate(ROUTES.address);
+              }}
             >
               {tBooking("book.cta")}
             </Button>

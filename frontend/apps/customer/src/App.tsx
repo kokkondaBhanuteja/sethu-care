@@ -7,6 +7,9 @@ import { AccountScreen } from "./features/account/AccountScreen";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
+import { AddressScreen } from "./features/address/AddressScreen";
+import { ConfirmScreen } from "./features/booking/ConfirmScreen";
+import { useBookingDraft } from "./features/booking/draft.store";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
 import { RequireAuth } from "./routes/RequireAuth";
@@ -22,6 +25,7 @@ import { ROUTE_PATTERNS } from "./routes/routes.constants";
 export default function App() {
   const hydrateSession = useSession((state) => state.hydrate);
   const hydratePreferences = usePreferences((state) => state.hydrate);
+  const hydrateDraft = useBookingDraft((state) => state.hydrate);
 
   useEffect(() => {
     void hydrateSession();
@@ -30,7 +34,10 @@ export default function App() {
     // picks Telugu is back in English on the next launch, and a setting that silently forgets is worse
     // than one that was never offered. useLanguage applies the value once it lands.
     void hydratePreferences();
-  }, [hydrateSession, hydratePreferences]);
+    // The in-progress booking. It has to be read before /address or /confirm render, or a customer who
+    // reloaded mid-flow is told they have no booking in progress when they do.
+    void hydrateDraft();
+  }, [hydrateSession, hydratePreferences, hydrateDraft]);
 
   return (
     <Routes>
@@ -47,7 +54,7 @@ export default function App() {
         path={ROUTE_PATTERNS.address}
         element={
           <RequireAuth>
-            <PendingScreen titleKey="nav.account" />
+            <AddressScreen />
           </RequireAuth>
         }
       />
@@ -55,7 +62,7 @@ export default function App() {
         path={ROUTE_PATTERNS.confirm}
         element={
           <RequireAuth>
-            <PendingScreen titleKey="nav.bookings" />
+            <ConfirmScreen />
           </RequireAuth>
         }
       />
