@@ -70,6 +70,52 @@ func (service *Service) RecordAdminAction(ctx context.Context, actorUserID uuid.
 	return nil
 }
 
+// customerActionKeyEntityType marks a CUSTOMER's replay records.
+//
+// Deliberately its own value rather than reusing actionKeyEntityType. The console's audit list and
+// the refund rate limiter both pin entity_type, on the assumption that such a row was written by
+// an operator; letting customer receipts share the marker would silently make them eligible for
+// reads that were never written with them in mind.
+const customerActionKeyEntityType = "customer_action_key"
+
+// ReplayCustomerAction returns the stored response for a customer's idempotency key, if the key
+// has been seen. found=false means the caller should execute and then record.
+//
+// This is the DURABLE half of customer idempotency. The Redis path in front of it only serialises
+// simultaneous requests, and Redis is optional — with it absent, the cache-only design deduped
+// nothing at all, so a double-tapped Book button created two bookings and charged for two visits.
+func (service *Service) ReplayCustomerAction(ctx context.Context, keyID uuid.UUID) (response []byte, found bool, err error) {
+	raw, err := sqlcgen.New(service.pool).GetCustomerActionReplay(ctx, keyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("reading customer replay record: %w", err)
+	}
+	return raw, true, nil
+}
+
+// RecordCustomerAction stores what the first execution returned, so a replayed key returns it
+// instead of acting again.
+//
+// Like the admin store this is lookup-then-insert with no unique guard, so two SIMULTANEOUS
+// requests carrying one key can both execute. That is why the Redis lock stays in front where it
+// is available, and why the domain's own guards have to remain the real protection. The case the
+// header exists for — a retry after a timeout, or an impatient second tap — is sequential, and
+// always finds the stored response.
+func (service *Service) RecordCustomerAction(ctx context.Context, customerID uuid.UUID, operation string, keyID uuid.UUID, response any) error {
+	if err := Record(ctx, service.pool, Entry{
+		ActorUserID: &customerID,
+		Action:      operation,
+		EntityType:  customerActionKeyEntityType,
+		EntityID:    keyID,
+		After:       response,
+	}); err != nil {
+		return fmt.Errorf("recording customer replay receipt: %w", err)
+	}
+	return nil
+}
+
 // UnmarshalReceipt decodes a stored replay receipt into the operation's receipt type.
 func UnmarshalReceipt(raw []byte, into any) error {
 	if err := json.Unmarshal(raw, into); err != nil {

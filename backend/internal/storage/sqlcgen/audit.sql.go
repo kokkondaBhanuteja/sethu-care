@@ -289,6 +289,28 @@ func (q *Queries) GetAdminActionReplay(ctx context.Context, entityID uuid.UUID) 
 	return after, err
 }
 
+const getCustomerActionReplay = `-- name: GetCustomerActionReplay :one
+SELECT after
+FROM audit_logs
+WHERE entity_type = 'customer_action_key' AND entity_id = $1
+ORDER BY created_at, id
+LIMIT 1
+`
+
+// The idempotent-replay record for a CUSTOMER mutation, under entity_type
+// 'customer_action_key'.
+//
+// A separate entity_type from 'admin_action_key' rather than a widened filter: the admin audit
+// list and the refund rate limiter both pin entity_type, and quietly letting customer rows share
+// the admin marker would make them eligible for reads written on the assumption that every such
+// row belongs to an operator. Oldest first — the FIRST receipt is the one a replay must return.
+func (q *Queries) GetCustomerActionReplay(ctx context.Context, entityID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getCustomerActionReplay, entityID)
+	var after []byte
+	err := row.Scan(&after)
+	return after, err
+}
+
 const insertAuditLog = `-- name: InsertAuditLog :exec
 INSERT INTO audit_logs (actor_user_id, actor_kind, action, entity_type, entity_id, before, after, correlation_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

@@ -78,7 +78,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewPaymentHandler(deps.Ledger, deps.Razorpay, deps.UPIVPA, deps.UPIPayee, deps.Logger).RegisterHuma(api)
 	NewPhotoHandler(deps.Verification, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewLocationHandler(deps.Identity, deps.Verification, deps.Logger).RegisterHuma(api)
-	New(deps.Booking, deps.Verification, deps.Reviews, deps.Flow, deps.Logger).RegisterHuma(api)
+	New(deps.Booking, deps.Verification, deps.Reviews, deps.Audit, deps.Flow, deps.Logger).RegisterHuma(api)
 	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
 		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Flow,
 		deps.AdminAccounts, deps.Signer, deps.OTPSender, deps.DevEchoOTP, deps.Environment).RegisterHuma(api)

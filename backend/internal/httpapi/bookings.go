@@ -6,7 +6,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/booking"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
@@ -27,12 +27,16 @@ type Handler struct {
 	bookings     *booking.Service
 	verification *verification.Service
 	reviews      *reviews.Service
-	flow         *flow.Controller // optional; backs Idempotency-Key dedupe on create
-	log          *slog.Logger
+	// audit backs the DURABLE half of Idempotency-Key dedupe. Required, not optional: without it
+	// a replayed key would create a second booking.
+	audit *audit.Service
+	// flow only serialises simultaneous requests carrying one key. Optional — Redis may be absent.
+	flow *flow.Controller
+	log  *slog.Logger
 }
 
-func New(bookings *booking.Service, verifier *verification.Service, reviewer *reviews.Service, control *flow.Controller, log *slog.Logger) *Handler {
-	return &Handler{bookings: bookings, verification: verifier, reviews: reviewer, flow: control, log: log}
+func New(bookings *booking.Service, verifier *verification.Service, reviewer *reviews.Service, auditor *audit.Service, control *flow.Controller, log *slog.Logger) *Handler {
+	return &Handler{bookings: bookings, verification: verifier, reviews: reviewer, audit: auditor, flow: control, log: log}
 }
 
 // RegisterHuma mounts the booking operations. The authorization rule for each is declared right
@@ -143,23 +147,43 @@ func (handler *Handler) create(ctx context.Context, input *createBookingInput) (
 		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
 	}
 
-	// Idempotency: dedupe retries/double-taps. The key is scoped to the caller so one user's key can
-	// never return another's booking. A lock serialises simultaneous requests with the same key; the
-	// cache short-circuits sequential ones. Degrades cleanly when Redis is absent (no dedupe).
-	idemKey := ""
-	if input.IdempotencyKey != "" && handler.flow != nil {
-		idemKey = "booking:" + caller.ID.String() + ":" + input.IdempotencyKey
-		release, _, lockErr := handler.flow.LockWait(ctx, idemKey, 10*time.Second, 3*time.Second)
-		if lockErr != nil {
-			return nil, toHumaError(handler.log, lockErr)
-		}
-		defer release()
-		cached, found, recallErr := handler.flow.Recall(ctx, idemKey)
-		if recallErr == nil && found {
-			var resp bookingResponse
-			if err := json.Unmarshal([]byte(cached), &resp); err == nil {
-				return &bookingOutput{Body: resp}, nil
+	// Idempotency: dedupe retries and double-taps. The key is scoped to the caller, so one user's
+	// key can never return another's booking.
+	//
+	// TWO LAYERS, ON PURPOSE. Postgres is the DURABLE record and the one that matters: it makes a
+	// replayed key return the original booking whether or not Redis exists. Redis, when present,
+	// only serialises SIMULTANEOUS requests — the store is lookup-then-insert with no unique
+	// guard, so two truly concurrent taps can still both execute.
+	//
+	// It used to be Redis alone, which meant that with Redis unconfigured — a supported mode,
+	// flow.Disabled() — idempotency silently did nothing, and one double-tapped Book button
+	// created two bookings and dispatched two technicians to the same address.
+	var keyID uuid.UUID
+	haveKey := input.IdempotencyKey != ""
+	if haveKey {
+		keyID = audit.ActionKeyID("createBooking", caller.ID.String(), input.IdempotencyKey)
+
+		if handler.flow != nil {
+			release, _, lockErr := handler.flow.LockWait(ctx,
+				"booking:"+caller.ID.String()+":"+input.IdempotencyKey, 10*time.Second, 3*time.Second)
+			if lockErr != nil {
+				return nil, toHumaError(handler.log, lockErr)
 			}
+			defer release()
+		}
+
+		stored, found, replayErr := handler.audit.ReplayCustomerAction(ctx, keyID)
+		if replayErr != nil {
+			return nil, toHumaError(handler.log, replayErr)
+		}
+		if found {
+			var resp bookingResponse
+			if err := audit.UnmarshalReceipt(stored, &resp); err != nil {
+				// The row exists but cannot be decoded. Refuse rather than fall through and
+				// create a second booking, which is the one outcome the header exists to prevent.
+				return nil, toHumaError(handler.log, err)
+			}
+			return &bookingOutput{Body: resp}, nil
 		}
 	}
 
@@ -179,11 +203,12 @@ func (handler *Handler) create(ctx context.Context, input *createBookingInput) (
 		QuotedTotalPaise: created.QuotedTotal.Paise(),
 		AllowedActions:   actionStrings(booking.AllowedActions(created.State)),
 	}
-	if idemKey != "" {
-		if encoded, marshalErr := json.Marshal(resp); marshalErr == nil {
-			if err := handler.flow.Remember(ctx, idemKey, string(encoded), 10*time.Minute); err != nil {
-				handler.log.Error("caching idempotency result", "err", err)
-			}
+	// Recorded AFTER the booking is committed, and logged rather than returned on failure: the
+	// booking exists and the customer must be told so. A failure here costs deduplication of a
+	// later retry, which is strictly better than reporting an error for work that succeeded.
+	if haveKey {
+		if err := handler.audit.RecordCustomerAction(ctx, caller.ID, "createBooking", keyID, resp); err != nil {
+			handler.log.Error("recording booking idempotency receipt", "err", err, "booking_id", created.BookingID)
 		}
 	}
 	return &bookingOutput{Body: resp}, nil

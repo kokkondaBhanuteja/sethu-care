@@ -86,6 +86,20 @@ WHERE entity_type = 'admin_action_key' AND entity_id = $1
 ORDER BY created_at, id
 LIMIT 1;
 
+-- name: GetCustomerActionReplay :one
+-- The idempotent-replay record for a CUSTOMER mutation, under entity_type
+-- 'customer_action_key'.
+--
+-- A separate entity_type from 'admin_action_key' rather than a widened filter: the admin audit
+-- list and the refund rate limiter both pin entity_type, and quietly letting customer rows share
+-- the admin marker would make them eligible for reads written on the assumption that every such
+-- row belongs to an operator. Oldest first — the FIRST receipt is the one a replay must return.
+SELECT after
+FROM audit_logs
+WHERE entity_type = 'customer_action_key' AND entity_id = $1
+ORDER BY created_at, id
+LIMIT 1;
+
 -- name: CountAdminAuditActionsSince :one
 -- How often an admin has performed a booking action recently, plus the oldest occurrence in
 -- the window — the refund rate limit's counter and its reset instant. entity_type is pinned
