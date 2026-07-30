@@ -6,6 +6,7 @@ import { useTranslation } from "@sethu/i18n";
 import { AccountScreen } from "./features/account/AccountScreen";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
 import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
+import { SignInScreen } from "./features/auth/SignInScreen";
 import { AppBar } from "./layouts/AppBar";
 import { MobileShell } from "./layouts/MobileShell";
 import { RequireAuth } from "./routes/RequireAuth";
@@ -39,7 +40,7 @@ export default function App() {
       <Route path={ROUTE_PATTERNS.home} element={<CatalogScreen />} />
       <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
       <Route path={ROUTE_PATTERNS.service} element={<ServiceDetailScreen />} />
-      <Route path={ROUTE_PATTERNS.signIn} element={<PendingScreen titleKey="account.title" />} />
+      <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
 
       {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
       <Route
