@@ -46,6 +46,13 @@ export { Input, inputVariants, type InputProps } from "./components/Input";
 export { Textarea, textareaVariants, type TextareaProps } from "./components/Textarea";
 export { SearchInput, type SearchInputProps } from "./components/SearchInput";
 export {
+  OtpInput,
+  otpRowVariants,
+  otpCellVariants,
+  type OtpInputProps,
+  type OtpInputSize,
+} from "./components/OtpInput";
+export {
   Select,
   SelectGroup,
   SelectValue,
