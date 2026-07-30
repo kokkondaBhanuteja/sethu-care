@@ -1,8 +1,8 @@
 // Vocabulary and presentation rules for the bookings feature.
 //
-// BOOKING_STATES mirrors backend/internal/booking/state.go verbatim (the closed set of thirteen);
-// neither the generated client nor @sethu/domain exports it yet. When the backend contract grows a
-// real enum, delete this block and re-export the generated one.
+// The state vocabulary now comes from @sethu/domain, which mirrors
+// backend/internal/booking/state.go verbatim. What lives here is only the console's PRESENTATION
+// of it — the keyed lookup, the icons, the segment grouping.
 
 import {
   AlertTriangle,
@@ -26,8 +26,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { BookingState as DomainBookingState } from "@sethu/domain";
+
 import type { PillTone } from "../../components/ui/Pill";
 
+/**
+ * Named access to each state, for the console's own switch tables and icon maps.
+ *
+ * This stays a keyed object while @sethu/domain exports a flat list, because the two answer
+ * different questions: this one is `BOOKING_STATES.enRoute` at 171 call sites, that one is the
+ * closed set and the union type. What is NOT duplicated any more is the VOCABULARY — `satisfies`
+ * makes every value here prove itself against the shared union, so a state renamed or dropped
+ * backend-side fails this file at compile time rather than drifting quietly.
+ */
 export const BOOKING_STATES = {
   draft: "DRAFT",
   confirmed: "CONFIRMED",
@@ -42,9 +53,9 @@ export const BOOKING_STATES = {
   rescheduled: "RESCHEDULED",
   cancelled: "CANCELLED",
   failed: "FAILED",
-} as const;
+} as const satisfies Record<string, DomainBookingState>;
 
-export type BookingState = (typeof BOOKING_STATES)[keyof typeof BOOKING_STATES];
+export type BookingState = DomainBookingState;
 
 /**
  * Three segments, deliberately not four: docs/Booking-Workflow-Decisions.md D1 removed "Scheduled"

@@ -43,8 +43,14 @@ Purpose: find any booking fast, and answer "why is this one stuck?" without leav
 - **Three segments, never four.** "Scheduled" is removed: nothing is future-dated
   (`docs/Booking-Workflow-Decisions.md` D1). Admin still sees Cancelled, which also holds `FAILED`.
 - **RESCHEDULED is offered nowhere.** D1 deleted rescheduling, so the state sits in no segment and
-  no filter option — `BOOKING_STATES` keeps the constant only because it mirrors
+  no filter option — `BOOKING_STATES` keeps the constant only because the vocabulary mirrors
   `backend/internal/booking/state.go` verbatim.
+- **The vocabulary now comes from `@sethu/domain`.** `BookingState` is re-exported from there and the
+  keyed `BOOKING_STATES` object `satisfies Record<string, BookingState>`, so a state renamed or
+  dropped backend-side fails this file at compile time. The object itself stays keyed (it is
+  `BOOKING_STATES.enRoute` at 171 call sites) — what is shared is the vocabulary, not the shape.
+  `lib/http/bookingStateContract.ts` pins `@sethu/domain` to the GENERATED union, which is the check
+  that catches the backend growing a fourteenth state.
 - **Assign only from `ESCALATED` or `FAILED`.** Dispatch is automated; admin assign is a rescue
   tool, not routine.
 - **The timeline is the point.** Each auto-dispatch round is an entry, carrying round number,
@@ -90,8 +96,8 @@ Select, SearchInput, cn), `components/ui/*` (incl. Drawer and `filterChipClassNa
 
 - No sibling-feature imports. Booking mutations are navigated to, never performed here.
 - No BEM class from `styles/components.css`; only token-backed Tailwind utilities and primitives.
-- `BOOKING_STATES` mirrors `backend/internal/booking/state.go` verbatim. Delete it and re-export the
-  generated vocabulary the moment `@sethu/api-client` types `state` as an enum.
+- The state vocabulary is `@sethu/domain`'s, not this feature's. Add a state there (mirroring
+  `backend/internal/booking/state.go`) and only then give it a key here.
 - Mobile is never the desktop table squeezed: two components over one `useBookingsList()` hook.
 - `bookings.projection.ts` is called only from `bookings.mock.ts` and dies with it.
 

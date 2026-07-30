@@ -16,6 +16,10 @@ export default tseslint.config(
       "**/.turbo/**",
       "**/dist/**",
       "**/dist-e2e*/**",
+      // Storybook's build output. Gitignored, but `pnpm build-storybook` is part of the review gate,
+      // so once anyone runs it `pnpm lint` starts reporting hundreds of errors in minified bundles
+      // and drowns the real ones.
+      "**/storybook-static/**",
       "**/playwright-report/**",
       "**/test-results/**",
       "**/web-build/**",
