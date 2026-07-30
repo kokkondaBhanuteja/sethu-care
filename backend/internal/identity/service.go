@@ -200,10 +200,8 @@ func (service *Service) VerifyOTP(ctx context.Context, phone, code string) (User
 // switched off since login keep renewing their previous authority indefinitely, one refresh at a
 // time, without ever logging in again.
 //
-// KNOWN GAP: VerifyOTP does not check is_active, so a deactivated user can still obtain a fresh
-// token by logging in. Closing that belongs with the login path and its demo-account and
-// find-or-create branches; this refuses at refresh because it is the correct behaviour here, not
-// because the deactivation gate is complete.
+// The login path checks is_active too (findOrCreateCustomer), so the deactivation gate is closed at
+// both doors: a switched-off user can neither refresh nor log back in.
 func (service *Service) UserByID(ctx context.Context, userID uuid.UUID) (User, error) {
 	row, err := sqlcgen.New(service.pool).GetUserByID(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -226,6 +224,15 @@ func (service *Service) findOrCreateCustomer(ctx context.Context, queries *sqlcg
 	existing, err := queries.GetUserByPhone(ctx, phone)
 	switch {
 	case err == nil:
+		// A DEACTIVATED account must not be able to log back in. Without this, switching a user off
+		// only stopped them refreshing (UserByID) while a fresh OTP still minted them a full session —
+		// so the deactivation gate leaked at the one door people actually use.
+		//
+		// Deliberately the same error a bad code produces: telling an unauthenticated caller that this
+		// number exists but is disabled confirms the account to whoever is holding the phone.
+		if !existing.IsActive {
+			return User{}, ErrOtpInvalid
+		}
 		role, perr := ParseRole(existing.Role)
 		if perr != nil {
 			return User{}, perr

@@ -1253,6 +1253,10 @@ export type DashboardSummary = {
     updatedAt: string;
 };
 
+export type DepositCashOutputBody = {
+    deposited: boolean;
+};
+
 export type DepositOutputBody = {
     status?: string;
 };
@@ -1457,6 +1461,12 @@ export type LiveMapSnapshot = {
 export type LocationRequest = {
     lat?: number;
     lng?: number;
+};
+
+export type LogCallAttemptRequest = {
+    durationSeconds?: number;
+    note?: string;
+    outcome: 'NO_ANSWER' | 'BUSY' | 'WRONG_NUMBER' | 'REACHED' | 'VOICEMAIL';
 };
 
 export type ManualCompleteEvidenceError = {
@@ -4484,6 +4494,37 @@ export type OpsUndoAssignResponses = {
 
 export type OpsUndoAssignResponse = OpsUndoAssignResponses[keyof OpsUndoAssignResponses];
 
+export type OpsLogCallAttemptData = {
+    body: LogCallAttemptRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/ops/bookings/{id}/call-attempts';
+};
+
+export type OpsLogCallAttemptErrors = {
+    /**
+     * Not Found
+     */
+    404: AdminError;
+    /**
+     * Error
+     */
+    default: AdminError;
+};
+
+export type OpsLogCallAttemptError = OpsLogCallAttemptErrors[keyof OpsLogCallAttemptErrors];
+
+export type OpsLogCallAttemptResponses = {
+    /**
+     * Created
+     */
+    201: CallAttempt;
+};
+
+export type OpsLogCallAttemptResponse = OpsLogCallAttemptResponses[keyof OpsLogCallAttemptResponses];
+
 export type OpsCancelBookingData = {
     body: CancelBookingRequest;
     headers: {
@@ -4639,6 +4680,37 @@ export type BookingCandidatesResponses = {
 };
 
 export type BookingCandidatesResponse = BookingCandidatesResponses[keyof BookingCandidatesResponses];
+
+export type OpsDepositCashData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/ops/bookings/{id}/cash-deposit';
+};
+
+export type OpsDepositCashErrors = {
+    /**
+     * Not Found
+     */
+    404: AdminError;
+    /**
+     * Error
+     */
+    default: AdminError;
+};
+
+export type OpsDepositCashError = OpsDepositCashErrors[keyof OpsDepositCashErrors];
+
+export type OpsDepositCashResponses = {
+    /**
+     * OK
+     */
+    200: DepositCashOutputBody;
+};
+
+export type OpsDepositCashResponse = OpsDepositCashResponses[keyof OpsDepositCashResponses];
 
 export type OpsManualCompleteBookingData = {
     body: ManualCompleteRequest;

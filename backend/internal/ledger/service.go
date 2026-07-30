@@ -165,6 +165,30 @@ type CashPosition struct {
 	OldestCollectionAt *time.Time
 }
 
+// DepositOnBehalf records a cash deposit an ADMIN accepted at the office counter.
+//
+// It resolves the technician from the CUSTODY record rather than taking one from the caller. That is
+// the whole point: an admin handed an envelope should not also have to say whose cash it was, and
+// letting them name a technician would let a mistyped id credit the wrong person's outstanding
+// balance — the exact figure the reconciliation view exists to keep honest.
+//
+// Everything else — the no-custody, already-deposited and amount rules — is RecordDeposit's, unchanged.
+// This is a different DOOR to the same action, not a second version of it.
+func (service *Service) DepositOnBehalf(ctx context.Context, bookingID uuid.UUID) error {
+	custody, err := sqlcgen.New(service.pool).GetBookingCashCustody(ctx, &bookingID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoCustody
+	}
+	if err != nil {
+		return fmt.Errorf("reading custody: %w", err)
+	}
+	if custody.TechnicianID == nil {
+		// Cash is outstanding but nobody is on the hook for it. Refuse rather than invent a holder.
+		return ErrNoCustody
+	}
+	return service.RecordDeposit(ctx, bookingID, *custody.TechnicianID)
+}
+
 // RecordDeposit records that a technician handed in the cash they were holding for a booking —
 // a CASH_DEPOSIT that offsets the CASH_CUSTODY, closing the loop the reconciliation view tracks.
 func (service *Service) RecordDeposit(ctx context.Context, bookingID, technicianID uuid.UUID) error {

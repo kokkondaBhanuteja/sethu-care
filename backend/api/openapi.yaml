@@ -2715,6 +2715,14 @@ components:
         - sparklines
         - updatedAt
       type: object
+    DepositCashOutputBody:
+      additionalProperties: false
+      properties:
+        deposited:
+          type: boolean
+      required:
+        - deposited
+      type: object
     DepositOutputBody:
       additionalProperties: false
       properties:
@@ -3091,6 +3099,25 @@ components:
         lng:
           format: double
           type: number
+      type: object
+    LogCallAttemptRequest:
+      additionalProperties: false
+      properties:
+        durationSeconds:
+          format: int32
+          type: integer
+        note:
+          type: string
+        outcome:
+          enum:
+            - NO_ANSWER
+            - BUSY
+            - WRONG_NUMBER
+            - REACHED
+            - VOICEMAIL
+          type: string
+      required:
+        - outcome
       type: object
     ManualCompleteEvidenceError:
       additionalProperties: false
@@ -7614,6 +7641,45 @@ paths:
       summary: Compensate an assignment inside the 30s window
       tags:
         - Ops Booking Actions
+  /ops/bookings/{id}/call-attempts:
+    post:
+      operationId: opsLogCallAttempt
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogCallAttemptRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallAttempt"
+          description: Created
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Not Found
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Error
+      security:
+        - bearer: []
+      summary: Record an attempt to reach the customer
+      tags:
+        - Ops Booking Actions
   /ops/bookings/{id}/cancel:
     post:
       operationId: opsCancelBooking
@@ -7793,6 +7859,39 @@ paths:
       summary: List eligible technicians for a booking
       tags:
         - Ops
+  /ops/bookings/{id}/cash-deposit:
+    post:
+      operationId: opsDepositCash
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositCashOutputBody"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Not Found
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Error
+      security:
+        - bearer: []
+      summary: Record cash a technician deposited in person
+      tags:
+        - Ops Booking Actions
   /ops/bookings/{id}/manual-complete:
     post:
       operationId: opsManualCompleteBooking

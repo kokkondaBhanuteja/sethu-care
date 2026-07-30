@@ -17,6 +17,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
 )
 
 // Operation ids double as the replay-record key namespace and its recorded action name.
@@ -474,6 +475,8 @@ func (service *Service) ManualComplete(ctx context.Context, in ManualCompleteInp
 	missing := make([]string, 0, 4)
 	if len(in.Evidence.CallAttemptIDs) == 0 {
 		missing = append(missing, "callAttempts")
+	} else if err := service.verifyCallAttempts(ctx, in.BookingID, in.Evidence.CallAttemptIDs); err != nil {
+		return Receipt{}, err
 	}
 	if !in.Attestations.AttemptedCustomer {
 		missing = append(missing, "attestations.attemptedCustomer")
@@ -618,4 +621,98 @@ func (service *Service) Refund(ctx context.Context, in RefundInput) (RefundRecei
 		return RefundReceipt{}, err
 	}
 	return receipt, nil
+}
+
+// verifyCallAttempts checks that every submitted id is a real attempt ON THIS BOOKING.
+//
+// WITHOUT THIS THE EVIDENCE GATE IS THEATRE. The ids arrive in the request, and until call_attempts
+// existed they were compared against nothing — any string satisfied the requirement, so the gate asked
+// an operator to fill in a field rather than to have actually called someone. Manual completion asserts
+// a completion the customer never confirmed, which is exactly the action whose evidence has to be real.
+//
+// A mismatch reports EVIDENCE_INSUFFICIENT rather than a not-found: from the operator's side the
+// submission is short of usable evidence, which is the same shape of problem as omitting it.
+func (service *Service) verifyCallAttempts(ctx context.Context, bookingID uuid.UUID, ids []string) error {
+	parsed := make([]uuid.UUID, 0, len(ids))
+	for _, raw := range ids {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			// Not even a uuid, so it cannot be one of ours.
+			return &EvidenceError{Missing: []string{"callAttempts"}}
+		}
+		parsed = append(parsed, id)
+	}
+
+	matched, err := sqlcgen.New(service.pool).CountCallAttemptsMatching(ctx, sqlcgen.CountCallAttemptsMatchingParams{
+		BookingID: bookingID,
+		Ids:       parsed,
+	})
+	if err != nil {
+		return fmt.Errorf("verifying call attempts: %w", err)
+	}
+	// Compares against the DISTINCT count, so repeating one id cannot inflate the evidence.
+	if int(matched) < distinctCount(parsed) {
+		return &EvidenceError{Missing: []string{"callAttempts"}}
+	}
+	return nil
+}
+
+func distinctCount(ids []uuid.UUID) int {
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	for _, id := range ids {
+		seen[id] = struct{}{}
+	}
+	return len(seen)
+}
+
+// LogCallAttempt records an operator's attempt to reach the customer.
+//
+// This is the other half of the gate: without a way to log an attempt there is nothing for
+// ManualComplete to validate against, and the completion escape hatch stays shut.
+func (service *Service) LogCallAttempt(ctx context.Context, in LogCallAttemptInput) (CallAttempt, error) {
+	if !validCallOutcome(in.Outcome) {
+		return CallAttempt{}, &ValidationError{Field: "outcome", Message: "unknown call outcome"}
+	}
+
+	row, err := sqlcgen.New(service.pool).InsertCallAttempt(ctx, sqlcgen.InsertCallAttemptParams{
+		BookingID:       in.BookingID,
+		ActorUserID:     in.ActorUserID,
+		Outcome:         in.Outcome,
+		Note:            in.Note,
+		DurationSeconds: in.DurationSeconds,
+	})
+	if err != nil {
+		return CallAttempt{}, fmt.Errorf("recording call attempt: %w", err)
+	}
+
+	return CallAttempt{
+		ID:       row.ID.String(),
+		At:       row.CalledAt.Time,
+		Outcome:  row.Outcome,
+		Duration: row.DurationSeconds,
+		Note:     row.Note,
+	}, nil
+}
+
+// LogCallAttemptInput is one recorded call.
+type LogCallAttemptInput struct {
+	BookingID       uuid.UUID
+	ActorUserID     uuid.UUID
+	Outcome         string
+	Note            string
+	DurationSeconds int32
+}
+
+// CallOutcomes mirrors the CHECK on call_attempts.outcome. The drift test pins the two together.
+func CallOutcomes() []string {
+	return []string{"NO_ANSWER", "BUSY", "WRONG_NUMBER", "REACHED", "VOICEMAIL"}
+}
+
+func validCallOutcome(outcome string) bool {
+	for _, known := range CallOutcomes() {
+		if known == outcome {
+			return true
+		}
+	}
+	return false
 }

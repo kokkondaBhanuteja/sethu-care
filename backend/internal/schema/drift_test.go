@@ -36,6 +36,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
@@ -65,6 +66,7 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"alerts", "kind", toStrings(alert.AllKinds())},
 		{"alerts", "severity", toStrings(alert.AllSeverities())},
 		{"alerts", "subject_kind", toStrings(alert.AllSubjectKinds())},
+		{"call_attempts", "outcome", rescue.CallOutcomes()},
 		{"provider_admin_states", "standing", toStrings(providerops.AllStandings())},
 		{"provider_admin_states", "reason_code", toStrings(providerops.AllSuspendReasons())},
 		{"provider_applications", "status", toStrings(providerops.AllApplicationStatuses())},

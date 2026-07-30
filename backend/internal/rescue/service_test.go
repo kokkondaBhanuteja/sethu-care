@@ -538,7 +538,33 @@ func TestManualCompletionLockGatesAndPath(t *testing.T) {
 		t.Errorf("context = otp %v, provider %q", built.OtpArrivedAt, built.ProviderName)
 	}
 	if len(built.Evidence.CallAttempts) != 0 {
-		t.Errorf("call attempts = %d, want the honest empty list", len(built.Evidence.CallAttempts))
+		t.Errorf("call attempts = %d, want none logged yet", len(built.Evidence.CallAttempts))
+	}
+
+	// Log two REAL attempts. The ids below have to come from here: the evidence gate validates every
+	// submitted id against call_attempts rows on THIS booking, so the arbitrary strings this test used
+	// to pass ("call-1", "call-2") are now correctly refused. That refusal is the point of the gate —
+	// evidence the caller invents is not evidence.
+	firstCall, err := fixture.rescue.LogCallAttempt(ctx, rescue.LogCallAttemptInput{
+		BookingID: bookingID, ActorUserID: fixture.adminID, Outcome: "NO_ANSWER", DurationSeconds: 45,
+	})
+	if err != nil {
+		t.Fatalf("LogCallAttempt: %v", err)
+	}
+	secondCall, err := fixture.rescue.LogCallAttempt(ctx, rescue.LogCallAttemptInput{
+		BookingID: bookingID, ActorUserID: fixture.adminID, Outcome: "VOICEMAIL", Note: "left a message",
+	})
+	if err != nil {
+		t.Fatalf("LogCallAttempt: %v", err)
+	}
+
+	// The context now offers them, which is what the operator selects from.
+	built, err = fixture.rescue.ManualCompletionContext(ctx, bookingID, fixture.adminID)
+	if err != nil {
+		t.Fatalf("ManualCompletionContext after logging: %v", err)
+	}
+	if len(built.Evidence.CallAttempts) != 2 {
+		t.Fatalf("call attempts = %d, want the two just logged", len(built.Evidence.CallAttempts))
 	}
 
 	completeInput := func(key string) rescue.ManualCompleteInput {
@@ -549,7 +575,9 @@ func TestManualCompletionLockGatesAndPath(t *testing.T) {
 			Attestations: rescue.ManualCompletionAttestations{
 				AttemptedCustomer: true, BelievesWorkDone: true, SpokeToProvider: true,
 			},
-			Evidence: rescue.ManualCompletionEvidenceRefs{CallAttemptIDs: []string{"call-1", "call-2"}},
+			Evidence: rescue.ManualCompletionEvidenceRefs{
+				CallAttemptIDs: []string{firstCall.ID, secondCall.ID},
+			},
 		}
 	}
 
@@ -573,6 +601,14 @@ func TestManualCompletionLockGatesAndPath(t *testing.T) {
 	}
 	if len(evidence.Missing) == 0 || evidence.Missing[0] != "callAttempts" {
 		t.Errorf("missing = %v, want callAttempts named", evidence.Missing)
+	}
+
+	// An id that is not one of ours is refused just as firmly as none at all — otherwise the gate is a
+	// form field rather than a guard.
+	inventedCall := completeInput("mc-2b")
+	inventedCall.Evidence.CallAttemptIDs = []string{uuid.NewString()}
+	if _, err := fixture.rescue.ManualComplete(ctx, inventedCall); !errors.As(err, &evidence) {
+		t.Fatalf("invented call id = %v, want EvidenceError", err)
 	}
 
 	shortNote := completeInput("mc-3")

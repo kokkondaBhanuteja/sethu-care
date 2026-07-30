@@ -6,6 +6,7 @@ package rescue
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"time"
 
@@ -295,13 +296,18 @@ func technicianOnSite(state booking.State) bool {
 
 // ------------------------------------------------------------------- manual completion
 
-// CallAttempt is one logged call to the customer. The platform has no call log yet, so no
-// attempts are ever listed — the operator's own attempt ids arrive with the request.
+// CallAttempt is one logged call to the customer, read from `call_attempts`.
+//
+// These are what a manual completion's submitted ids are VALIDATED against. Before the table existed the
+// list was always empty and the ids in the request were checked against nothing, which made the evidence
+// gate a form field rather than a guard.
 type CallAttempt struct {
-	ID       string
-	At       time.Time
-	Outcome  string
-	Duration int32
+	ID        string
+	At        time.Time
+	Outcome   string
+	Duration  int32
+	Note      string
+	ActorName string
 }
 
 // ManualCompletionEvidence is the recorded evidence behind a manual completion.
@@ -363,13 +369,31 @@ func (service *Service) ManualCompletionContext(ctx context.Context, bookingID, 
 		return ManualCompletionContext{}, err
 	}
 
+	// The real call log. An empty list is now a genuine "nobody has called yet" rather than a stand-in
+	// for a table that did not exist, so the screen can tell an operator to make a call first.
+	rows, err := queries.ListCallAttempts(ctx, bookingID)
+	if err != nil {
+		return ManualCompletionContext{}, fmt.Errorf("listing call attempts: %w", err)
+	}
+	attempts := make([]CallAttempt, len(rows))
+	for index, row := range rows {
+		attempts[index] = CallAttempt{
+			ID:        row.ID.String(),
+			At:        row.CalledAt.Time,
+			Outcome:   row.Outcome,
+			Duration:  row.DurationSeconds,
+			Note:      row.Note,
+			ActorName: row.ActorName,
+		}
+	}
+
 	built := ManualCompletionContext{
 		Subject:                  rec.subject,
 		WorkReportedAt:           *workReportedAt,
 		MinutesSinceWorkReported: minutesSince(*workReportedAt),
 		Evidence: ManualCompletionEvidence{
 			WorkPhotoIDs: photoIDs,
-			CallAttempts: []CallAttempt{}, // no call log exists — an honest empty list
+			CallAttempts: attempts,
 		},
 		AdminCompletionsThisWeek:       adminCompletions,
 		ProviderCompletionsInSevenDays: providerCompletions,

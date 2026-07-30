@@ -187,6 +187,18 @@ type BookingItem struct {
 	Version        int64
 }
 
+// Operator attempts to reach a customer. Manual completion validates its submitted ids against these rows — evidence the caller invents is not evidence.
+type CallAttempt struct {
+	ID              uuid.UUID
+	BookingID       uuid.UUID
+	ActorUserID     uuid.UUID
+	Outcome         string
+	DurationSeconds int32
+	Note            string
+	CalledAt        pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+}
+
 type Category struct {
 	ID        uuid.UUID
 	Name      string

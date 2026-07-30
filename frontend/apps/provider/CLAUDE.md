@@ -70,8 +70,13 @@ at a photo that does not exist — worse than no photo, because the manual-compl
 ## DEPLOYMENT RISK — read before shipping
 
 `/j/*` needs an **SPA fallback** on whatever serves this build. Without it every SMS link 404s on first
-load, which is the entire product for the technician. This is a hosting configuration, not code, so nothing
-in this repo will catch it.
+load — the link arrives by SMS and is opened cold, so the host's first sight of that path is a full page
+load, not a client-side route. That is the entire product for the technician, and nothing in this repo
+will catch it: the build succeeds, the tests pass, and it fails only in production.
+
+`public/_redirects` covers Netlify and Cloudflare Pages and is inert elsewhere, so it costs nothing to
+keep. **If you deploy anywhere else, configure the equivalent** — the file lists nginx, Caddy, Vercel,
+Apache and S3+CloudFront forms.
 
 ## Dependencies
 

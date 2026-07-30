@@ -68,6 +68,24 @@ func (handler *AdminHandler) registerAdminBookingActions(api huma.API) {
 		Responses: adminResponses(api, notFound),
 	}, handler.manualCompletionContext)
 
+	// The other half of the manual-completion gate. Without a way to LOG a call there is nothing for
+	// the evidence check to validate against, and the escape hatch stays shut.
+	huma.Register(api, huma.Operation{
+		OperationID: "opsLogCallAttempt", Method: http.MethodPost, Path: "/ops/bookings/{id}/call-attempts",
+		Summary: "Record an attempt to reach the customer", Tags: []string{"Ops Booking Actions"},
+		DefaultStatus: http.StatusCreated,
+		Security:      bearerSecurity(), Metadata: roleMetadata(identity.RoleAdmin),
+		Responses: adminResponses(api, notFound),
+	}, handler.logCallAttempt)
+
+	// Cash handed in at the office counter rather than through the technician's own app.
+	huma.Register(api, huma.Operation{
+		OperationID: "opsDepositCash", Method: http.MethodPost, Path: "/ops/bookings/{id}/cash-deposit",
+		Summary: "Record cash a technician deposited in person", Tags: []string{"Ops Booking Actions"},
+		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleAdmin),
+		Responses: adminResponses(api, notFound),
+	}, handler.depositCashOnBehalf)
+
 	huma.Register(api, huma.Operation{
 		OperationID: "opsManualCompleteBooking", Method: http.MethodPost, Path: "/ops/bookings/{id}/manual-complete",
 		Summary: "Assert a completion the customer's OTP never proved", Tags: []string{"Ops Booking Actions"},
@@ -1000,3 +1018,86 @@ type validationStatusError struct{ adminError }
 
 func (statusErr *validationStatusError) Error() string  { return statusErr.Message }
 func (statusErr *validationStatusError) GetStatus() int { return http.StatusUnprocessableEntity }
+
+// --- POST /ops/bookings/{id}/call-attempts ----------------------------------
+
+type logCallAttemptRequest struct {
+	Outcome         string `json:"outcome" required:"true" enum:"NO_ANSWER,BUSY,WRONG_NUMBER,REACHED,VOICEMAIL"`
+	DurationSeconds int32  `json:"durationSeconds"`
+	Note            string `json:"note"`
+}
+
+type logCallAttemptInput struct {
+	ID   string `path:"id"`
+	Body logCallAttemptRequest
+}
+
+type logCallAttemptOutput struct {
+	Body callAttempt
+}
+
+// logCallAttempt records an operator's call so it can later serve as manual-completion evidence.
+//
+// The actor is taken from the SESSION, never from the body: an attempt is only evidence if it is
+// attributable, and letting the caller name the operator would make it attributable to anyone.
+func (handler *AdminHandler) logCallAttempt(ctx context.Context, input *logCallAttemptInput) (*logCallAttemptOutput, error) {
+	bookingID, err := parseUUID(input.ID, "id")
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
+
+	attempt, err := handler.rescue.LogCallAttempt(ctx, rescue.LogCallAttemptInput{
+		BookingID:       bookingID,
+		ActorUserID:     caller.ID,
+		Outcome:         input.Body.Outcome,
+		Note:            input.Body.Note,
+		DurationSeconds: input.Body.DurationSeconds,
+	})
+	if err != nil {
+		return nil, adminActionError(handler.log, err)
+	}
+
+	return &logCallAttemptOutput{Body: callAttempt{
+		AtIso:           attempt.At,
+		DurationSeconds: attempt.Duration,
+		ID:              attempt.ID,
+		Outcome:         attempt.Outcome,
+	}}, nil
+}
+
+// --- POST /ops/bookings/{id}/cash-deposit -----------------------------------
+
+// The booking id and nothing else: the amount comes from the custody record and the technician is
+// resolved from it, so there is nothing for a caller to get wrong.
+type opsDepositCashInput struct {
+	ID string `path:"id"`
+}
+
+type depositCashOutput struct {
+	Body struct {
+		Deposited bool `json:"deposited" required:"true"`
+	}
+}
+
+// depositCashOnBehalf records cash an admin accepted at the counter.
+//
+// The technician is resolved from the CUSTODY record inside the ledger, never taken from the request:
+// an admin holding an envelope should not have to say whose cash it was, and a mistyped id would credit
+// the wrong person's outstanding balance.
+func (handler *AdminHandler) depositCashOnBehalf(ctx context.Context, input *opsDepositCashInput) (*depositCashOutput, error) {
+	bookingID, err := parseUUID(input.ID, "id")
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	if err := handler.ledger.DepositOnBehalf(ctx, bookingID); err != nil {
+		return nil, adminActionError(handler.log, err)
+	}
+
+	out := &depositCashOutput{}
+	out.Body.Deposited = true
+	return out, nil
+}

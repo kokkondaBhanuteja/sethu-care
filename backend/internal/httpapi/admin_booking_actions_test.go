@@ -298,8 +298,22 @@ func TestAdminManualCompletionOverHTTP(t *testing.T) {
 	}
 	goodNote := "customer unreachable after three calls; provider confirmed"
 
+	// Log a REAL call attempt and use its id. The evidence gate validates every submitted id against
+	// call_attempts rows on this booking, so an invented string is refused — which is the whole point,
+	// and what this test asserts explicitly further down.
+	logged := doAction(t, env, http.MethodPost, "/ops/bookings/"+bookingID+"/call-attempts",
+		`{"outcome":"NO_ANSWER","durationSeconds":45,"note":"rang out"}`, adminToken, "mc-call-1")
+	if logged.code != http.StatusCreated {
+		t.Fatalf("log call attempt = %d: %s", logged.code, logged.body)
+	}
+	callID, ok := logged.json["id"].(string)
+	if !ok || callID == "" {
+		t.Fatalf("logged call attempt has no id: %v", logged.json)
+	}
+	realCall := fmt.Sprintf(`[%q]`, callID)
+
 	early := doAction(t, env, http.MethodPost, "/ops/bookings/"+bookingID+"/manual-complete",
-		completeBody(`["call-1"]`, goodNote), adminToken, "mc-http-1")
+		completeBody(realCall, goodNote), adminToken, "mc-http-1")
 	if early.code != http.StatusConflict || early.json["code"] != "TOO_EARLY" || early.json["availableAt"] == nil {
 		t.Fatalf("early manual complete = %d %v, want the declared TOO_EARLY body", early.code, early.json)
 	}
@@ -315,8 +329,17 @@ func TestAdminManualCompletionOverHTTP(t *testing.T) {
 		t.Errorf("missing = %v, want callAttempts named", noEvidence.json["missing"])
 	}
 
+	// An id nobody logged is refused exactly like no evidence at all. Without this the gate would accept
+	// any string a caller cared to type, on the one action that asserts a completion the customer never
+	// confirmed.
+	invented := doAction(t, env, http.MethodPost, "/ops/bookings/"+bookingID+"/manual-complete",
+		completeBody(`["3f7c1c2e-0000-4000-8000-000000000000"]`, goodNote), adminToken, "mc-http-2b")
+	if invented.code != http.StatusUnprocessableEntity || invented.json["code"] != "EVIDENCE_INSUFFICIENT" {
+		t.Fatalf("invented call id = %d %v, want EVIDENCE_INSUFFICIENT", invented.code, invented.json)
+	}
+
 	done := doAction(t, env, http.MethodPost, "/ops/bookings/"+bookingID+"/manual-complete",
-		completeBody(`["call-1"]`, goodNote), adminToken, "mc-http-3")
+		completeBody(realCall, goodNote), adminToken, "mc-http-3")
 	if done.code != http.StatusOK {
 		t.Fatalf("manual complete = %d: %s", done.code, done.body)
 	}

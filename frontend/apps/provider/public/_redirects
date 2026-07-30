@@ -1,0 +1,17 @@
+# SPA fallback for the technician job link.
+#
+# WHY THIS FILE MATTERS MORE THAN IT LOOKS: /j/:token is the entire technician product. It arrives by
+# SMS and is opened cold — the first request the host ever sees for that path is a full page load, not
+# a client-side route. Without a fallback the host looks for a file at /j/jt_abc… , finds none, and
+# returns 404. Every technician link is then broken on first open, and nothing in this repo will catch
+# it: the build succeeds, the tests pass, and it only fails in production.
+#
+# This is the Netlify / Cloudflare Pages format. It is inert on hosts that do not read it, so it costs
+# nothing to keep — but if you deploy elsewhere you MUST configure the equivalent:
+#
+#   nginx    location / { try_files $uri $uri/ /index.html; }
+#   Caddy    try_files {path} /index.html
+#   Vercel   { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+#   Apache   FallbackResource /index.html
+#   S3+CF    error document -> index.html (403 and 404 both)
+/*    /index.html   200
