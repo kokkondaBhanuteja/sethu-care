@@ -75,14 +75,25 @@ SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total
 
 -- name: ListCustomerBookings :many
 -- A customer's own bookings, newest first — their history across every state.
+--
+-- technician_name and payment_status are here so the history LIST can say who is coming and whether a
+-- booking is paid. Without them the app would need a GetBookingDetail AND a payment read per row — 2N+1
+-- requests for one screen, on a customer's mobile data. They are joined once here instead.
+--
+-- The technician join is LEFT: most of a booking's life has nobody assigned, and a SEARCHING row must
+-- still appear in the list. Payment is a correlated subquery matching GetBookingDetail's shape exactly,
+-- so the two reads can never disagree about which collection is the current one.
 SELECT
   b.id, b.state, b.scheduled_for, b.quoted_total_paise, b.created_at,
   s.name AS service_name,
-  a.city
+  a.city,
+  COALESCE(t_user.name, '')::text AS technician_name,
+  COALESCE((SELECT p.status FROM payments p WHERE p.order_id = b.order_id ORDER BY p.created_at DESC LIMIT 1), '')::text AS payment_status
 FROM bookings b
 JOIN booking_items bi ON bi.booking_id = b.id
 JOIN services s       ON s.id = bi.service_id
 JOIN addresses a      ON a.id = b.address_id
+LEFT JOIN users t_user ON t_user.id = b.technician_id
 WHERE b.customer_id = $1
 ORDER BY b.created_at DESC;
 

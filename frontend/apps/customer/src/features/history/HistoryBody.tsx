@@ -75,7 +75,19 @@ function HistoryRow({ entry, onOpen }: { entry: HistoryEntry; onOpen: () => void
           })}
           {entry.city ? ` · ${entry.city}` : ""}
         </span>
-        <span className="text-sm text-muted">{stateLabel(entry, t)}</span>
+        <span className="text-sm text-muted">
+          {stateLabel(entry, t)}
+          {/* Who is coming, on the LIST row. This is what B1 step 4 unlocked — before the summary
+              carried it, showing this meant a detail fetch per row. */}
+          {entry.technicianName ? ` · ${entry.technicianName}` : ""}
+        </span>
+
+        {/* Paid is worth stating on a completed row: it is the question a customer opens this list to
+            answer. Anything else (PENDING, or absent because no collection exists yet) says nothing,
+            rather than inventing a status. */}
+        {entry.paymentStatus === "PAID" || entry.paymentStatus === "CAPTURED" ? (
+          <span className="text-sm text-success-fg">{t("payment.statusPaid")}</span>
+        ) : null}
       </span>
 
       {/* The server sends a bare decimal here ("599.00"), not paise and not a formatted amount — so it

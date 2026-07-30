@@ -5043,7 +5043,11 @@ components:
         created_at:
           format: date-time
           type: string
+        payment_status:
+          description: Absent until a collection exists, which is after completion.
+          type: string
         quoted_total:
+          description: Decimal rupees, e.g. "599.00" — NOT paise and NOT pre-formatted. Add the currency symbol client-side.
           type: string
         scheduled_for:
           format: date-time
@@ -5051,6 +5055,9 @@ components:
         service_name:
           type: string
         state:
+          type: string
+        technician_name:
+          description: Absent until dispatch assigns someone, and again if the job is reassigned.
           type: string
       type: object
     SuspendActionType:

@@ -14,6 +14,8 @@ function entry(overrides: Partial<HistoryEntry>): HistoryEntry {
     city: "Bengaluru",
     quotedTotal: "599.00",
     createdAt: new Date("2026-07-30T09:00:00+05:30"),
+    technicianName: "",
+    paymentStatus: "",
     ...overrides,
   };
 }
@@ -21,7 +23,12 @@ function entry(overrides: Partial<HistoryEntry>): HistoryEntry {
 const groups: HistoryGroups = {
   active: [
     entry({ bookingId: "bk-1", state: "SEARCHING" }),
-    entry({ bookingId: "bk-2", state: "EN_ROUTE", serviceName: "Tap & mixer repair" }),
+    entry({
+      bookingId: "bk-2",
+      state: "EN_ROUTE",
+      serviceName: "Tap & mixer repair",
+      technicianName: "Asha Reddy",
+    }),
   ],
   completed: [
     entry({
@@ -29,6 +36,8 @@ const groups: HistoryGroups = {
       state: "COMPLETED",
       serviceName: "Refrigerator repair",
       createdAt: new Date("2026-07-12T11:00:00+05:30"),
+      technicianName: "Imran Sheikh",
+      paymentStatus: "PAID",
     }),
   ],
 };

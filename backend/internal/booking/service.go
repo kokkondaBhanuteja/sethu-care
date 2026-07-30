@@ -449,6 +449,14 @@ type Summary struct {
 	ScheduledFor *time.Time
 	QuotedTotal  money.Money
 	CreatedAt    time.Time
+	// TechnicianName is "" until dispatch assigns someone, and again after a reassignment nulls the
+	// column. PaymentStatus is "" until a collection exists, which is after completion.
+	//
+	// Both live on the SUMMARY so the customer's history list can say who is coming and whether a
+	// booking is paid without fetching the detail and the payment for every row — 2N+1 requests for one
+	// screen, on a phone.
+	TechnicianName string
+	PaymentStatus  string
 }
 
 // ListForCustomer returns a customer's own bookings, newest first.
@@ -464,13 +472,15 @@ func (service *Service) ListForCustomer(ctx context.Context, customerID uuid.UUI
 			return nil, err
 		}
 		summaries[index] = Summary{
-			BookingID:    row.ID,
-			State:        state,
-			ServiceName:  row.ServiceName,
-			City:         row.City,
-			ScheduledFor: timePointer(row.ScheduledFor),
-			QuotedTotal:  row.QuotedTotalPaise,
-			CreatedAt:    row.CreatedAt.Time,
+			BookingID:      row.ID,
+			State:          state,
+			ServiceName:    row.ServiceName,
+			City:           row.City,
+			ScheduledFor:   timePointer(row.ScheduledFor),
+			QuotedTotal:    row.QuotedTotalPaise,
+			CreatedAt:      row.CreatedAt.Time,
+			TechnicianName: row.TechnicianName,
+			PaymentStatus:  row.PaymentStatus,
 		}
 	}
 	return summaries, nil

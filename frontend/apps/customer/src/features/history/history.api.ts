@@ -6,9 +6,13 @@ export interface HistoryEntry {
   state: BookingState;
   serviceName: string;
   city: string;
-  /** A pre-formatted money STRING from the server, rendered verbatim. See the note below. */
+  /** A bare decimal string from the server ("599.00"); needs formatRupeeString for display. */
   quotedTotal: string;
   createdAt: Date;
+  /** "" until dispatch assigns someone, and again if the job is reassigned. */
+  technicianName: string;
+  /** "" until a collection exists, which is after completion. */
+  paymentStatus: string;
 }
 
 export interface HistoryGroups {
@@ -18,15 +22,12 @@ export interface HistoryGroups {
 
 // THE ONLY DATA BOUNDARY for the history list.
 //
-// CONTRACT GAP, worked with rather than around: `SummaryResponse` carries no technician name and no
-// payment status. The plan's B1 step 4 was meant to add both, and did not — so a list row showing "Asha
-// is coming" or "paid" would need a getBooking AND a getPayment per row, turning one screen into 2N+1
-// requests on a customer's mobile data. The list therefore shows what the summary honestly contains:
-// service, place, amount, date and state. Adding those two fields server-side is what unlocks more.
+// `technician_name` and `payment_status` are on the summary (B1 step 4), which is what lets the list say
+// who is coming and whether a booking is paid WITHOUT a getBooking and a getPayment per row — 2N+1
+// requests for one screen, on a customer's mobile data.
 //
-// `quoted_total` is a STRING here, not paise — unlike almost every other money field in the contract.
-// It is rendered verbatim rather than parsed and reformatted: parsing a formatted string to reformat it
-// is how a currency symbol gets doubled or a rounding rule quietly changes between screens.
+// `quoted_total` is a bare decimal STRING ("599.00"), not paise and not pre-formatted. It carries no
+// currency symbol, so it goes through formatRupeeString at the point of display.
 
 /**
  * The customer's bookings, grouped per Booking-Workflow-Decisions D4.
@@ -53,6 +54,8 @@ export async function fetchHistory(): Promise<HistoryGroups> {
       city: raw.city ?? "",
       quotedTotal: raw.quoted_total ?? "",
       createdAt: raw.created_at ? new Date(raw.created_at) : new Date(0),
+      technicianName: raw.technician_name ?? "",
+      paymentStatus: raw.payment_status ?? "",
     };
 
     const group = bookingHistoryGroup(state);

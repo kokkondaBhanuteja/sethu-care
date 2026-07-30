@@ -15,9 +15,12 @@ Scope: The Bookings tab — what is happening now, and what was done.
 - **Rows with no id or no readable state are dropped** — a card that cannot be opened or described is
   worse than one fewer row.
 
-## CONTRACT GAP — do not paper over it with N+1
+## Why technician name and payment status are on the SUMMARY
 
-`SummaryResponse` carries **no technician name and no payment status**. The plan's B1 step 4 was meant to
-add both and was never done. Showing either per row would need a `getBooking` **and** a `getPayment` for
-every row — 2N+1 requests for one screen, on a customer's mobile data. The list therefore shows what the
-summary honestly contains. **Widening `SummaryResponse` server-side is what unlocks more.**
+`SummaryResponse` carries both (B1 step 4). That is deliberate and load-bearing: showing either per row
+from the detail would need a `getBooking` **and** a `getPayment` for every row — 2N+1 requests for one
+screen, on a customer's mobile data. One widened list query replaces all of it.
+
+**Only PAID/CAPTURED is surfaced.** A `PENDING` status, or an absent one because no collection exists
+yet, says nothing rather than inventing a state — "is it paid?" is the question a customer opens this
+list to answer, and any other answer is noise.

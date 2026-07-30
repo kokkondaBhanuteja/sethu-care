@@ -2290,10 +2290,21 @@ export type SummaryResponse = {
     booking_id?: string;
     city?: string;
     created_at?: string;
+    /**
+     * Absent until a collection exists, which is after completion.
+     */
+    payment_status?: string;
+    /**
+     * Decimal rupees, e.g. "599.00" — NOT paise and NOT pre-formatted. Add the currency symbol client-side.
+     */
     quoted_total?: string;
     scheduled_for?: string;
     service_name?: string;
     state?: string;
+    /**
+     * Absent until dispatch assigns someone, and again if the job is reassigned.
+     */
+    technician_name?: string;
 };
 
 /**

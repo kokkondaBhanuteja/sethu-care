@@ -385,8 +385,12 @@ type summaryResponse struct {
 	ServiceName  string     `json:"service_name"`
 	City         string     `json:"city"`
 	ScheduledFor *time.Time `json:"scheduled_for,omitempty"`
-	QuotedTotal  string     `json:"quoted_total"`
+	QuotedTotal  string     `json:"quoted_total" doc:"Decimal rupees, e.g. \"599.00\" — NOT paise and NOT pre-formatted. Add the currency symbol client-side."`
 	CreatedAt    time.Time  `json:"created_at"`
+	// Both present so a history LIST can say who is coming and whether a booking is paid without
+	// fetching the detail and the payment for every row.
+	TechnicianName string `json:"technician_name,omitempty" doc:"Absent until dispatch assigns someone, and again if the job is reassigned."`
+	PaymentStatus  string `json:"payment_status,omitempty" doc:"Absent until a collection exists, which is after completion."`
 }
 
 type myBookingsOutput struct {
@@ -408,13 +412,15 @@ func (handler *Handler) myBookings(ctx context.Context, _ *struct{}) (*myBooking
 	out.Body.Bookings = make([]summaryResponse, len(summaries))
 	for index, summary := range summaries {
 		out.Body.Bookings[index] = summaryResponse{
-			BookingID:    summary.BookingID.String(),
-			State:        summary.State.String(),
-			ServiceName:  summary.ServiceName,
-			City:         summary.City,
-			ScheduledFor: summary.ScheduledFor,
-			QuotedTotal:  summary.QuotedTotal.Rupees(),
-			CreatedAt:    summary.CreatedAt,
+			BookingID:      summary.BookingID.String(),
+			State:          summary.State.String(),
+			ServiceName:    summary.ServiceName,
+			City:           summary.City,
+			ScheduledFor:   summary.ScheduledFor,
+			QuotedTotal:    summary.QuotedTotal.Rupees(),
+			CreatedAt:      summary.CreatedAt,
+			TechnicianName: summary.TechnicianName,
+			PaymentStatus:  summary.PaymentStatus,
 		}
 	}
 	return out, nil
