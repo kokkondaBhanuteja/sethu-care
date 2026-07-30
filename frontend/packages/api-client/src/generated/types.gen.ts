@@ -3100,6 +3100,31 @@ export type RequestOtpResponses = {
 
 export type RequestOtpResponse = RequestOtpResponses[keyof RequestOtpResponses];
 
+export type RefreshSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/auth/refresh';
+};
+
+export type RefreshSessionErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type RefreshSessionError = RefreshSessionErrors[keyof RefreshSessionErrors];
+
+export type RefreshSessionResponses = {
+    /**
+     * OK
+     */
+    200: VerifyResponse;
+};
+
+export type RefreshSessionResponse = RefreshSessionResponses[keyof RefreshSessionResponses];
+
 export type VerifyOtpData = {
     body: VerifyRequest;
     path?: never;

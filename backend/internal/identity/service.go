@@ -34,6 +34,12 @@ var (
 	ErrOtpInvalid = errors.New("identity: invalid or expired code")
 	// ErrOtpTooManyAttempts — the code was guessed at too many times and is now burned.
 	ErrOtpTooManyAttempts = errors.New("identity: too many attempts; request a new code")
+	// ErrUserNotFound — no user with that id. A 404 for a lookup, a 401 for a session refresh
+	// (the token names somebody who no longer exists).
+	ErrUserNotFound = errors.New("identity: user not found")
+	// ErrAccountDeactivated — the user exists but is_active is false. A 401 on refresh: they
+	// must not keep renewing authority after being switched off.
+	ErrAccountDeactivated = errors.New("identity: account is deactivated")
 )
 
 // User is a person who can authenticate. The public shape of the identity aggregate.
@@ -184,6 +190,36 @@ func (service *Service) VerifyOTP(ctx context.Context, phone, code string) (User
 	}
 
 	return service.findOrCreateCustomer(ctx, queries, phone)
+}
+
+// UserByID reads a user by id, for re-establishing a session from a token that already
+// authenticated.
+//
+// It re-reads ROLE and IS_ACTIVE rather than trusting what the presented token claims, which is
+// the entire point: a refresh that simply re-signed the old claims would let a user demoted or
+// switched off since login keep renewing their previous authority indefinitely, one refresh at a
+// time, without ever logging in again.
+//
+// KNOWN GAP: VerifyOTP does not check is_active, so a deactivated user can still obtain a fresh
+// token by logging in. Closing that belongs with the login path and its demo-account and
+// find-or-create branches; this refuses at refresh because it is the correct behaviour here, not
+// because the deactivation gate is complete.
+func (service *Service) UserByID(ctx context.Context, userID uuid.UUID) (User, error) {
+	row, err := sqlcgen.New(service.pool).GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrUserNotFound
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("reading user: %w", err)
+	}
+	if !row.IsActive {
+		return User{}, ErrAccountDeactivated
+	}
+	role, err := ParseRole(row.Role)
+	if err != nil {
+		return User{}, err
+	}
+	return User{ID: row.ID, Phone: row.Phone, Name: row.Name, Role: role}, nil
 }
 
 func (service *Service) findOrCreateCustomer(ctx context.Context, queries *sqlcgen.Queries, phone string) (User, error) {

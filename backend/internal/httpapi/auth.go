@@ -43,6 +43,15 @@ func (handler *AuthHandler) RegisterHuma(api huma.API) {
 		OperationID: "verifyOTP", Method: http.MethodPost, Path: "/auth/verify",
 		Summary: "Verify a login OTP and receive a token", Tags: []string{"Auth"},
 	}, handler.verifyOTP)
+	// No role metadata: any authenticated user may refresh their own session. It re-reads the
+	// role from the database rather than re-signing the presented one, so a technician cannot
+	// refresh into a customer session or vice versa, and a demoted user cannot keep their old
+	// authority alive by refreshing.
+	huma.Register(api, huma.Operation{
+		OperationID: "refreshSession", Method: http.MethodPost, Path: "/auth/refresh",
+		Summary: "Exchange a valid token for a fresh one", Tags: []string{"Auth"},
+		Security: bearerSecurity(),
+	}, handler.refreshSession)
 	huma.Register(api, huma.Operation{
 		OperationID: "deleteAccount", Method: http.MethodDelete, Path: "/me",
 		Summary: "Delete my account", Tags: []string{"Auth"}, DefaultStatus: http.StatusNoContent,
@@ -177,12 +186,43 @@ func (handler *AuthHandler) verifyOTP(ctx context.Context, input *verifyOTPInput
 	return &verifyOTPOutput{Body: verifyResponse{Token: token, Role: user.Role.String(), Name: user.Name}}, nil
 }
 
+// refreshSession mints a new token for the caller the presented one already authenticated.
+//
+// It reuses verifyResponse rather than declaring a session shape of its own, so the client has one
+// mapper for "here is your session" no matter which endpoint produced it.
+//
+// KNOWN LIMIT, inherited from the admin refresh this mirrors: there is no refresh-token rotation
+// and no revocation list, so a stolen bearer can be renewed for as long as it keeps being
+// refreshed. Deactivating the user is the only revocation that exists — which is exactly why
+// UserByID re-reads is_active instead of trusting the token.
+func (handler *AuthHandler) refreshSession(ctx context.Context, _ *struct{}) (*verifyOTPOutput, error) {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
+	user, err := handler.identity.UserByID(ctx, caller.ID)
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	token, err := handler.signer.Issue(auth.AuthedUser{ID: user.ID, Role: user.Role})
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	return &verifyOTPOutput{Body: verifyResponse{Token: token, Role: user.Role.String(), Name: user.Name}}, nil
+}
+
 // classifyAuth maps identity/auth errors to status codes. It is called from the shared
 // classify() so all error mapping stays in one path.
 func classifyAuth(err error) (int, string, bool) {
 	switch {
 	case errors.Is(err, identity.ErrOtpRateLimited):
 		return http.StatusTooManyRequests, err.Error(), true
+	case errors.Is(err, identity.ErrUserNotFound),
+		errors.Is(err, identity.ErrAccountDeactivated):
+		// Refresh only. The token is well-formed and signed but names somebody who no longer
+		// exists or has been switched off, so the session is over — 401, and deliberately the
+		// same answer for both, since which one it is is not the caller's business.
+		return http.StatusUnauthorized, "session is no longer valid", true
 	case errors.Is(err, identity.ErrOtpInvalid),
 		errors.Is(err, identity.ErrOtpTooManyAttempts),
 		errors.Is(err, verification.ErrOtpInvalid),

@@ -136,6 +136,36 @@ func (q *Queries) GetTechnicianLocationForBooking(ctx context.Context, id uuid.U
 	return i, err
 }
 
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, phone, name, role, is_active
+  FROM users
+ WHERE id = $1
+`
+
+type GetUserByIDRow struct {
+	ID       uuid.UUID
+	Phone    string
+	Name     string
+	Role     string
+	IsActive bool
+}
+
+// The session refresh read. It returns `role` and `is_active` because a refresh must NOT simply
+// re-sign whatever the presented token claimed: a user demoted or deactivated since they logged
+// in would otherwise keep renewing their old authority for as long as they kept refreshing.
+func (q *Queries) GetUserByID(ctx context.Context, userID uuid.UUID) (GetUserByIDRow, error) {
+	row := q.db.QueryRow(ctx, getUserByID, userID)
+	var i GetUserByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Phone,
+		&i.Name,
+		&i.Role,
+		&i.IsActive,
+	)
+	return i, err
+}
+
 const getUserByPhone = `-- name: GetUserByPhone :one
 SELECT id, phone, name, role, is_active
   FROM users

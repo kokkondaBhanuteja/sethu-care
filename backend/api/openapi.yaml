@@ -6120,6 +6120,27 @@ paths:
       summary: Request a login OTP
       tags:
         - Auth
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Exchange a valid token for a fresh one
+      tags:
+        - Auth
   /auth/verify:
     post:
       operationId: verifyOTP

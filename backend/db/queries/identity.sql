@@ -3,6 +3,14 @@ SELECT id, phone, name, role, is_active
   FROM users
  WHERE phone = $1;
 
+-- name: GetUserByID :one
+-- The session refresh read. It returns `role` and `is_active` because a refresh must NOT simply
+-- re-sign whatever the presented token claimed: a user demoted or deactivated since they logged
+-- in would otherwise keep renewing their old authority for as long as they kept refreshing.
+SELECT id, phone, name, role, is_active
+  FROM users
+ WHERE id = @user_id;
+
 -- name: CreateUser :one
 INSERT INTO users (phone, name, role)
 VALUES (@phone, @name, @role)
