@@ -8,13 +8,24 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "zustand": "^5.0.14"
+    "zustand": "^5.0.14",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/status-bar": "^7.0.6",
+    "@sethu/tokens": "workspace:*"
   },
   "peerDependencies": {
     "react": "*",
     "@capacitor/core": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
   }
 }

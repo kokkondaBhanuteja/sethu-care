@@ -29,6 +29,7 @@
     "explainer": "New jobs are sent to you only as a push notification — there is no other way to know one has arrived.",
     "deniedTitle": "Notifications are off",
     "deniedExplainer": "You turned off notifications for this app. Turn them back on in Settings to keep receiving jobs.",
+    "deniedExplainerWeb": "Notifications are blocked for this site. Check your browser's site settings to turn them back on and keep receiving jobs.",
     "enable": "Enable notifications",
     "openSettings": "Open Settings"
   },

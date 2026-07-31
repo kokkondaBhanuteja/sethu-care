@@ -10,3 +10,15 @@ export { usePreferences } from "./preferences/store";
 // because every Capacitor app needs the same stamp before first paint, and a second copy would
 // drift the moment one app learned about a new platform.
 export { currentPlatform, stampPlatform, type Platform } from "./platform";
+// Native platform behaviour — the Android back button, haptics, status bar, keyboard. See
+// src/native/CLAUDE.md for exactly what each does and why it lives here rather than in an app.
+export {
+  createBackHandlerStack,
+  useBackButton,
+  registerAndroidBackButton,
+  type BackButtonHandler,
+  type BackHandlerStack,
+} from "./native/useBackButton";
+export { tapFeedback, type HapticFeedbackKind } from "./native/haptics";
+export { syncStatusBar, useStatusBarSync, type StatusBarTheme } from "./native/statusBar";
+export { configureNativeKeyboard } from "./native/keyboard";

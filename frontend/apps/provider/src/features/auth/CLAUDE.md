@@ -60,13 +60,17 @@ has no such field; the refusal happens at verify, when the phone is actually loo
 - **No back affordance on the phone step.** Unlike the customer app, there is no anonymous browsing
   behind sign-in to return to; back only makes sense from the code step, back to the phone step.
 - **`devCode` renders only in a dev build** and the server only sends it when `SETHU_DEV_OTP=true`.
+- **An accepted code fires a haptic** (`SignInScreen.tsx`'s `verify` mutation, `tapFeedback("success")`
+  — `@sethu/core`), AFTER `signIn(session)` persists but before the navigation away — one of exactly
+  three moments across this app that earn one; see `packages/core/src/native/haptics.ts`'s own
+  comment before adding a fourth.
 
 ## Dependencies
 
 `@sethu/ui-web` (`OtpInput`, `Button`, `Input`, `Label`, `AppBar`, `MobileShell`), `@sethu/core`
 (`loadPreference`/`savePreference` — NOT `useSession`, which is the customer/admin session; this
-feature owns its own store because the shape differs, see `session.store.ts`), `@sethu/api-client`,
-`../../components/states/ErrorState`, `../../routes/routes.constants`.
+feature owns its own store because the shape differs, see `session.store.ts`; also `tapFeedback`,
+Task 15), `@sethu/api-client`, `../../components/states/ErrorState`, `../../routes/routes.constants`.
 
 The `provider` i18n namespace ships English placeholders for hi/te (recorded exception, same shape
 as the `live` namespace) — see `packages/i18n/CLAUDE.md`.

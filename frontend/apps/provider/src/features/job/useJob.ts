@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { normalizeError, type ApiError } from "@sethu/api-client";
+import { tapFeedback } from "@sethu/core";
 
 import { isValidJobToken } from "../../lib/jobToken";
 import { downscaleImage } from "./downscale";
@@ -94,13 +95,18 @@ export function useJob(credential: JobScreenCredential): UseJobResult {
       credential.mode === "session"
         ? applySessionJobAction(job.data?.bookingId ?? "", input.action, input.code)
         : applyJobAction(credential.token, job.data?.bookingId ?? "", input.action, input.code),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       setError(null);
       // Close the sheet only on success. A rejected code must leave it open, or the technician has to
       // reopen it to try again while the customer is still reading the digits out.
       setOtpPurpose(null);
       setOtpRejected(false);
       refresh();
+      // One of the three moments that earns a haptic (@sethu/core's src/native/haptics.ts) — VERIFY_
+      // COMPLETION is the action that actually moves the booking to COMPLETED (see job.api.map.ts /
+      // the booking state machine's IN_PROGRESS → AWAITING_COMPLETION → COMPLETED chain); DEPART,
+      // ARRIVE, REQUEST_COMPLETION and VERIFY_START are steps along the way, not the finish.
+      if (input.action === "VERIFY_COMPLETION") void tapFeedback("success");
     },
     onError: (thrown, input) => {
       setError(normalizeError(thrown, ""));

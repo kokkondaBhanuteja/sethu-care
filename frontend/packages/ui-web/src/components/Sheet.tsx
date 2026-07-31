@@ -4,6 +4,9 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "../lib/cn";
+import { useSheetDragDismiss } from "../lib/useSheetDragDismiss";
+
+export { DRAG_DISMISS_THRESHOLD_PX, shouldDismissFromDrag } from "../lib/useSheetDragDismiss";
 
 // Side drawer on the Radix dialog primitive (same focus trap + dismiss semantics as Dialog).
 // `bottom` is the mobile filter sheet (rounded top edge); `right`/`left` are desktop detail
@@ -32,6 +35,15 @@ export interface SheetContentProps
   /** Accessible name for the X button (localized by the app). */
   closeLabel?: string;
   hideCloseButton?: boolean;
+  /**
+   * Native bottom-sheet gesture: a grab handle above `children` that dismisses the sheet once
+   * dragged past `DRAG_DISMISS_THRESHOLD_PX` (see `../lib/useSheetDragDismiss.ts`). Off by default —
+   * existing bottom sheets (the admin console's own, which supplies its own decorative grabber and
+   * `hideCloseButton`) must not gain a second handle or a dismiss path they never asked for.
+   * `apps/provider`'s `OtpSheet` is the first consumer. Honours `prefers-reduced-motion` via the
+   * `motion-reduce:` utility below rather than a JS media-query check.
+   */
+  enableDragDismiss?: boolean;
 }
 
 export function SheetContent({
@@ -40,26 +52,57 @@ export function SheetContent({
   overlayClassName,
   closeLabel = "Close",
   hideCloseButton = false,
+  enableDragDismiss = false,
   children,
   ...props
 }: SheetContentProps) {
+  const drag = useSheetDragDismiss(enableDragDismiss);
+  // A visible X is skipped only when the caller BOTH hid it AND has no drag gesture to click it
+  // programmatically — with drag enabled, the button still renders, just visually hidden (`sr-only`),
+  // so `drag.closeRef` always has a real close path to trigger.
+  const showCloseButton = !hideCloseButton || enableDragDismiss;
+
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className={cn("fixed inset-0 z-50 bg-ink/40", overlayClassName)} />
-      <SheetPrimitive.Content className={cn(sheetContentVariants({ side }), className)} {...props}>
+      <SheetPrimitive.Content
+        ref={drag.contentRef}
+        className={cn(
+          sheetContentVariants({ side }),
+          enableDragDismiss &&
+            "transition-transform duration-200 ease-out motion-reduce:transition-none",
+          className,
+        )}
+        {...props}
+      >
+        {enableDragDismiss ? (
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-2 h-1.5 w-10 shrink-0 touch-none rounded-full bg-border"
+            onPointerDown={drag.handlePointerDown}
+            onPointerMove={drag.handlePointerMove}
+            onPointerUp={drag.handlePointerUp}
+            onPointerCancel={drag.handlePointerUp}
+          />
+        ) : null}
+
         {children}
-        {hideCloseButton ? null : (
+
+        {showCloseButton ? (
           <SheetPrimitive.Close
+            ref={drag.closeRef}
             aria-label={closeLabel}
-            className={cn(
-              "absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-md " +
-                "text-muted transition-colors hover:bg-inset hover:text-ink " +
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            )}
+            className={
+              hideCloseButton
+                ? "sr-only"
+                : "absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-md " +
+                  "text-muted transition-colors hover:bg-inset hover:text-ink " +
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            }
           >
             <X className="size-4" aria-hidden />
           </SheetPrimitive.Close>
-        )}
+        ) : null}
       </SheetPrimitive.Content>
     </SheetPrimitive.Portal>
   );

@@ -141,15 +141,41 @@ this repo will catch a missing one: the build succeeds, the tests pass, and it f
 keep. **If you deploy anywhere else, configure the equivalent** — the file lists nginx, Caddy, Vercel,
 Apache and S3+CloudFront forms.
 
+## Native platform behaviour (Task 15)
+
+- **Android's hardware back button.** `registerAndroidBackButton()` (`@sethu/core`) is called once,
+  in `main.tsx`, alongside `stampPlatform()`. `OtpSheet.tsx` (`features/job/`) is the one screen-level
+  consumer of `useBackButton()` in this app — it closes the sheet on a back press instead of letting
+  it exit the app, and declines while closed so the press falls through. See
+  `packages/core/src/native/CLAUDE.md`.
+- **Haptics, exactly three moments, all in this app**: `features/auth/SignInScreen.tsx` (OTP
+  accepted, `tapFeedback("success")`), `features/availability/useAvailability.ts` (going online,
+  server-confirmed, `tapFeedback("light")`), `features/job/useJob.ts` (`VERIFY_COMPLETION` succeeds —
+  the action that actually reaches `COMPLETED` — `tapFeedback("success")`). Nowhere else; see
+  `packages/core/src/native/haptics.ts`'s own comment before adding a fourth.
+- **Status bar** — `useStatusBarSync("light")` in `App.tsx`, re-applied on resume.
+- **Keyboard** — `configureNativeKeyboard()` in `main.tsx`; `capacitor.config.ts` sets
+  `Keyboard.resize: KeyboardResize.Native` so the OTP/phone fields are not covered on a small Android
+  handset.
+- **`OtpSheet` feels native** — `enableDragDismiss` on its `SheetContent` (drag the grab handle down
+  to dismiss, `prefers-reduced-motion` honoured) alongside the back-button wiring above.
+- **`PushRequiredScreen`/`PushRequiredBody`** now branch on `currentPlatform() === "web"`: the denied
+  state's "Open Settings" button is a no-op there (`push.settings.ts`'s `openAppSettings` cannot
+  deep-link a browser's site-permissions panel), so it is replaced with instructional text
+  (`pushRequired.deniedExplainerWeb`) instead of a button that visibly does nothing on a mandatory,
+  unskippable screen.
+
 ## Dependencies
 
 `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand
 (the session store, and — Task 10 — `lib/toast/toastStore.ts`), lucide-react. `@capacitor/*` stays
 for slice 2's native builds, now including `@capacitor/push-notifications` (Task 12),
 `@capacitor/app` (resume detection + the Android Settings deep link, also Task 12; Task 10's
-`useOnlineLocation` reuses its `resume`/`pause` events — see `src/features/push/CLAUDE.md`), and
+`useOnlineLocation` reuses its `resume`/`pause` events — see `src/features/push/CLAUDE.md`),
 `@capacitor/geolocation` (Task 10 — foreground location watch, see
-`src/features/availability/CLAUDE.md`).
+`src/features/availability/CLAUDE.md`), and — Task 15 — `@capacitor/haptics`, `@capacitor/keyboard`,
+`@capacitor/status-bar` (all consumed through `@sethu/core`'s `src/native/`, not imported directly
+here, except `@capacitor/keyboard`'s `KeyboardResize` enum in `capacitor.config.ts`).
 
 Boundaries: never import other apps; **no raw fetch except the recorded Cloudinary upload above**; no
 hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;

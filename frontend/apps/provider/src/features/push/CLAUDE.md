@@ -20,8 +20,8 @@ until permission is resolved, and re-checks whenever it might have changed.
 | `usePushNotificationListeners.test.ts` | `readBookingId`'s narrowing — a malformed payload must fail closed, never navigate. |
 | `push.api.ts`                        | The only data boundary: `registerDeviceToken`, `unregisterDeviceToken`, and `getLastKnownDeviceToken` (the module-level cache `src/lib/signOut.ts` reads at sign-out). |
 | `push.settings.ts`                   | `openAppSettings` — the deep link to this app's OS Settings page, the only remaining action once denied. |
-| `PushRequiredBody.tsx` + `.stories.tsx` | Props-only screen body: explains notifications before the prompt, switches to "Open Settings" once denied. |
-| `PushRequiredScreen.tsx`             | Data-owning: wires `usePushPermission`/`openAppSettings` into the Body, inside `MobileShell`. |
+| `PushRequiredBody.tsx` + `.stories.tsx` | Props-only screen body: explains notifications before the prompt, switches to "Open Settings" once denied — or, on web (`isWeb`), to instructional text with no button at all (Task 15). |
+| `PushRequiredScreen.tsx`             | Data-owning: wires `usePushPermission`/`openAppSettings` into the Body, inside `MobileShell`; also passes `isWeb={currentPlatform() === "web"}` (Task 15). |
 
 ## Business logic
 
@@ -35,6 +35,15 @@ until permission is resolved, and re-checks whenever it might have changed.
 - **Once denied, the only remaining action is `openAppSettings`.** It is not part of
   `usePushPermission`'s contract (Task 10 only needs `isBlocking`) — `PushRequiredScreen` calls it
   directly, choosing between it and `request()` based on `status`.
+- **ON WEB, DENIED HAS NO BUTTON AT ALL (Task 15).** `openAppSettings` is a documented no-op on web
+  (no cross-browser deep link to a site's permission panel exists — see that function's own
+  comment), and since web now BLOCKS on push permission the same as native, this screen is where
+  every web technician who has denied notifications lands. `PushRequiredScreen` passes
+  `isWeb={currentPlatform() === "web"}` down; `PushRequiredBody` omits the `action` slot entirely
+  when `isDenied && isWeb` and shows `pushRequired.deniedExplainerWeb` instead of
+  `pushRequired.deniedExplainer` — a button that visibly does nothing on a mandatory, unskippable
+  screen is worse than no button, since it invites repeated taps and erodes trust in every other
+  control.
 - **Registration is keyed on the TOKEN server-side and idempotent.** `usePushNotificationListeners`
   re-POSTs on every `registration` event without checking whether this is the first one — tokens
   rotate, and re-registering a still-valid token is a no-op on the backend.

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Route, Routes, useParams } from "react-router";
+import { useStatusBarSync } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 
 import { Toaster } from "./components/states/Toaster";
@@ -40,6 +41,9 @@ export default function App() {
   }, [hydrateSession]);
 
   usePushNotificationListeners();
+  // Every screen's AppBar sits on the same light surface — see @sethu/core's src/native/statusBar.ts
+  // for why this is a hook (re-applies on resume, since the OS resets the tint on its own schedule).
+  useStatusBarSync("light");
 
   return (
     <>

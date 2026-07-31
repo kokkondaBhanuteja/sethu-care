@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Route, Routes, useNavigate } from "react-router";
-import { usePreferences, useSession } from "@sethu/core";
+import { usePreferences, useSession, useStatusBarSync } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
@@ -42,6 +42,10 @@ export default function App() {
     // reloaded mid-flow is told they have no booking in progress when they do.
     void hydrateDraft();
   }, [hydrateSession, hydratePreferences, hydrateDraft]);
+
+  // Every screen's AppBar sits on the same light surface — see @sethu/core's src/native/statusBar.ts
+  // for why this is a hook (re-applies on resume, since the OS resets the tint on its own schedule).
+  useStatusBarSync("light");
 
   return (
     <>

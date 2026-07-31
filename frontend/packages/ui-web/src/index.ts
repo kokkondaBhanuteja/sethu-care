@@ -132,6 +132,8 @@ export {
   SheetDescription,
   SheetFooter,
   sheetContentVariants,
+  DRAG_DISMISS_THRESHOLD_PX,
+  shouldDismissFromDrag,
   type SheetContentProps,
 } from "./components/Sheet";
 export {

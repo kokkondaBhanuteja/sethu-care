@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { normalizeError, type ApiError } from "@sethu/api-client";
+import { tapFeedback } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
@@ -69,6 +70,9 @@ export function SignInScreen() {
       // which would read a session that has not been written yet and bounce the technician straight
       // back here.
       await signIn(session);
+      // One of the three moments that earns a haptic (@sethu/core's src/native/haptics.ts) — an
+      // accepted code is the one confirmation a technician gets that this device is now signed in.
+      void tapFeedback("success");
       void navigate(intended, { replace: true });
     },
     onError: (thrown) => {

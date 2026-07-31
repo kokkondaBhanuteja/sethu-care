@@ -4,7 +4,14 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "@testing-library/jest-dom/vitest"],
     "noEmit": true,
-    "exactOptionalPropertyTypes": false
+    "exactOptionalPropertyTypes": false,
+    // @sethu/core's src/native/statusBar.ts imports @sethu/tokens, which ships raw .ts as its package
+    // "types" entry and uses an explicit .ts extension internally (its CSS generator runs directly
+    // under Node's type-stripping, which needs it — see packages/tokens/tsconfig.json). TypeScript
+    // checks a file's syntax against the PROGRAM's compiler options, not its author's, so this app's
+    // own compile — which pulls in @sethu/core's source directly, workspace-style — needs the flag
+    // too, same as packages/core/tsconfig.json.
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",

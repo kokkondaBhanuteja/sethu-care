@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useBackButton } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 import { Button, OtpInput, Sheet, SheetContent, SheetHeader, SheetTitle } from "@sethu/ui-web";
 
@@ -34,10 +35,23 @@ export function OtpSheet({ purpose, onClose, onSubmit, isBusy, invalid }: OtpShe
 
   const isStart = purpose === "VERIFY_START";
 
-  function close() {
+  const close = useCallback(() => {
     setCode("");
     onClose();
-  }
+  }, [onClose]);
+
+  // Android's back button closes this sheet instead of exiting the app — the exact scenario the
+  // brief calls out (a technician mid-job taps back to dismiss the code entry, not to leave). Pushed
+  // unconditionally (the sheet is always mounted; only ITS OPEN STATE changes) and declines (returns
+  // false) while closed, so a press falls through to whatever is under this screen — see
+  // @sethu/core's src/native/useBackButton.ts.
+  useBackButton(
+    useCallback(() => {
+      if (purpose === null) return false;
+      close();
+      return true;
+    }, [purpose, close]),
+  );
 
   return (
     <Sheet
@@ -46,7 +60,7 @@ export function OtpSheet({ purpose, onClose, onSubmit, isBusy, invalid }: OtpShe
         if (!next) close();
       }}
     >
-      <SheetContent side="bottom" className="rounded-t-card">
+      <SheetContent side="bottom" className="rounded-t-card" enableDragDismiss>
         <SheetHeader>
           <SheetTitle>{isStart ? t("otp.startTitle") : t("otp.completionTitle")}</SheetTitle>
         </SheetHeader>

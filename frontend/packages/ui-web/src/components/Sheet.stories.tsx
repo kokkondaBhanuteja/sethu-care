@@ -95,3 +95,25 @@ export const LeftPanel: Story = {
     </Sheet>
   ),
 };
+
+/**
+ * `enableDragDismiss` adds the grab handle above the header — drag it down past the threshold to
+ * dismiss, the native bottom-sheet gesture `apps/provider`'s `OtpSheet` uses. Off by default so
+ * existing bottom sheets (like `BottomFilterSheet` above, and the admin console's own Sheet wrapper)
+ * never gain a handle they did not ask for.
+ */
+export const DragToDismiss: Story = {
+  render: () => (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline">Enter code</Button>
+      </SheetTrigger>
+      <SheetContent side="bottom" enableDragDismiss>
+        <SheetHeader>
+          <SheetTitle>Enter the code</SheetTitle>
+          <SheetDescription>Ask the customer for the code texted to them.</SheetDescription>
+        </SheetHeader>
+      </SheetContent>
+    </Sheet>
+  ),
+};

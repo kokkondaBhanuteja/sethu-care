@@ -7,8 +7,19 @@ Purpose: One premium ERP design language (approved Figma refs: soft canvas, whit
 surfaces, icon chips, tinted status pills, airy tables, lucide icons) shipped once, reused by every
 app. Closes the standards' "shared UI package" seam.
 Contents: `src/styles/tokens.css` (GENERATED from `@sethu/tokens` — `pnpm --filter @sethu/tokens
-run generate:css`; never hand-edit), `src/lib/cn.ts` (clsx + tailwind-merge), `src/components/*`
-(component + `*.stories.tsx` + `*.test.tsx` triplets), `src/index.ts` (barrel), `.storybook/`.
+run generate:css`; never hand-edit), `src/lib/cn.ts` (clsx + tailwind-merge), `src/lib/useOtpCells.ts`
+/ `src/lib/useSheetDragDismiss.ts` (interaction logic extracted from a component so it is testable
+without a render — see those files' own comments), `src/components/*` (component + `*.stories.tsx` +
+`*.test.tsx` triplets), `src/index.ts` (barrel), `.storybook/`.
+
+`Sheet`'s `SheetContent` takes an `enableDragDismiss` prop (native bottom-sheet gesture: drag a grab
+handle down past a threshold to dismiss, honouring `prefers-reduced-motion` via the `motion-reduce:`
+utility rather than a JS media-query check). It defaults to `false` — the admin console's own Sheet
+wrapper (`apps/admin/src/components/ui/Sheet.tsx`) supplies its own decorative grabber and
+`hideCloseButton`, and must not gain a second handle or a dismiss path it never asked for.
+`apps/provider`'s `OtpSheet` is the first consumer. The drag logic lives in
+`src/lib/useSheetDragDismiss.ts` (also exports the pure `shouldDismissFromDrag` predicate) rather
+than inline in `Sheet.tsx`, to keep that component under this package's 150-line cap.
 
 **Mobile chrome** (`MobileShell`, `AppBar`, `ActionBar`) is the frame the customer AND provider apps
 mount into — promoted here because apps never import apps. `MobileShell` takes the bottom navigation

@@ -12,6 +12,7 @@ const meta = {
   parameters: { layout: "centered" },
   args: {
     status: "prompt",
+    isWeb: false,
     onEnable: () => {},
     onOpenSettings: () => {},
     title: "Turn on notifications",
@@ -20,6 +21,8 @@ const meta = {
     deniedTitle: "Notifications are off",
     deniedExplainer:
       "You turned off notifications for this app. Turn them back on in Settings to keep receiving jobs.",
+    deniedExplainerWeb:
+      "Notifications are blocked for this site. Check your browser's site settings to turn them back on and keep receiving jobs.",
     enableLabel: "Enable notifications",
     openSettingsLabel: "Open Settings",
   },
@@ -53,6 +56,19 @@ export const Denied: Story = {
   render: (args) => (
     <Framed>
       <PushRequiredBody {...args} status="denied" />
+    </Framed>
+  ),
+};
+
+/**
+ * Denied, on web. There is no button at all — `openAppSettings` cannot deep-link into a browser's
+ * own site-permissions panel, so a technician on a mobile browser used to see an "Open Settings"
+ * button that did nothing when tapped. The instructional copy replaces it instead.
+ */
+export const DeniedOnWeb: Story = {
+  render: (args) => (
+    <Framed>
+      <PushRequiredBody {...args} status="denied" isWeb />
     </Framed>
   ),
 };

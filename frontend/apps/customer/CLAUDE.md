@@ -36,6 +36,19 @@ Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), s
    treatment (`packages/ui-web/CLAUDE.md`) — omitted only on screens with neither, where it would be
    inert.
 
+## Native platform behaviour (Task 15)
+
+- **Android's hardware back button.** `registerAndroidBackButton()` (`@sethu/core`) is called once,
+  in `main.tsx`, alongside `stampPlatform()`. No screen in this app registers `useBackButton()` of
+  its own yet — with nothing registered, a press falls through to the OS, which is the correct
+  default here (no sheet in this app needs to intercept it today).
+- **Status bar** — `useStatusBarSync("light")` in `App.tsx`, re-applied on resume.
+- **Keyboard** — `configureNativeKeyboard()` in `main.tsx`; `capacitor.config.ts` sets
+  `Keyboard.resize: KeyboardResize.Native` so the sign-in phone/OTP fields are not covered on a small
+  Android handset.
+- **No haptics here.** The three moments that earn one (OTP accepted, going online, job completed)
+  are all `apps/provider`-specific — see `packages/core/src/native/haptics.ts`.
+
 ## No mock transport, deliberately
 
 The console has `useMocks` because it was built before its endpoints existed; this app is built
@@ -57,6 +70,6 @@ overflowing content is visible instead of hidden.
 ## Rules
 
 Business logic: none yet — shell only. Every route resolves to a PendingScreen that says plainly it is not built, rendered inside the real chrome so the frame is exercised now and each feature replaces one entry in App.tsx's table. Features land under src/features/ per ENGINEERING-STANDARDS.md Part 1.
-Dependencies: @sethu/{api-client,core,domain,i18n,tokens,ui-web}, react-router, @tanstack/react-query, zustand, lucide-react, @capacitor/*. The platform stamp comes from @sethu/core (it moved out of apps/admin when this app needed it too).
+Dependencies: @sethu/{api-client,core,domain,i18n,tokens,ui-web}, react-router, @tanstack/react-query, zustand, lucide-react, @capacitor/* — now including @capacitor/app, @capacitor/keyboard, @capacitor/status-bar (Task 15, all consumed through @sethu/core's src/native/, not imported directly here except @capacitor/keyboard's KeyboardResize enum in capacitor.config.ts). The platform stamp comes from @sethu/core (it moved out of apps/admin when this app needed it too).
 Boundaries: never import from apps/provider|admin|landing; no raw fetch (generated client only); no hardcoded text/visual values; server state only in TanStack Query.
 Impacted modules: the customer web deploy and both customer store apps ship from this tree.

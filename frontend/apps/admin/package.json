@@ -17,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.4",
     "@hookform/resolvers": "^5.4.0",
     "@sethu/api-client": "workspace:*",

@@ -40,7 +40,7 @@ session route in this app.
 | `JobScreen.tsx`          | Render-only: the four states (invalid credential, loading, error, loaded), the camera input, the OTP sheet. Takes `credential` as a prop and calls `useJob(credential)`; renders CONTENT ONLY, no outer shell. |
 | `JobBody.tsx`            | The page body — props only |
 | `JobStates.tsx`          | `JobSkeleton`, `JobInvalidLink` — content only, same reason as `JobScreen` |
-| `OtpSheet.tsx`           | The technician's OTP fallback |
+| `OtpSheet.tsx`           | The technician's OTP fallback — the sheet a technician touches on every job. Task 15: `useBackButton` (`@sethu/core`) closes it on Android's back press instead of exiting the app, and declines while closed so the press falls through; `enableDragDismiss` on its `SheetContent` adds a native drag-to-dismiss gesture, honouring `prefers-reduced-motion`. |
 | `downscale.ts`           | Canvas resize before upload                                                       |
 
 There is no `JobPage`/`JobLinkRoute` component in this folder — see "Composed in `pages/`, and in
@@ -113,6 +113,10 @@ must stay usable from both without knowing which chrome wraps it.
   check — react-router only matches `/jobs/:bookingId` when that segment is non-empty — so
   `hasValidCredential` is trivially true there; a session-route fetch failure instead falls through
   to the same `JobInvalidLink` via `job.isError`.
+- **`VERIFY_COMPLETION` is the one action that earns a haptic** (`useJob.ts`'s `act` mutation,
+  `tapFeedback("success")` — `@sethu/core`) — it is the action that actually moves the booking
+  `AWAITING_COMPLETION` → `COMPLETED`; `DEPART`/`ARRIVE`/`REQUEST_COMPLETION`/`VERIFY_START` are
+  steps along the way, not the finish, and do not fire one. See `packages/core/src/native/haptics.ts`.
 
 ## Boundaries
 
@@ -129,7 +133,8 @@ must stay usable from both without knowing which chrome wraps it.
 
 `@sethu/api-client` (`getBooking`, `getJobByLink`, `transitionBooking`, `signPhotoUpload`,
 `recordPhoto`, `normalizeError`, `ApiError`), `@sethu/domain` (`parseBookingState`, `BookingState`,
-`formatPaise`), `@sethu/i18n` (`jobs` namespace), `@sethu/ui-web` (`Button`, `Skeleton`, `Sheet*`,
+`formatPaise`), `@sethu/core` (`tapFeedback` — `useJob.ts`; `useBackButton` — `OtpSheet.tsx`),
+`@sethu/i18n` (`jobs` namespace), `@sethu/ui-web` (`Button`, `Skeleton`, `Sheet*`,
 `OtpInput`, `cn`), `@tanstack/react-query`, lucide-react, `../../lib/jobToken` (`useJob.ts` only).
 
 ## Impacted modules

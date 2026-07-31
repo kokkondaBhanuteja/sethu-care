@@ -79,7 +79,12 @@ branch rather than let it show invented threads. Each feature's `*.types.ts` is 
 swapping a mock for a real endpoint is a change inside one `.api.ts` file plus its `.api.map.ts`.
 
 Dependencies: `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, TanStack Query,
-zustand, react-hook-form + zod, lucide-react, maplibre-gl (the live map only), `@capacitor/*`.
+zustand, react-hook-form + zod, lucide-react, maplibre-gl (the live map only), `@capacitor/*` — now
+including `@capacitor/app` (Task 15: `registerAndroidBackButton()`, called once in `main.tsx`
+alongside `stampPlatform()`, so the hardware back button falls through to the OS instead of exiting
+this console unassisted from any screen on Ops Mode's native Android build — see
+`packages/core/src/native/CLAUDE.md`. No haptics/status-bar/keyboard wiring here: this console has no
+OTP-style field low on screen and no haptic moment of its own).
 
 Boundaries: never import another app; features never import sibling features; pages never call the
 API client directly.

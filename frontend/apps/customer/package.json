@@ -15,7 +15,10 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.4",
+    "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/status-bar": "^7.0.6",
     "@sethu/api-client": "workspace:*",
     "@sethu/core": "workspace:*",
     "@sethu/domain": "workspace:*",

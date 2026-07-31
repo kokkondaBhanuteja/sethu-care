@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { configureApiClient } from "@sethu/api-client";
-import { stampPlatform } from "@sethu/core";
+import { configureNativeKeyboard, registerAndroidBackButton, stampPlatform } from "@sethu/core";
 import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 
 import App from "./App";
@@ -14,6 +14,15 @@ import { useSession } from "./features/auth/session.store";
 import "./index.css";
 
 stampPlatform();
+
+// Android only, and only ever registered once: see @sethu/core's src/native/CLAUDE.md. With no
+// listener at all, Android's own back button exits the app unassisted from ANY screen — a
+// technician tapping back to close the OTP sheet mid-job would lose the whole app.
+registerAndroidBackButton();
+
+// The runtime half of the OTP-field-under-the-keyboard fix; capacitor.config.ts's `resize: "native"`
+// is the declarative half applied at cold start.
+void configureNativeKeyboard();
 
 // ONE CREDENTIAL. Slice 1 read the token from the URL because the SMS link was the entire
 // credential; phone+OTP sign-in replaced that as the routine flow, so there is now exactly one

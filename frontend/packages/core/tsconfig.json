@@ -2,7 +2,15 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext"],
-    "types": []
+    "types": [],
+    // @sethu/tokens ships raw .ts as its package "types" entry, and its own internal imports use
+    // explicit .ts extensions (its CSS generator runs directly under Node's type-stripping, which
+    // needs them) — see packages/tokens/tsconfig.json's own comment. TypeScript checks a file's
+    // syntax against the PROGRAM's compiler options, not the options of the package that authored
+    // it, so `src/native/statusBar.ts`'s `import { webColor } from "@sethu/tokens"` needs this flag
+    // here too, the moment this package became the first non-tokens consumer to import it at the TS
+    // level (every other consumer only ever reaches @sethu/tokens through the generated CSS file).
+    "allowImportingTsExtensions": true
   },
   "include": ["src"]
 }

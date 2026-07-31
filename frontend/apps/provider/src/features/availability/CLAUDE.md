@@ -67,6 +67,11 @@ back on failure (`onError`) — see that file's own comment. It does **not** sho
 `apps/provider/src/lib/queryClient.ts`'s `MutationCache.onError` does that for every mutation in
 this app, keyed off `error.code` (`lib/errorCopy.ts`), never `error.message`.
 
+**Going online fires a haptic** (`onSuccess`, `tapFeedback("light")` — `@sethu/core`), gated on the
+SERVER-CONFIRMED value rather than the optimistic one, and only in the online direction — going
+offline needs no confirmation a technician would notice missing. One of exactly three moments across
+this app that earn a haptic; see `packages/core/src/native/haptics.ts`'s own comment.
+
 ### Location: ONLINE and FOREGROUNDED, not "a job is active"
 
 See `useOnlineLocation.ts`'s own comment on `shouldTrackLocation` — this is the single most
@@ -125,9 +130,9 @@ under Vitest's `node` environment with no DOM/geolocation shims required.
 
 `@capacitor/geolocation` (new — `watchPosition`, `clearWatch`, `checkPermissions`,
 `requestPermissions`), `@capacitor/app` (`resume`/`pause`, mirroring `usePushPermission`'s own
-listener — read only in a code comment here, never imported), `@sethu/core` (`currentPlatform`),
-`@sethu/api-client` (`myProfile`, `setAvailability`, `updateLocation`), `@sethu/ui-web` (`cn`),
-`@sethu/i18n` (`provider` namespace, `availability.*` keys), `@tanstack/react-query`,
+listener — read only in a code comment here, never imported), `@sethu/core` (`currentPlatform`,
+`tapFeedback` — Task 15), `@sethu/api-client` (`myProfile`, `setAvailability`, `updateLocation`),
+`@sethu/ui-web` (`cn`), `@sethu/i18n` (`provider` namespace, `availability.*` keys), `@tanstack/react-query`,
 `../../lib/technicianStanding` (`TechnicianStanding` — promoted to the app layer because
 `features/account/` needs the exact same union; this feature no longer declares its own
 `ProviderStanding` alias, see that file's own comment).

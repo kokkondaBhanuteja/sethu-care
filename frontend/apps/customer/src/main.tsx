@@ -3,7 +3,13 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { configureApiClient } from "@sethu/api-client";
-import { deleteToken, getSessionToken, stampPlatform } from "@sethu/core";
+import {
+  configureNativeKeyboard,
+  deleteToken,
+  getSessionToken,
+  registerAndroidBackButton,
+  stampPlatform,
+} from "@sethu/core";
 import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 
 import App from "./App";
@@ -15,6 +21,14 @@ import "./index.css";
 // Stamp <html data-platform> before first paint so each platform gets its native chrome on the very
 // first frame — no flash of the neutral web bar.
 stampPlatform();
+
+// Android only, and only ever registered once: see @sethu/core's src/native/CLAUDE.md. With no
+// listener at all, Android's own back button exits the app unassisted from ANY screen.
+registerAndroidBackButton();
+
+// The runtime half of the sign-in phone/OTP-field-under-the-keyboard fix; capacitor.config.ts's
+// `resize: "native"` is the declarative half applied at cold start.
+void configureNativeKeyboard();
 
 // One-time boot wiring: API base URL, bearer token from the session store, session teardown on 401,
 // and i18n at the browser/WebView language.

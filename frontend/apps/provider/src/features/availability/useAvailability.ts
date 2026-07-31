@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tapFeedback } from "@sethu/core";
 
 import type { TechnicianStanding } from "../../lib/technicianStanding";
 import { AVAILABILITY_QUERY_KEYS } from "./availability.constants";
@@ -52,6 +53,12 @@ export function useAvailability(): AvailabilityState {
     // both guesses; the next real read is the truth.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: AVAILABILITY_QUERY_KEYS.profile });
+    },
+    // One of the three moments that earns a haptic (@sethu/core's src/native/haptics.ts) — gated on
+    // the SERVER-CONFIRMED value, not the optimistic one, and only in the "going online" direction:
+    // going offline is always allowed and needs no confirmation a technician would notice missing.
+    onSuccess: (confirmedOnline) => {
+      if (confirmedOnline) void tapFeedback("light");
     },
   });
 
