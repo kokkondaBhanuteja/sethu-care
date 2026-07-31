@@ -81,4 +81,7 @@ as the `live` namespace) — see `packages/i18n/CLAUDE.md`.
 ## Impacted modules
 
 `RequireSession` (its `state.from` contract), `App.tsx`'s `/sign-in` route, and every guarded route,
-all of which depend on the session this feature writes.
+all of which depend on the session this feature writes. `pages/AccountPage.tsx` (Task 11) reads this
+store's `name` — the one field the session still carries, per the note above — to suppress a
+self-deposit's receiver name in `features/account/account.api.map.ts`'s `resolveReceiverName`;
+`src/lib/signOut.ts` remains the only sign-out entry point that clears this store.

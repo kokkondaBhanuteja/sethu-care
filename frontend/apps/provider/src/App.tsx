@@ -8,6 +8,7 @@ import { SignInScreen } from "./features/auth/SignInScreen";
 import { useSession } from "./features/auth/session.store";
 import { PushRequiredScreen } from "./features/push/PushRequiredScreen";
 import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
+import { AccountPage } from "./pages/AccountPage";
 import { AuthenticatedLayout } from "./pages/AuthenticatedLayout";
 import { TodayPage } from "./pages/TodayPage";
 import { RequirePushPermission } from "./routes/RequirePushPermission";
@@ -49,8 +50,8 @@ export default function App() {
             element, `AuthenticatedLayout` (pages/) — that is what makes the availability switch's
             location watch (mounted inside it) survive navigation between them, rather than dying
             with whichever screen's own mount used to hold it. See pages/CLAUDE.md. today/ is
-            Task 9's real screen (now `pages/TodayPage.tsx`); job/account are still Task 11/13's
-            placeholder bodies. */}
+            Task 9's real screen and account/ is Task 11's (both now `pages/`); job/ is still
+            Task 13's placeholder body. */}
         <Route
           element={
             <RequireSession>
@@ -62,7 +63,7 @@ export default function App() {
         >
           <Route path={PROVIDER_ROUTES.today} element={<TodayPage />} />
           <Route path={PROVIDER_ROUTES.jobPattern} element={<JobPlaceholder />} />
-          <Route path={PROVIDER_ROUTES.account} element={<AccountPlaceholder />} />
+          <Route path={PROVIDER_ROUTES.account} element={<AccountPage />} />
         </Route>
         {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
         <Route
@@ -97,13 +98,6 @@ function PlaceholderMessage({ title, subtitle }: { title: string; subtitle: stri
 function JobPlaceholder() {
   const { t } = useTranslation("provider");
   return <PlaceholderMessage title={t("placeholder.job")} subtitle={t("placeholder.subtitle")} />;
-}
-
-function AccountPlaceholder() {
-  const { t } = useTranslation("provider");
-  return (
-    <PlaceholderMessage title={t("placeholder.account")} subtitle={t("placeholder.subtitle")} />
-  );
 }
 
 function InvalidLink() {

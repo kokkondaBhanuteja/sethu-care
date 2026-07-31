@@ -4,8 +4,9 @@ Scope: The provider (technician) surface. **Slice 1 was ONE PAGE**: the job open
 the token in the URL the entire credential. **Slice 2 lands the real app**: phone+OTP session
 sign-in, the route table, the session guard, and Storybook (Task 8); today's jobs (Task 9); the push
 permission gate (Task 12, this change, ships BEFORE Task 10 on purpose — Task 10's availability
-switch consumes this task's hook) — Tasks 10, 11 and 13 build the rest (availability, account, live
-location, earnings, cash settlement) on top.
+switch consumes this task's hook); availability and location (Task 10); the account screen — cash
+standing (read-only), the clearing log, language, sign-out (Task 11) — Task 13 builds the rest (the
+real job screen) on top.
 
 Purpose: let a technician sign in once and run their whole day from this app — see today's jobs,
 open one, depart/arrive/photograph/complete/escalate it, manage their account — rather than holding
@@ -31,12 +32,14 @@ instead of dying with whichever one used to hold it. See each folder's own `CLAU
 | `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`. Now also wires an optional `MutationCache.onError` hook (Task 10), so `main.tsx` can route every failed mutation in this app to a toast. |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
 | `src/lib/toast/toastStore.ts` / `src/components/states/Toaster.tsx` | This app's failed-WRITE surface (Task 10) — a failed READ already renders in place via `QueryBoundary`. Mirror the customer app's. |
-| `src/App.tsx`                            | The route table: sign-in, a NESTED route (`today`/`jobPattern`/`account` share one `RequireSession`+`RequirePushPermission`+`AuthenticatedLayout` parent — `/` resolves to the real `pages/TodayPage.tsx`; `job`/`account` still placeholder bodies, Tasks 11/13 replace them), `notificationsRequired` (the real `PushRequiredScreen`, deliberately NOT wrapped in `RequirePushPermission`), the `/j/:token` break-glass route, and the invalid-link catch-all. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
+| `src/App.tsx`                            | The route table: sign-in, a NESTED route (`today`/`jobPattern`/`account` share one `RequireSession`+`RequirePushPermission`+`AuthenticatedLayout` parent — `/` resolves to `pages/TodayPage.tsx`, `account` to `pages/AccountPage.tsx` (Task 11); `job` is still Task 13's placeholder body), `notificationsRequired` (the real `PushRequiredScreen`, deliberately NOT wrapped in `RequirePushPermission`), the `/j/:token` break-glass route, and the invalid-link catch-all. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
 | `src/pages/TodayPage.tsx`                | (Task 10) Route target for `/` — composes `features/today/` + `features/availability/` + `features/push/`. See `src/pages/CLAUDE.md`. |
+| `src/pages/AccountPage.tsx`              | (Task 11) Route target for `/account` — composes `features/account/` (cash, clearing log, language, sign out, build stamp) + `features/availability/` (`standing`, reused, not a second query) + `features/auth/session.store.ts`'s `name` (the self-deposit suppression). See `src/pages/CLAUDE.md`. |
 | `src/pages/AuthenticatedLayout.tsx`      | (Task 10) The parent element for the today/job/account nested route. Renders only `<Outlet />`; exists so `useOnlineLocation` survives navigation between those three screens rather than dying with one screen's mount. See `src/pages/CLAUDE.md`. |
 | `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. No cross-feature imports (Task 10 moved its screen composition to `pages/TodayPage.tsx`). See its own `CLAUDE.md`. |
 | `src/features/push/`                     | Whether this technician can receive a job at all: the permission gate, the blocking screen, and device-token registration. `usePushPermission()`'s `isBlocking` is the hook Task 10's availability switch also consumes (via `pages/TodayPage.tsx`). See its own `CLAUDE.md`. |
 | `src/features/availability/`             | (Task 10) The online/offline switch (`GET`/`POST /me/availability`) and foreground-only location writes (`POST /me/location`) that make going online mean something to dispatch. See its own `CLAUDE.md`. |
+| `src/features/account/`                  | (Task 11) The account screen's data: cash standing (`GET /me/cash`, read-only — no deposit action), the clearing log, and the self-deposit name suppression. Language switching and sign-out wiring live here too. See its own `CLAUDE.md`. |
 | `src/routes/RequirePushPermission.tsx`   | The gate: redirects to `PROVIDER_ROUTES.notificationsRequired` whenever `usePushPermission().isBlocking` is true. See `src/routes/CLAUDE.md`. |
 | `src/lib/signOut.ts`                     | `signOutAndUnregisterDevice()` — THE sign-out entry point. Unregisters this device's push token BEFORE clearing the session, so the next technician to hold the handset does not receive the previous one's job notifications. `main.tsx`'s `onUnauthorized` already routes through it. |
 | `src/components/states/QueryBoundary.tsx`| The four data states, added alongside `today/` (the first feature here that needs the full boundary). Mirrors the customer app's. |
@@ -139,7 +142,9 @@ explicitly, per call, in `job.api.ts`, never through `getToken`. **Never log a d
 a bearer credential for a device.
 
 Impacted modules: the technician's whole slice-2 experience; the `jobs` i18n namespace (real hi/te
-translations) for the job screen, and the `provider` namespace (sign-in + today's-jobs + push-gate
-copy, English placeholders for hi/te behind the same recorded exception as `live` — see
+translations) for the job screen, and the `provider` namespace (sign-in + today's-jobs + push-gate +
+account copy, English placeholders for hi/te behind the same recorded exception as `live` — see
 `packages/i18n/CLAUDE.md`). Task 10's availability switch is a direct downstream consumer of
-`features/push/usePushPermission.ts`'s `isBlocking`.
+`features/push/usePushPermission.ts`'s `isBlocking`. Task 11 adds `src/lib/env.ts` (`APP_BUILD`) and
+`src/vite-env.d.ts`, mirroring `apps/customer`'s build-stamp plumbing — `vite.config.ts` and
+`.storybook/main.ts` both define `__APP_VERSION__` now, not just the latter.

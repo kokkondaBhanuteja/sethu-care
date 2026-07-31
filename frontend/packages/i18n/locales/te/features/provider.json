@@ -17,8 +17,7 @@
   },
   "placeholder": {
     "subtitle": "This screen isn't built yet.",
-    "job": "Job details",
-    "account": "Account"
+    "job": "Job details"
   },
   "availability": {
     "switchLabel": "Available for jobs",
@@ -60,6 +59,21 @@
       "rescheduled": "Rescheduled",
       "cancelled": "Cancelled",
       "failed": "Failed"
+    }
+  },
+  "account": {
+    "title": "Account",
+    "language": "Language",
+    "cash": {
+      "title": "Cash",
+      "outstanding": "Outstanding",
+      "collected": "Collected",
+      "deposited": "Deposited"
+    },
+    "clearingLog": {
+      "title": "Clearing log",
+      "empty": "No handovers recorded yet",
+      "receivedBy": "Received by {{name}}"
     }
   }
 }

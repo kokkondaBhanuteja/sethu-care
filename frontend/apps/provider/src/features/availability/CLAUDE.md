@@ -133,7 +133,9 @@ listener — read only in a code comment here, never imported), `@sethu/core` (`
 
 `pages/TodayPage.tsx` (mounts the switch) and `pages/AuthenticatedLayout.tsx` (mounts
 `useOnlineLocation`, so it survives navigation between today/job/account — see that file's own
-comment and `today/CLAUDE.md`); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
+comment and `today/CLAUDE.md`); `pages/AccountPage.tsx` (Task 11 — calls `useAvailability()` again
+for `standing` alone, to show the "contact support" banner; TanStack Query dedupes the query key, so
+this is not a third subscription to the same read); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
 `onMutationError` hook, so this feature's failed toggle gets a toast without owning one itself);
 `apps/provider/src/lib/toast/toastStore.ts` and `apps/provider/src/components/states/Toaster.tsx`
 (new — the app had no toast surface before this feature needed one for a failed write); `App.tsx`

@@ -13,6 +13,7 @@ has to import another one to render a real screen.
 | File                       | Responsibility                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------- |
 | `TodayPage.tsx`             | Route target for `PROVIDER_ROUTES.today === "/"`. Composes `features/today/` (jobs), `features/availability/` (the switch), `features/push/` (`isPushBlocked`). |
+| `AccountPage.tsx`           | (Task 11) Route target for `PROVIDER_ROUTES.account`. Composes `features/account/` (cash, clearing log, language, sign out), `features/availability/` (`standing`, reused — not a second `/me/profile` query), and reads `features/auth/session.store.ts`'s `name` for the self-deposit suppression `features/account/account.api.map.ts`'s `resolveReceiverName` needs. |
 | `AuthenticatedLayout.tsx`   | The parent element for the nested route `today`/`jobPattern`/`account` share (see `App.tsx`). Renders only `<Outlet />`; its entire job is holding `useOnlineLocation` somewhere that survives navigation between those three screens. |
 
 ## Business logic
@@ -54,8 +55,10 @@ hold it.
 
 ## Dependencies
 
-`react-router` (`Outlet`, `useNavigate`), `@sethu/i18n`, `@sethu/ui-web` (`AppBar`, `MobileShell`),
-`../features/today/*`, `../features/availability/*`, `../features/push/usePushPermission`,
+`react-router` (`Outlet`, `useNavigate`, `useState` for the language sheet), `@sethu/i18n`,
+`@sethu/ui-web` (`AppBar`, `MobileShell`), `../features/today/*`, `../features/availability/*`,
+`../features/push/usePushPermission`, `../features/account/*`, `../features/auth/session.store`
+(`AccountPage.tsx` only — reads `name`, never `token`), `../lib/signOut`, `../lib/env`,
 `../components/states/QueryBoundary`, `../routes/routes.constants`.
 
 ## Impacted modules
@@ -63,5 +66,7 @@ hold it.
 `App.tsx` (nested route: `AuthenticatedLayout` is now the parent element for
 `today`/`jobPattern`/`account`, each still individually wrapped in `RequireSession` +
 `RequirePushPermission`; `TodayPage` replaces `features/today/TodayScreen.tsx` as the `today` route's
-element); `features/today/CLAUDE.md`, `features/availability/CLAUDE.md` (both updated to drop the
-"sibling-feature import" exception they used to document, now that this folder exists).
+element, `AccountPage` replaces the `account` placeholder as Task 11); `features/today/CLAUDE.md`,
+`features/availability/CLAUDE.md` (both updated to drop the "sibling-feature import" exception they
+used to document, now that this folder exists); `features/account/CLAUDE.md` (documents why it has no
+`AccountScreen.tsx` of its own — this file is that screen).

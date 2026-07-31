@@ -12,9 +12,11 @@ const config: StorybookConfig = {
   stories: ["../src/**/*.stories.tsx"],
   viteFinal: (viteConfig) => {
     viteConfig.plugins = [...(viteConfig.plugins ?? []), tailwindcss()];
-    // Defined even though nothing here reads it yet — the customer app learned this the hard way, and a
-    // future lib/env.ts in this tree would otherwise crash every story with a message that reads like a
-    // broken story rather than a missing build flag.
+    // src/lib/env.ts (Task 11's APP_BUILD) now exists in this tree and reads this constant, even
+    // though AccountBody.stories.tsx takes `versionLabel` as a plain arg rather than importing it —
+    // the customer app learned the hard way that Storybook does not inherit vite.config.ts's own
+    // `define`, so this stays defined here too in case any future story imports lib/env.ts directly,
+    // rather than waiting for a crash that reads like a broken story instead of a missing build flag.
     viteConfig.define = {
       ...(viteConfig.define ?? {}),
       __APP_VERSION__: JSON.stringify(version),

@@ -33,8 +33,14 @@ Contents:
   /me/devices/{token}` needs a still-valid session token and must run BEFORE the session that
   authorizes it is cleared. Neither feature may import the other directly (sibling-feature import),
   so this is the Part 3.2 promotion: shared by 2 features → the app layer. `main.tsx`'s
-  `onUnauthorized` calls this instead of `useSession.getState().signOut()` directly, and Task 11's
-  account screen should too, once it exists.
+  `onUnauthorized` calls this instead of `useSession.getState().signOut()` directly, and so does
+  Task 11's `pages/AccountPage.tsx` — see `features/account/CLAUDE.md`.
+- `env.ts` — `APP_BUILD`, the build stamp `pages/AccountPage.tsx` shows at the bottom of the account
+  screen. Mirrors `apps/customer/src/lib/env.ts` exactly: `__APP_VERSION__` comes from
+  `vite.config.ts`'s `define` (package.json's version at build time, not a `VITE_` variable, so a
+  release cannot ship mislabelled because someone forgot to set one) and is declared in
+  `../vite-env.d.ts`; `.storybook/main.ts` defines the same constant a second time, since Storybook
+  does not inherit `vite.config.ts`'s `define`.
 - `signOut.test.ts` — pins the ORDER, not just that both calls happen: asserts
   `unregisterDeviceToken` fires before the session store's `signOut`, via both mocks' recorded call
   order (`vi.hoisted`'s shared log), not merely that both were called. A test checking only "both
@@ -59,4 +65,4 @@ reads it at the module level for `configureApiClient` and `signOut.ts` calls its
 Impacted modules: `main.tsx` (`queryClient.ts`'s `onMutationError` hook, `signOut.ts`'s
 `onUnauthorized` wiring), every screen that renders a failed request (`errorCopy.ts`), every mutation
 in this app (`toast/toastStore.ts`, via `queryClient.ts`'s `MutationCache`), `App.tsx` (mounts
-`../components/states/Toaster.tsx`), Task 11's account screen (`signOut.ts`).
+`../components/states/Toaster.tsx`), `pages/AccountPage.tsx` (`signOut.ts`, `env.ts`'s `APP_BUILD`).
