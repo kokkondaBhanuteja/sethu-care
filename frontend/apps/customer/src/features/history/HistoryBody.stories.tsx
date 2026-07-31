@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
+import { TabBar } from "../../layouts/TabBar";
 import { HistoryBody } from "./HistoryBody";
 import type { HistoryEntry, HistoryGroups } from "./history.api";
 
@@ -54,7 +54,7 @@ type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
   return (
-    <MobileShell appBar={<AppBar title="Bookings" />} showTabs>
+    <MobileShell appBar={<AppBar title="Bookings" />} tabBar={<TabBar />}>
       {children}
     </MobileShell>
   );

@@ -1,16 +1,23 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
 import { ChevronLeft } from "lucide-react";
-import { useTranslation } from "@sethu/i18n";
-import { cn } from "@sethu/ui-web";
+
+import { cn } from "../lib/cn";
 
 export interface AppBarProps {
   title: string;
   /** Shows a back affordance. Omit on a tab root, where there is nowhere to go back to. */
   showBack?: boolean;
-  /** Where back goes. Defaults to browser history, which is right almost always. */
+  /**
+   * Accessible name for the back button. REQUIRED when showBack is set.
+   *
+   * It is a prop rather than a translation lookup because this package must not import
+   * @sethu/i18n — a component that resolves its own copy cannot be reviewed in Storybook across
+   * three locales, which is what the locale toolbar exists for.
+   */
+  backLabel?: string;
+  /** Where back goes. The app owns navigation; this package owns the frame. */
   onBack?: () => void;
-  /** Trailing slot — a help link, a step count. */
+  /** Trailing slot — a help link, a step count, an availability switch. */
   actions?: ReactNode;
   className?: string;
 }
@@ -21,10 +28,14 @@ export interface AppBarProps {
  * The 44px back button is the floor for a touch target, not a style choice: this is the control
  * someone reaches for one-handed while holding a phone in the other hand.
  */
-export function AppBar({ title, showBack = false, onBack, actions, className }: AppBarProps) {
-  const navigate = useNavigate();
-  const { t } = useTranslation("common");
-
+export function AppBar({
+  title,
+  showBack = false,
+  backLabel,
+  onBack,
+  actions,
+  className,
+}: AppBarProps) {
   return (
     <header
       className={cn(
@@ -37,8 +48,8 @@ export function AppBar({ title, showBack = false, onBack, actions, className }: 
         {showBack ? (
           <button
             type="button"
-            onClick={() => (onBack ? onBack() : void navigate(-1))}
-            aria-label={t("actions.back")}
+            onClick={onBack}
+            aria-label={backLabel}
             className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />

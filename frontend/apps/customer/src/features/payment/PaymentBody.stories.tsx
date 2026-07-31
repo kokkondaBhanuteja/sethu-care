@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { PaymentBody } from "./PaymentBody";
 
 const meta = {
@@ -25,7 +24,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
-  return <MobileShell appBar={<AppBar title="Payment" showBack />}>{children}</MobileShell>;
+  return (
+    <MobileShell appBar={<AppBar title="Payment" showBack backLabel="Back" onBack={() => {}} />}>
+      {children}
+    </MobileShell>
+  );
 }
 
 /** On a phone: the UPI button can actually resolve to an app, so it is offered. */

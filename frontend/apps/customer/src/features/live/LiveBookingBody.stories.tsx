@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { LiveBookingBody } from "./LiveBookingBody";
 import { fixtureNow, fixtureNowLate, liveFixtures } from "./live.fixtures";
 import type { LiveBooking } from "./live.types";
@@ -35,7 +34,9 @@ type Story = StoryObj<typeof meta>;
 function story(booking: LiveBooking, overrides: Partial<Story["args"]> = {}): Story {
   return {
     render: (args) => (
-      <MobileShell appBar={<AppBar title="Your booking" showBack />}>
+      <MobileShell
+        appBar={<AppBar title="Your booking" showBack backLabel="Back" onBack={() => {}} />}
+      >
         <LiveBookingBody {...args} booking={booking} {...overrides} />
       </MobileShell>
     ),

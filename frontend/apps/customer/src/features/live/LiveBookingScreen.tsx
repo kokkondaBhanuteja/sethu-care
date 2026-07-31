@@ -1,10 +1,8 @@
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "@sethu/i18n";
-import { Skeleton } from "@sethu/ui-web";
+import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { LiveBookingBody } from "./LiveBookingBody";
 import { useLiveBooking } from "./useLiveBooking";
 
@@ -16,12 +14,22 @@ import { useLiveBooking } from "./useLiveBooking";
  */
 export function LiveBookingScreen() {
   const { bookingId = "" } = useParams();
+  const navigate = useNavigate();
   const { t } = useTranslation("live");
   const { t: tCommon } = useTranslation("common");
   const live = useLiveBooking(bookingId);
 
   return (
-    <MobileShell appBar={<AppBar title={t("title")} showBack />}>
+    <MobileShell
+      appBar={
+        <AppBar
+          title={t("title")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+    >
       <QueryBoundary
         isLoading={live.isLoading}
         isError={live.isError}

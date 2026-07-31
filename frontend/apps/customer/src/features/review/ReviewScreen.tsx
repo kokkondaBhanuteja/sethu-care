@@ -3,12 +3,10 @@ import { useNavigate, useParams } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { reviewBooking } from "@sethu/api-client";
 import { normalizeError, type ApiError } from "@sethu/api-client";
+import { currentPlatform } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
-import { Button } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
 import { ReviewBody } from "./ReviewBody";
 
@@ -27,6 +25,7 @@ export function ReviewScreen() {
   const navigate = useNavigate();
   const { t } = useTranslation("booking");
   const { t: tCommon } = useTranslation("common");
+  const platform = currentPlatform();
 
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -48,9 +47,17 @@ export function ReviewScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("detail.reviews")} showBack />}
+      appBar={
+        <AppBar
+          title={t("detail.reviews")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+      platform={platform}
       actionBar={
-        <ActionBar>
+        <ActionBar platform={platform}>
           <Button
             className="h-12 w-full"
             disabled={rating < MIN_RATING || submit.isPending}

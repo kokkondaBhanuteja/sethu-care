@@ -1,9 +1,10 @@
 import { useNavigate } from "react-router";
+import { currentPlatform } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
+import { TabBar } from "../../layouts/TabBar";
 import { ROUTES } from "../../routes/routes.constants";
 import { CatalogBody } from "./CatalogBody";
 import { CatalogSkeleton } from "./CatalogSkeleton";
@@ -22,7 +23,11 @@ export function CatalogScreen() {
   const catalog = useCatalog();
 
   return (
-    <MobileShell appBar={<AppBar title={t("home.categoriesTitle")} />} showTabs>
+    <MobileShell
+      appBar={<AppBar title={t("home.categoriesTitle")} />}
+      platform={currentPlatform()}
+      tabBar={<TabBar />}
+    >
       {/* DELIBERATELY NO `isEmpty`/`empty` HERE. The boundary renders its empty state INSTEAD of the
           body, which would take the search input off screen with it — leaving a customer whose search
           matched nothing looking at "no results" with no way to clear the term that caused it. Empty

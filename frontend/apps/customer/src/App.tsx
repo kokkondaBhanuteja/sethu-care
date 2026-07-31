@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useNavigate } from "react-router";
 import { usePreferences, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { Toaster } from "./components/states/Toaster";
 import { AccountScreen } from "./features/account/AccountScreen";
@@ -15,8 +16,6 @@ import { LiveBookingScreen } from "./features/live/LiveBookingScreen";
 import { PaymentScreen } from "./features/payment/PaymentScreen";
 import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
-import { AppBar } from "./layouts/AppBar";
-import { MobileShell } from "./layouts/MobileShell";
 import { RequireAuth } from "./routes/RequireAuth";
 import { ROUTE_PATTERNS } from "./routes/routes.constants";
 
@@ -121,8 +120,18 @@ export default function App() {
 
 function NotFoundScreen() {
   const { t } = useTranslation("common");
+  const navigate = useNavigate();
   return (
-    <MobileShell appBar={<AppBar title={t("notFound.title")} showBack />}>
+    <MobileShell
+      appBar={
+        <AppBar
+          title={t("notFound.title")}
+          showBack
+          backLabel={t("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+    >
       <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
         <p className="text-base font-semibold text-ink">{t("notFound.title")}</p>
         <p className="max-w-xs text-sm text-muted">{t("notFound.subtitle")}</p>

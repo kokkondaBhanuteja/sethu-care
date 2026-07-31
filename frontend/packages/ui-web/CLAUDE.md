@@ -10,6 +10,39 @@ Contents: `src/styles/tokens.css` (GENERATED from `@sethu/tokens` — `pnpm --fi
 run generate:css`; never hand-edit), `src/lib/cn.ts` (clsx + tailwind-merge), `src/components/*`
 (component + `*.stories.tsx` + `*.test.tsx` triplets), `src/index.ts` (barrel), `.storybook/`.
 
+**Mobile chrome** (`MobileShell`, `AppBar`, `ActionBar`) is the frame the customer AND provider apps
+mount into — promoted here because apps never import apps. `MobileShell` takes the bottom navigation
+as a `tabBar?: ReactNode` **slot**, not a component: the customer's `TabBar` reads that app's own
+route table (`routes.constants`), which has no business in a shared package, and the provider app has
+no tabs at all. `actionBar` suppresses `tabBar` by construction — never both, never neither's absence
+left to convention — which is the rule the whole booking flow depends on. `AppBar` takes `backLabel`
+and `onBack` as props for the same reason every component here takes text as props: it must not
+resolve its own copy of `@sethu/i18n`, and it must not own navigation (the app calls `useNavigate()`
+and supplies `onBack`).
+
+## The bottom chrome is platform-adaptive
+
+`MobileShellProps.platform` / `ActionBarProps.platform` (`"web" | "ios" | "android"`, default `"web"`)
+pick the bottom bar's treatment. This package does **not** import `currentPlatform()` from
+`@sethu/core` to resolve it — that would pull `@capacitor/core` into a package Storybook and this test
+suite run with no native shell to resolve it against. The app reads the real value (`currentPlatform()`,
+stamped on `<html data-platform>` by `stampPlatform()` at boot) and passes it in, exactly like
+`backLabel`; Storybook and tests override it explicitly so every treatment is reviewable without a
+device (see `MobileShell.stories.tsx`'s `IOSActionBar`/`AndroidTabBar`/`AndroidActionBar` stories).
+
+- **iOS** — the bar sits above the home indicator via `--safe-bottom`; `ActionBar` gives it a
+  translucent, blurred surface (`bg-surface/80 backdrop-blur-md`) so content scrolling underneath
+  reads as depth rather than a hard gap.
+- **Android** — edge-to-edge (no hairline border) with EXTRA clearance beyond `--safe-bottom`, because
+  edge-to-edge Android WebViews can under-report `env(safe-area-inset-bottom)` for the
+  gesture-navigation strip. This is the same gap commit `79ab116` fixed for the admin console's native
+  tab bar (an extra buffer beyond the safe-area inset); it is shell behaviour here instead of
+  app-local, so the next app does not repeat it. `MobileShell` adds the buffer around a `tabBar` slot
+  from the outside (it does not own that component); `ActionBar` adds its own, since this package owns
+  it — the two are mutually exclusive by the same `actionBar ?? tabBar` rule above, so they never stack.
+- The `--safe-*` custom properties stay the **only** mechanism — no `env(safe-area-inset-*)` scattered
+  through components, and no bare `header`/`nav` element rules.
+
 ## The component contract (every component, no exceptions)
 
 1. **Highly configurable — built to be moulded.** Every component exposes:

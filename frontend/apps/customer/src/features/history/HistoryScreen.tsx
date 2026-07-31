@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { currentPlatform } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
-import { Skeleton } from "@sethu/ui-web";
+import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
+import { TabBar } from "../../layouts/TabBar";
 import { ROUTES } from "../../routes/routes.constants";
 import { HistoryBody } from "./HistoryBody";
 import { fetchHistory } from "./history.api";
@@ -22,7 +22,11 @@ export function HistoryScreen() {
   const history = useQuery({ queryKey: HISTORY_QUERY_KEY, queryFn: fetchHistory });
 
   return (
-    <MobileShell appBar={<AppBar title={t("nav.bookings")} />} showTabs>
+    <MobileShell
+      appBar={<AppBar title={t("nav.bookings")} />}
+      platform={currentPlatform()}
+      tabBar={<TabBar />}
+    >
       <QueryBoundary
         isLoading={history.isPending}
         isError={history.isError}

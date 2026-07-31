@@ -1,11 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { paiseToRupeeString } from "@sethu/domain";
-import { Button } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ServiceDetailBody } from "./ServiceDetailBody";
 import { catalogSections, sparseSection } from "./catalog.fixtures";
 import type { CatalogService } from "./catalog.types";
@@ -33,7 +30,7 @@ function Framed({ service, children }: { service: CatalogService; children: Reac
   const cheapest = service.variants[0];
   return (
     <MobileShell
-      appBar={<AppBar title={service.name} showBack />}
+      appBar={<AppBar title={service.name} showBack backLabel="Back" onBack={() => {}} />}
       actionBar={
         cheapest ? (
           <ActionBar caption={`Total ${paiseToRupeeString(cheapest.pricePaise)}`}>

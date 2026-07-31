@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { currentPlatform } from "@sethu/core";
 import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
-import { Button, Skeleton } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
 import { useBookingDraft } from "../booking/draft.store";
 import { ServiceDetailBody } from "./ServiceDetailBody";
@@ -30,6 +28,7 @@ export function ServiceDetailScreen() {
   const { t: tCommon } = useTranslation("common");
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const startDraft = useBookingDraft((state) => state.start);
+  const platform = currentPlatform();
 
   const service = useQuery({
     // The language is part of the KEY, not just the fetch: inclusions are resolved to one language in
@@ -52,12 +51,23 @@ export function ServiceDetailScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={service.data?.name ?? t("home.ourServices")} showBack />}
+      appBar={
+        <AppBar
+          title={service.data?.name ?? t("home.ourServices")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+      platform={platform}
       actionBar={
         // The bar appears only once there is something to book. Rendering a disabled button while the
         // service is still loading advertises an action against data nobody has seen yet.
         selected ? (
-          <ActionBar caption={tBooking("book.total", { amount: formatPaise(selected.pricePaise) })}>
+          <ActionBar
+            platform={platform}
+            caption={tBooking("book.total", { amount: formatPaise(selected.pricePaise) })}
+          >
             <Button
               className="h-12 w-full"
               onClick={() => {

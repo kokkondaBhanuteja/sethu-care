@@ -4,9 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { normalizeError, type ApiError } from "@sethu/api-client";
 import { useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
 import { SignInBody, type SignInStep } from "./SignInBody";
 import { sendLoginCode, verifyLoginCode } from "./auth.api";
@@ -25,6 +24,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
  */
 export function SignInScreen() {
   const { t } = useTranslation("auth");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = useSession((state) => state.signIn);
@@ -92,9 +92,12 @@ export function SignInScreen() {
         <AppBar
           title={t("signIn.title")}
           showBack
+          backLabel={tCommon("actions.back")}
           // Back from the code step returns to the phone step, not out of sign-in — the customer's
           // intent is to fix the number, and leaving would discard the code they are waiting for.
-          onBack={step === "code" ? handleChangeNumber : undefined}
+          // AppBar no longer falls back to browser history on its own (it must not own navigation),
+          // so the phone-step case supplies that fallback explicitly.
+          onBack={step === "code" ? handleChangeNumber : () => void navigate(-1)}
         />
       }
     >

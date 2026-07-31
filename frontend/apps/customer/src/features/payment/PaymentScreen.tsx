@@ -1,18 +1,17 @@
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getPayment } from "@sethu/api-client";
 import { currentPlatform } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
-import { Skeleton } from "@sethu/ui-web";
+import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { PaymentBody, type PaymentDetails } from "./PaymentBody";
 
 /** Payment for a completed booking. */
 export function PaymentScreen() {
   const { bookingId = "" } = useParams();
+  const navigate = useNavigate();
   const { t } = useTranslation("booking");
   const { t: tCommon } = useTranslation("common");
 
@@ -38,7 +37,16 @@ export function PaymentScreen() {
   });
 
   return (
-    <MobileShell appBar={<AppBar title={t("payment.title")} showBack />}>
+    <MobileShell
+      appBar={
+        <AppBar
+          title={t("payment.title")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+    >
       <QueryBoundary
         isLoading={payment.isPending}
         isError={payment.isError}

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { API_ERROR_CODES, apiError } from "@sethu/api-client";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { ErrorState } from "../../components/states/ErrorState";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
+import { TabBar } from "../../layouts/TabBar";
 import { CatalogBody } from "./CatalogBody";
 import { CatalogSkeleton } from "./CatalogSkeleton";
 import {
@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
   return (
-    <MobileShell appBar={<AppBar title="What needs fixing?" />} showTabs>
+    <MobileShell appBar={<AppBar title="What needs fixing?" />} tabBar={<TabBar />}>
       {children}
     </MobileShell>
   );

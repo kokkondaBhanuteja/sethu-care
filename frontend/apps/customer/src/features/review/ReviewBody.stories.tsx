@@ -1,11 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { API_ERROR_CODES, apiError } from "@sethu/api-client";
-import { Button } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ReviewBody } from "./ReviewBody";
 
 const meta = {
@@ -28,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 function Framed({ canSubmit, children }: { canSubmit: boolean; children: React.ReactNode }) {
   return (
     <MobileShell
-      appBar={<AppBar title="Recent reviews" showBack />}
+      appBar={<AppBar title="Recent reviews" showBack backLabel="Back" onBack={() => {}} />}
       actionBar={
         <ActionBar>
           <Button className="h-12 w-full" disabled={!canSubmit}>

@@ -1,10 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
-import { ActionBar } from "../../layouts/ActionBar";
-import { Button } from "@sethu/ui-web";
 import { AddressBody } from "./AddressBody";
 import { AddressFormSheet } from "./AddressFormSheet";
 import type { CustomerAddress } from "./address.api";
@@ -49,7 +46,7 @@ function Framed({
 }) {
   return (
     <MobileShell
-      appBar={<AppBar title="Select an address" showBack />}
+      appBar={<AppBar title="Select an address" showBack backLabel="Back" onBack={() => {}} />}
       actionBar={
         canContinue ? (
           <ActionBar>

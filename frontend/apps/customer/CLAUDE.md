@@ -2,7 +2,7 @@
 
 Scope: The customer-facing SPA — web (customer website) and the Capacitor iOS/Android customer app from one responsive codebase. Nothing admin/provider-specific belongs here.
 Purpose: Book on-demand home services, track the job live, verify via dual OTP, pay, review. Flows: docs/workflows/customer-workflow.md (60s cancel window; history = Booked + Completed only).
-Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client), src/routes/ (routes.constants + RequireAuth), src/layouts/ (MobileShell, AppBar, TabBar, ActionBar), src/components/states/ (ErrorState, QueryBoundary), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
+Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
 
 ## The four rules this shell is built on
 
@@ -17,9 +17,24 @@ Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), s
    `statusText` (English: "Not Found", "Unprocessable Entity"). The console tolerates that because it
    is English-only by spec; this app ships hi/te, so copy is keyed off `error.code` and an unmapped
    code falls back to the generic sentence rather than leaking the raw string.
-4. **Tabs and the action bar are mutually exclusive by construction.** `MobileShell` suppresses the
-   tabs whenever an `actionBar` is present, so a customer mid-booking cannot wander out by tapping a
-   tab — and two bars never stack over the home indicator.
+4. **The shell lives in `@sethu/ui-web` now — `TabBar` is the one piece that stays here.**
+   `MobileShell`, `AppBar` and `ActionBar` were promoted to the shared package when the provider app
+   needed the same chrome (apps never import apps). They were originally described as "already
+   props-only, so it's a move" — that was false: `AppBar` and `TabBar` both imported `@sethu/i18n`,
+   which the package contract forbids outright, and `AppBar` resolved its own back button via
+   `useNavigate()`, which the package must not own either. `AppBar` now takes `backLabel` and `onBack`
+   as props; every call site here supplies `useNavigate()` and `t("actions.back")` from the `common`
+   namespace itself.
+   `TabBar` STAYS here, unmoved, because it reads `TABS` from this app's own `routes.constants` — route
+   vocabulary has no business in a shared package, and the provider app has no tabs at all.
+   `MobileShell` takes it as a `tabBar?: ReactNode` **slot** instead of a component, which removes the
+   dependency rather than relocating it. Tabs and the action bar stay mutually exclusive by
+   construction: `MobileShell` suppresses `tabBar` whenever `actionBar` is present, so a customer
+   mid-booking cannot wander out by tapping a tab — and two bars never stack over the home indicator.
+   Every screen that mounts a `tabBar` or `actionBar` passes `platform={currentPlatform()}` (from
+   `@sethu/core`) through to `MobileShell`/`ActionBar` too, so the bottom chrome gets its iOS/Android
+   treatment (`packages/ui-web/CLAUDE.md`) — omitted only on screens with neither, where it would be
+   inert.
 
 ## No mock transport, deliberately
 

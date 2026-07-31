@@ -1,9 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { API_ERROR_CODES, apiError } from "@sethu/api-client";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { SignInBody } from "./SignInBody";
 import { OTP_LENGTH } from "./auth.phone";
 
@@ -33,7 +32,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
-  return <MobileShell appBar={<AppBar title="Sign in" showBack />}>{children}</MobileShell>;
+  return (
+    <MobileShell appBar={<AppBar title="Sign in" showBack backLabel="Back" onBack={() => {}} />}>
+      {children}
+    </MobileShell>
+  );
 }
 
 /** Empty phone step. The +91 prefix is shown and fixed — not a field to get wrong. */

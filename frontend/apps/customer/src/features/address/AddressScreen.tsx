@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { currentPlatform } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
-import { Button, Skeleton } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
 import { useBookingDraft } from "../booking/draft.store";
 import { AddressBody } from "./AddressBody";
@@ -24,8 +22,10 @@ const ADDRESS_QUERY_KEY = ["addresses"] as const;
  */
 export function AddressScreen() {
   const { t } = useTranslation("address");
+  const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const platform = currentPlatform();
   const [formOpen, setFormOpen] = useState(false);
 
   const draft = useBookingDraft((state) => state.draft);
@@ -60,7 +60,16 @@ export function AddressScreen() {
   // a reload does not bounce a customer who does have one.
   if (isHydrated && !draft) {
     return (
-      <MobileShell appBar={<AppBar title={t("address.select")} showBack />}>
+      <MobileShell
+        appBar={
+          <AppBar
+            title={t("address.select")}
+            showBack
+            backLabel={tCommon("actions.back")}
+            onBack={() => void navigate(-1)}
+          />
+        }
+      >
         <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
           <p className="text-base font-semibold text-ink">{t("address.select")}</p>
           <Button onClick={() => void navigate(ROUTES.home, { replace: true })}>
@@ -73,10 +82,18 @@ export function AddressScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("address.select")} showBack />}
+      appBar={
+        <AppBar
+          title={t("address.select")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+      platform={platform}
       actionBar={
         selectedId ? (
-          <ActionBar>
+          <ActionBar platform={platform}>
             <Button
               className="h-12 w-full"
               onClick={() => {

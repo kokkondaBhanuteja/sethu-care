@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useSession } from "@sethu/core";
+import { currentPlatform, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
+import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
+import { TabBar } from "../../layouts/TabBar";
 import { APP_BUILD } from "../../lib/env";
 import { AccountBody } from "./AccountBody";
 import { LanguageSheet } from "./LanguageSheet";
@@ -25,7 +25,11 @@ export function AccountScreen() {
   const [languageOpen, setLanguageOpen] = useState(false);
 
   return (
-    <MobileShell appBar={<AppBar title={t("account.title")} />} showTabs>
+    <MobileShell
+      appBar={<AppBar title={t("account.title")} />}
+      platform={currentPlatform()}
+      tabBar={<TabBar />}
+    >
       <AccountBody
         name={user?.name ?? null}
         language={current}

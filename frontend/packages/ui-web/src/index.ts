@@ -208,3 +208,8 @@ export { ProgressBar, progressFillVariants, type ProgressBarProps } from "./comp
 export { Sparkline, sparklineVariants, type SparklineProps } from "./components/Sparkline";
 
 export { Kbd, KbdGroup } from "./components/Kbd";
+
+// Mobile chrome — the frame the customer and provider apps mount into.
+export { MobileShell, type MobileShellProps, type ShellPlatform } from "./components/MobileShell";
+export { AppBar, type AppBarProps } from "./components/AppBar";
+export { ActionBar, actionBarVariants, type ActionBarProps } from "./components/ActionBar";

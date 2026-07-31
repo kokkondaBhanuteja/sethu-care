@@ -1,14 +1,12 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 import { normalizeError, type ApiError } from "@sethu/api-client";
+import { currentPlatform } from "@sethu/core";
 import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
-import { Button } from "@sethu/ui-web";
+import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
 import { ErrorState } from "../../components/states/ErrorState";
-import { ActionBar } from "../../layouts/ActionBar";
-import { AppBar } from "../../layouts/AppBar";
-import { MobileShell } from "../../layouts/MobileShell";
 import { ROUTES } from "../../routes/routes.constants";
 import { confirmBooking, createDraftBooking } from "./booking.api";
 import { useBookingDraft } from "./draft.store";
@@ -29,6 +27,7 @@ export function ConfirmScreen() {
   const { t } = useTranslation("booking");
   const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
+  const platform = currentPlatform();
 
   const draft = useBookingDraft((state) => state.draft);
   const isHydrated = useBookingDraft((state) => state.isHydrated);
@@ -79,7 +78,16 @@ export function ConfirmScreen() {
 
   if (isHydrated && (!draft || !draft.addressId)) {
     return (
-      <MobileShell appBar={<AppBar title={t("book.cta")} showBack />}>
+      <MobileShell
+        appBar={
+          <AppBar
+            title={t("book.cta")}
+            showBack
+            backLabel={tCommon("actions.back")}
+            onBack={() => void navigate(-1)}
+          />
+        }
+      >
         <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
           <p className="text-base font-semibold text-ink">{tCommon("empty.title")}</p>
           <Button onClick={() => void navigate(ROUTES.home, { replace: true })}>
@@ -92,9 +100,18 @@ export function ConfirmScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("book.cta")} showBack />}
+      appBar={
+        <AppBar
+          title={t("book.cta")}
+          showBack
+          backLabel={tCommon("actions.back")}
+          onBack={() => void navigate(-1)}
+        />
+      }
+      platform={platform}
       actionBar={
         <ActionBar
+          platform={platform}
           caption={draft ? t("book.total", { amount: formatPaise(draft.pricePaise) }) : undefined}
         >
           <Button
