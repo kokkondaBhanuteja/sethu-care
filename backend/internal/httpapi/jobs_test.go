@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
@@ -80,6 +81,67 @@ func TestTechnicianJobView(t *testing.T) {
 	// Technician B cannot drive A's job (ownership) -> 403.
 	if r := env.do(t, http.MethodPost, "/bookings/"+bookingID+"/transitions", `{"action":"ARRIVE"}`, techBToken); r.code != http.StatusForbidden {
 		t.Errorf("technician B ARRIVE on A's job = %d, want 403", r.code)
+	}
+}
+
+// The ordinary case this protects: the customer rings back an hour later about the work done this
+// morning. If completed jobs vanish the instant they complete, the technician cannot reach the
+// address, the notes, or the photos they just took.
+func TestMyJobsKeepsJobsCompletedToday(t *testing.T) {
+	env := newServer(t)
+	technicianID, technicianToken := env.technicianWithToken(t)
+	completedID := env.completedBookingToday(t, technicianID)
+
+	response := env.do(t, http.MethodGet, "/me/jobs", "", technicianToken)
+	if response.code != http.StatusOK {
+		t.Fatalf("GET /me/jobs = %d, want 200", response.code)
+	}
+	var body struct {
+		Jobs []struct {
+			ID    string `json:"booking_id"`
+			State string `json:"state"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal([]byte(response.body), &body); err != nil {
+		t.Fatalf("decoding jobs: %v", err)
+	}
+	found := false
+	for _, job := range body.Jobs {
+		if job.ID == completedID {
+			found = true
+			if job.State != "COMPLETED" {
+				t.Errorf("state = %q, want COMPLETED", job.State)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("job completed today is missing from /me/jobs; got %d jobs", len(body.Jobs))
+	}
+}
+
+// Yesterday's work is history, which this slice does not build. The list must not grow without
+// bound.
+func TestMyJobsDropsJobsCompletedBeforeToday(t *testing.T) {
+	env := newServer(t)
+	technicianID, technicianToken := env.technicianWithToken(t)
+	staleID := env.completedBookingDaysAgo(t, technicianID, 2)
+
+	response := env.do(t, http.MethodGet, "/me/jobs", "", technicianToken)
+	if response.code != http.StatusOK {
+		t.Fatalf("GET /me/jobs = %d, want 200", response.code)
+	}
+	var body struct {
+		Jobs []struct {
+			ID string `json:"booking_id"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal([]byte(response.body), &body); err != nil {
+		t.Fatalf("decoding jobs: %v", err)
+	}
+	for _, job := range body.Jobs {
+		if job.ID == staleID {
+			t.Error("a job completed two days ago is still in /me/jobs")
+		}
 	}
 }
 

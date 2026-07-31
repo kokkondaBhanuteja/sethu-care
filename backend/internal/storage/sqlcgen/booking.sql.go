@@ -1065,8 +1065,24 @@ JOIN booking_items bi ON bi.booking_id = b.id
 JOIN services s       ON s.id = bi.service_id
 JOIN addresses a      ON a.id = b.address_id
 WHERE b.technician_id = $1
-  AND b.state IN ('ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'AWAITING_COMPLETION')
-ORDER BY b.scheduled_for NULLS LAST, b.created_at
+  AND (
+    b.state IN ('ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'AWAITING_COMPLETION')
+    OR (
+      b.state = 'COMPLETED'
+      -- IST, not UTC: "today" is the technician's day. At 02:00 IST the UTC date is still
+      -- yesterday, and a job completed at 23:30 IST would drop off the list mid-shift. The
+      -- completion timestamp lives on the append-only booking_events log, not on bookings
+      -- itself (same derivation as ops.sql's surfaced_at); the day boundary itself follows the
+      -- jobs_today precedent above (date_trunc(...) AT TIME ZONE 'Asia/Kolkata' twice, to land
+      -- back on a timestamptz comparable to booking_events.created_at directly).
+      AND (
+        SELECT max(events.created_at)
+        FROM booking_events AS events
+        WHERE events.booking_id = b.id AND events.to_state = 'COMPLETED'
+      ) >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+    )
+  )
+ORDER BY (b.state = 'COMPLETED') ASC, b.scheduled_for NULLS LAST, b.created_at
 `
 
 type ListTechnicianJobsRow struct {
@@ -1085,8 +1101,10 @@ type ListTechnicianJobsRow struct {
 }
 
 // A technician's active jobs, with the customer contact and address they need on site.
-// Active = anything from ASSIGNED through AWAITING_COMPLETION; finished/cancelled jobs drop
-// off the list. Soonest scheduled first.
+// Active = anything from ASSIGNED through AWAITING_COMPLETION. A job COMPLETED today also stays
+// (see below) so the technician can still reach the address, notes, and photos when the customer
+// rings back an hour later; anything older, or CANCELLED/FAILED, drops off the list. Soonest
+// scheduled first, but completed work always sorts below anything still active.
 func (q *Queries) ListTechnicianJobs(ctx context.Context, technicianID *uuid.UUID) ([]ListTechnicianJobsRow, error) {
 	rows, err := q.db.Query(ctx, listTechnicianJobs, technicianID)
 	if err != nil {

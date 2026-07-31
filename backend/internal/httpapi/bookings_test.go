@@ -532,6 +532,50 @@ func (env *testEnv) completedCashBooking(t *testing.T, technicianID uuid.UUID) s
 	return bookingID.String()
 }
 
+// completedBookingToday seeds a booking already in COMPLETED state, assigned to the given
+// technician, whose completion event is dated right now — so /me/jobs must keep it: the
+// customer rings back an hour later about this morning's work, and the technician still needs
+// the address, the notes, and the photos they just took.
+func (env *testEnv) completedBookingToday(t *testing.T, technicianID uuid.UUID) string {
+	t.Helper()
+	return env.completedBookingAt(t, technicianID, time.Now())
+}
+
+// completedBookingDaysAgo seeds a COMPLETED booking whose completion event is dated the given
+// number of days back — so /me/jobs must NOT surface it. History is out of scope for this
+// slice; the list must not grow without bound.
+func (env *testEnv) completedBookingDaysAgo(t *testing.T, technicianID uuid.UUID, daysAgo int) string {
+	t.Helper()
+	return env.completedBookingAt(t, technicianID, time.Now().AddDate(0, 0, -daysAgo))
+}
+
+// completedBookingAt is the shared fixture: a COMPLETED booking assigned to the technician, plus
+// the booking_events row ListTechnicianJobs actually reads its completion timestamp from —
+// there is no completed-at column on bookings itself, only the append-only transition log. The
+// booking's own created_at/updated_at are left at "now" (irrelevant to the query); only the
+// event's created_at is backdated, since that is what decides visibility.
+func (env *testEnv) completedBookingAt(t *testing.T, technicianID uuid.UUID, completedAt time.Time) string {
+	t.Helper()
+	customer, address := env.seedCustomerAndAddress(t)
+	variant := env.seedService(t, "800")
+	orderID := uuid.New()
+	env.exec(t, "INSERT INTO orders (id, customer_id) VALUES ($1, $2)", orderID, uuid.MustParse(customer))
+	bookingID := uuid.New()
+	env.exec(t, `INSERT INTO bookings (id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise)
+		VALUES ($1, $2, $3, $4, $5, 'COMPLETED', 80000)`,
+		bookingID, orderID, uuid.MustParse(customer), uuid.MustParse(address), technicianID)
+	// ListTechnicianJobs joins booking_items/services to show what was serviced, so the fixture
+	// needs a real line item — not just a bookings row — or the job would never surface
+	// regardless of the state predicate under test.
+	env.exec(t, `INSERT INTO booking_items (booking_id, service_id, variant_id, quantity, line_total_paise)
+		VALUES ($1, (SELECT service_id FROM service_variants WHERE id = $2), $2, 1, 80000)`,
+		bookingID, uuid.MustParse(variant))
+	env.exec(t, `INSERT INTO booking_events (booking_id, from_state, action, to_state, created_at)
+		VALUES ($1, 'AWAITING_COMPLETION', 'VERIFY_COMPLETION', 'COMPLETED', $2)`,
+		bookingID, completedAt)
+	return bookingID.String()
+}
+
 // A booking read is a private read. The route declares no role metadata, so any valid session
 // reaches the handler — GetFor is the only thing standing between a guessed UUID and another
 // customer's address, phone and assigned technician. This test exists because the endpoint
