@@ -41,6 +41,19 @@ export interface ConfigureApiOptions {
   onUnauthorized?: () => void;
 }
 
+// Requests that carried their OWN Authorization header before this interceptor ever touched them —
+// apps/provider's `/j/:token` break-glash calls (job.api.ts's `fetchJob`/`applyJobAction`/
+// `uploadWorkPhoto`), which authenticate themselves per-call with a one-off job-link token rather
+// than the session. Tracked with a `WeakSet<Request>` keyed on the SAME `Request` instance the
+// generated client threads through both its request AND response interceptors (see
+// `@hey-api/client-fetch`'s `createClient`: the request built for one is the exact object passed to
+// the other, never a clone) — so `onUnauthorized` below can tell "the session died" (every OTHER
+// caller, whose Authorization header this file itself attached) apart from "this one-off credential
+// was already invalid" (these). A header check ALONE cannot make that distinction at response time:
+// by the time any response arrives, every authenticated request has an Authorization header
+// regardless of who set it.
+const selfAuthenticatedRequests = new WeakSet<Request>();
+
 /** Point the generated client at the backend and attach the bearer token to every request.
  *  Called once at app start (and again if the base URL changes between environments). */
 export function configureApiClient({
@@ -64,7 +77,10 @@ export function configureApiClient({
       // read and attaches its one-off job-link token directly as that call's `headers` option (see
       // apps/provider/src/features/job/job.api.ts). Every other caller in every app never sets this
       // header itself, so this check changes nothing for them.
-      if (request.headers.has("Authorization")) return request;
+      if (request.headers.has("Authorization")) {
+        selfAuthenticatedRequests.add(request);
+        return request;
+      }
       const token = await getToken();
       if (token) {
         request.headers.set("Authorization", `Bearer ${token}`);
@@ -74,11 +90,17 @@ export function configureApiClient({
   }
 
   if (onUnauthorized) {
-    client.interceptors.response.use((response) => {
+    client.interceptors.response.use((response, request) => {
       // The response is returned UNCHANGED either way. The caller still sees its own 401 and still
       // renders whatever it renders; this only makes sure the session is torn down exactly once,
       // wherever the 401 happened to surface.
-      if (response.status === 401) {
+      //
+      // SKIPPED for a self-authenticating (break-glass) request. Before this check, a signed-in
+      // technician who tapped an expired or someone-else's `/j/:token` link would have THAT call's
+      // 401 tear down their live session — `onUnauthorized` fires globally, with no way to tell a
+      // one-off credential's own failure apart from "the session is gone". A dead job link must
+      // fail *for that link*, not sign the technician out of the app they were already using.
+      if (response.status === 401 && !selfAuthenticatedRequests.has(request)) {
         try {
           onUnauthorized();
         } catch {

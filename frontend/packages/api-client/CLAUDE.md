@@ -19,6 +19,24 @@ if one happens to be active). Every other caller in every app never sets this he
 check changes nothing for them; see `apps/provider/src/lib/jobToken.ts` for the consuming side and
 `apps/provider/src/features/job/job.api.test.ts` for the regression test.
 
+**`onUnauthorized` is SKIPPED for a self-authenticating (break-glass) request — CRITICAL FIX.**
+Before this, `onUnauthorized` fired on ANY 401 with no exception, including a break-glass call: a
+signed-in technician who tapped an expired or someone-else's `/j/:token` link had that ONE call's 401
+tear down their live session (`apps/provider`'s `onUnauthorized` calls
+`signOutAndUnregisterDevice()`), even though only the one-off job-link credential was invalid, not
+the session. `src/index.ts` now tracks which requests carried their OWN `Authorization` header
+before this interceptor ever touched them, in a module-level `WeakSet<Request>`
+(`selfAuthenticatedRequests`), keyed on the exact `Request` instance `@hey-api/client-fetch`'s
+`createClient` threads through both the request AND response interceptor chains (never a clone — see
+that package's own source). The response interceptor consults this set and skips `onUnauthorized`
+for anything in it. A header check ALONE cannot make this distinction at response time — by then
+every authenticated request has an `Authorization` header, whether this file's own `getToken`
+attached it or the caller did. `apps/customer` and `apps/admin` never set their own `Authorization`
+header on any call, so this set never gains an entry for them and their existing 401 → sign-out
+behaviour is UNCHANGED — see `apps/provider/src/features/job/job.api.test.ts`'s
+"onUnauthorized and the break-glass credential" suite, which pins both directions against the real
+interceptor.
+
 Contents: openapi-ts.config.ts (input: ../../../backend/api/openapi.yaml), src/index.ts (configureApiClient + public re-exports), src/apiError.ts (hand-written), src/generated/ (NEVER hand-edited).
 
 `apiError.ts` is the one error shape for every app: `normalizeError` narrows anything thrown at a

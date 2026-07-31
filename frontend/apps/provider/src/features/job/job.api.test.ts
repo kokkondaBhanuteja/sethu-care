@@ -190,3 +190,61 @@ describe("job.api session credential", () => {
     expect(capturedAuthorization).toBeNull();
   });
 });
+
+/**
+ * IMPORTANT-4's regression test. `onUnauthorized` is `@sethu/api-client`'s GLOBAL response
+ * interceptor, firing on ANY 401 — including a break-glass call on `/j/:token`. Before the fix, a
+ * signed-in technician who tapped an expired or someone-else's job link had THAT call's 401 tear
+ * down their live session (`onUnauthorized` calls `signOutAndUnregisterDevice()` in the real app),
+ * even though only the one-off link was invalid, not the session. Exercises the REAL
+ * `configureApiClient` interceptor, same technique as the suites above — only `fetch` is stubbed.
+ */
+describe("onUnauthorized and the break-glass credential", () => {
+  afterEach(() => {
+    client.interceptors.request.clear();
+    client.interceptors.response.clear();
+  });
+
+  function stub401() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ code: "unauthorized", message: "no" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+  }
+
+  it("does NOT invoke onUnauthorized when a break-glass (/j/:token) call gets a 401", async () => {
+    const onUnauthorized = vi.fn();
+    // A session is configured too, on purpose — the failure this guards against is exactly a
+    // signed-in technician's break-glash call 401ing and tearing down that live session.
+    configureApiClient({
+      baseUrl: "https://example.test",
+      getToken: () => SESSION_TOKEN,
+      onUnauthorized,
+    });
+    stub401();
+
+    await fetchJob(JOB_TOKEN).catch(() => undefined);
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("DOES invoke onUnauthorized when a session call gets a 401 — existing behaviour must not change", async () => {
+    const onUnauthorized = vi.fn();
+    configureApiClient({
+      baseUrl: "https://example.test",
+      getToken: () => SESSION_TOKEN,
+      onUnauthorized,
+    });
+    stub401();
+
+    await fetchJobForSession("bk-1").catch(() => undefined);
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
