@@ -1,6 +1,5 @@
 import { requestOtp, verifyOtp } from "@sethu/api-client";
 
-import { subjectFromToken } from "./auth.jwt";
 import { toSession } from "./auth.api.map";
 import { toE164 } from "./auth.phone";
 import type { TechnicianSession } from "./auth.types";
@@ -43,9 +42,6 @@ export async function verifyLoginCode(
   return toSession({
     token: body.token,
     user: {
-      // The response itself carries no id (see auth.jwt.ts) — it is read off the token this same
-      // response just issued.
-      id: subjectFromToken(body.token) ?? undefined,
       role: body.role,
       name: body.name,
     },

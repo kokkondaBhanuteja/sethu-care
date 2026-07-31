@@ -13,8 +13,16 @@ export interface TechnicianJob {
   allowedActions: string[];
 }
 
-// THE ONLY DATA BOUNDARY for the job page. Every call here is authenticated by the URL token, attached by
-// the interceptor configured in main.tsx.
+// THE ONLY DATA BOUNDARY for the job page.
+//
+// Every call here is authenticated by the break-glass job token, attached EXPLICITLY as that one
+// call's own `Authorization` header (see `jobAuthHeaders` below) — NEVER through the global
+// interceptor configured in main.tsx, which only ever attaches the SESSION token (or nothing, for a
+// technician with no session) and never inspects which route is calling it. See
+// `src/lib/jobToken.ts`'s file comment for why the credential has to be passed this way.
+function jobAuthHeaders(jobToken: string): { Authorization: string } {
+  return { Authorization: `Bearer ${jobToken}` };
+}
 
 /**
  * The job this link is for.
@@ -23,8 +31,8 @@ export interface TechnicianJob {
  * keeps `getBooking`'s ownership rule free of any job-token special case, and it means this page cannot
  * be pointed at another booking by editing a URL.
  */
-export async function fetchJob(): Promise<TechnicianJob | null> {
-  const response = await getJobByLink({ throwOnError: true });
+export async function fetchJob(jobToken: string): Promise<TechnicianJob | null> {
+  const response = await getJobByLink({ headers: jobAuthHeaders(jobToken), throwOnError: true });
   const raw = response.data;
   const state = parseBookingState(raw?.state);
   if (!raw?.booking_id || !state) return null;
@@ -49,6 +57,7 @@ export async function fetchJob(): Promise<TechnicianJob | null> {
  * they were told the code. Omitted for every other action, which takes none.
  */
 export async function applyJobAction(
+  jobToken: string,
   bookingId: string,
   action: string,
   code?: string,
@@ -56,6 +65,7 @@ export async function applyJobAction(
   await transitionBooking({
     path: { id: bookingId },
     body: { action, ...(code ? { code } : {}) },
+    headers: jobAuthHeaders(jobToken),
     throwOnError: true,
   });
 }
@@ -73,9 +83,20 @@ function uploadUrlFor(cloudName: string): string {
  * describes our own API; it cannot describe Cloudinary's endpoint, which is a third party. Routing the
  * bytes through our backend instead would put every photo of every job across our servers for no
  * benefit — a signed direct upload exists precisely so they do not.
+ *
+ * The Cloudinary POST itself carries no bearer — it authenticates with the signature the backend
+ * handed back, not with the job token.
  */
-export async function uploadWorkPhoto(bookingId: string, file: Blob): Promise<void> {
-  const signed = await signPhotoUpload({ path: { id: bookingId }, throwOnError: true });
+export async function uploadWorkPhoto(
+  jobToken: string,
+  bookingId: string,
+  file: Blob,
+): Promise<void> {
+  const signed = await signPhotoUpload({
+    path: { id: bookingId },
+    headers: jobAuthHeaders(jobToken),
+    throwOnError: true,
+  });
   const credentials = signed.data;
 
   if (!credentials?.cloud_name || !credentials.signature || !credentials.api_key) {
@@ -109,6 +130,7 @@ export async function uploadWorkPhoto(bookingId: string, file: Blob): Promise<vo
   // that does not exist — worse than no photo, because the manual-completion evidence gate would count it.
   await recordPhoto({
     path: { id: bookingId },
+    headers: jobAuthHeaders(jobToken),
     body: {
       secure_url: result.secure_url,
       public_id: result.public_id ?? "",

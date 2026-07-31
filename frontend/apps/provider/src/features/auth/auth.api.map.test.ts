@@ -7,26 +7,25 @@ describe("toSession", () => {
   // token and the role. A session built from a half-present response would fail later, somewhere
   // unrelated, as a mystery 401.
   it("returns null when the token is missing", () => {
-    expect(toSession({ user: { id: "u1", role: "TECHNICIAN" } })).toBeNull();
-  });
-
-  it("returns null when the user id is missing", () => {
-    expect(toSession({ token: "jwt", user: { role: "TECHNICIAN" } })).toBeNull();
+    expect(toSession({ user: { role: "TECHNICIAN" } })).toBeNull();
   });
 
   // Defence in depth behind the backend's audience rule: it catches a correctly-provisioned
   // CUSTOMER opening the technician app, which is a support call rather than an attack.
   it("refuses a non-technician role", () => {
-    expect(toSession({ token: "jwt", user: { id: "u1", role: "CUSTOMER" } })).toBeNull();
+    expect(toSession({ token: "jwt", user: { role: "CUSTOMER" } })).toBeNull();
   });
 
   it("maps a complete technician response", () => {
-    expect(
-      toSession({ token: "jwt", user: { id: "u1", role: "TECHNICIAN", name: "Asha" } }),
-    ).toEqual({
+    expect(toSession({ token: "jwt", user: { role: "TECHNICIAN", name: "Asha" } })).toEqual({
       token: "jwt",
-      technicianId: "u1",
       name: "Asha",
+    });
+  });
+
+  it("maps a technician response with no name", () => {
+    expect(toSession({ token: "jwt", user: { role: "TECHNICIAN" } })).toEqual({
+      token: "jwt",
     });
   });
 });

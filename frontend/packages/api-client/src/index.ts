@@ -57,6 +57,14 @@ export function configureApiClient({
 
   if (getToken) {
     client.interceptors.request.use(async (request) => {
+      // A caller that already set its OWN Authorization header wins. That is not path-sniffing —
+      // it never inspects the request at all beyond checking whether this one field is already
+      // present — but it is what lets a single call authenticate itself with a credential other
+      // than the session token: apps/provider's `/j/:token` break-glass route has no session to
+      // read and attaches its one-off job-link token directly as that call's `headers` option (see
+      // apps/provider/src/features/job/job.api.ts). Every other caller in every app never sets this
+      // header itself, so this check changes nothing for them.
+      if (request.headers.has("Authorization")) return request;
       const token = await getToken();
       if (token) {
         request.headers.set("Authorization", `Bearer ${token}`);

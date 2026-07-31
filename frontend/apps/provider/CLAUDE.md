@@ -27,8 +27,8 @@ a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 
 | Path                          | What it is                                                      |
 | ----------------------------- | --------------------------------------------------------------- |
-| `src/lib/jobToken.ts`         | Reads the `/j/:token` break-glass credential. Persists **nothing**. |
-| `src/features/job/job.api.ts` | The only data boundary: fetch, transition, photo upload          |
+| `src/lib/jobToken.ts`         | `isValidJobToken` — validates the `/j/:token` break-glass credential before it goes out. Persists **nothing**. |
+| `src/features/job/job.api.ts` | The only data boundary: fetch, transition, photo upload — each call takes the job token explicitly and attaches it as that call's own `Authorization` header |
 | `src/features/job/downscale.ts` | Canvas resize before upload                                    |
 | `src/features/job/JobBody.tsx` | The page — props only                                           |
 | `src/features/job/JobScreen.tsx` | Data owner: the query, the mutations, the camera input        |
@@ -49,9 +49,13 @@ inspected the path could attach a job token to `/me/jobs`, 401 it, and sign the 
 through an unrelated navigation. Reading one value from one store closes that off by construction.
 
 The one deliberate exception is `/j/:token` (`PROVIDER_ROUTES.jobLink`), retained as an ops
-break-glass for a broken handset — see `src/lib/jobToken.ts`'s comment for why it is still safe: it
-is a separate route with its own credential, never the thing `getToken` reads for the rest of the
-app.
+break-glass for a broken handset. `getToken` STILL never returns this value and never inspects the
+URL — `JobScreen` reads the token via react-router's `useParams()` (the param for the route it is
+mounted on) and `features/job/job.api.ts` attaches it as EACH call's own `Authorization` header,
+explicitly, via the generated client's per-request `headers` option. `@sethu/api-client`'s
+`configureApiClient` interceptor cooperates: it leaves an already-set `Authorization` header alone
+rather than overwriting it with the session token, so the explicit header wins even for a technician
+who also happens to have an active session. See `src/lib/jobToken.ts`'s file comment.
 
 ## Why this is a separate app, not a route in apps/customer
 
@@ -106,8 +110,9 @@ Apache and S3+CloudFront forms.
 
 Boundaries: never import other apps; **no raw fetch except the recorded Cloudinary upload above**; no
 hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;
-**no path-sniffing** to choose a credential (see above) — the session store is the only source of
-`getToken`'s value for every route except `/j/:token`.
+**no path-sniffing** to choose a credential (see above) — `getToken` only ever returns the session
+store's value, for every route including `/j/:token`; that route's own credential is attached
+explicitly, per call, in `job.api.ts`, never through `getToken`.
 
 Impacted modules: the technician's whole slice-2 experience; the `jobs` i18n namespace (real hi/te
 translations) for the job screen, and the new `provider` namespace (sign-in + placeholder copy,

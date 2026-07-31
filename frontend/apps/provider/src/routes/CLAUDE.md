@@ -11,10 +11,11 @@ Contents:
 
 - `routes.constants.ts` — `PROVIDER_ROUTES`. `job(bookingId)` builds a link; `jobPattern` is the
   matching `<Route path>` — kept separate for the same reason the customer app splits them: a route
-  definition needs `/jobs/:bookingId` while a link needs `/jobs/abc-123`. `jobLink` is the slice-1
-  break-glass path (`/j/:token`); it is a literal here rather than derived from
-  `src/lib/jobToken.ts`'s `JOB_PATH_PREFIX` because that file is the parsing primitive for an
-  intentionally-separate, unauthenticated flow — see its own file comment.
+  definition needs `/jobs/:bookingId` while a link needs `/jobs/abc-123`. `jobLink` (`/j/:token`) is
+  the slice-1 break-glass path — a literal here, matched by `JobScreen`'s own `useParams<{token}>()`,
+  which is also how that screen gets the token: see `src/lib/jobToken.ts`'s file comment for why the
+  credential is read from the route param and passed explicitly per request, never through the
+  global interceptor.
 - `RequireSession.tsx` — mirrors the customer app's `RequireAuth`: redirects to `PROVIDER_ROUTES.signIn`
   with `state.from` when the session store's status isn't `"authenticated"`, and renders nothing while
   it is `"loading"` (the persisted session is still being read) rather than flashing sign-in first.
@@ -23,9 +24,9 @@ Business logic: none beyond the redirect decision above.
 
 Dependencies: `../features/auth/session.store` (`useSession`), `react-router`.
 
-Boundaries: `RequireSession` reads only `status` from the session store — it does not touch
-`token`/`technicianId` directly, so a screen's own data fetching is what actually needs the token, not
-the guard. This folder never imports a feature's UI, only its guard-relevant state.
+Boundaries: `RequireSession` reads only `status` from the session store — it does not touch `token`
+directly, so a screen's own data fetching is what actually needs it, not the guard. This folder
+never imports a feature's UI, only its guard-relevant state.
 
 Impacted modules: every route in `App.tsx` except `/sign-in` and `/j/:token` wraps in
 `RequireSession`; Tasks 9–13 route their screens through it the same way.

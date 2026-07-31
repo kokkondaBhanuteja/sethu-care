@@ -13,7 +13,6 @@ two deliberate steps rather than one form (mirrors `apps/customer/src/features/a
 | File                     | Responsibility                                                              |
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `auth.phone.ts`          | Phone/OTP-length normalisation and validation — duplicated from the customer app's file, not promoted (see its own comment) |
-| `auth.jwt.ts`            | Reads the `sub` claim (technician id) off the freshly-issued token — the verify response itself carries no id |
 | `auth.types.ts`          | `VerifyOtpResult` (what `toSession` accepts) and `TechnicianSession` (what it produces)        |
 | `auth.api.map.ts`        | `toSession` — the one place a session is allowed to come into existence, or refused             |
 | `auth.api.ts`            | The only data boundary: `sendLoginCode`, `verifyLoginCode`. Sends `audience: "technician"`       |
@@ -30,13 +29,15 @@ rate-limited branch here would have pushed a single-file version further over, n
 
 ## Two things that are load-bearing, not stylistic
 
-**The verify response has no user id.** `backend/internal/httpapi/auth.go`'s `verifyResponse` is
-`{token, role, name}` — nothing else, by design (huma's `FieldsOptionalByDefault` makes even these
-optional on the wire). The technician's id exists only inside the signed token, as the JWT's `sub`
-claim (`backend/internal/auth/jwt.go`). `auth.jwt.ts`'s `subjectFromToken` reads it back out WITHOUT
-checking the signature — safe here specifically because this is our own token, moments after
-`/auth/verify` minted it, and every later request is still verified server-side on the bearer token
-itself. It is never used to make an authorization decision.
+**The session has no technician id, on purpose.** An earlier version of this feature decoded the
+`sub` claim off the token client-side (unsigned) to populate one, on the theory that a session
+"ought" to carry an id. Review caught that nothing anywhere reads it: every endpoint this app calls
+(`/me/jobs`, `/me/availability`, `/me/location`, `/me/cash`, `/me/profile`, `/me/devices`,
+`/bookings/{id}`) derives the caller from the bearer token server-side, so a client-side id was a
+field with zero consumers and a client-side JWT decode that would break opaquely if the token format
+ever changed. `toSession`/`TechnicianSession` carry only `token` and `name`. If a future task needs
+the id for something the UI actually renders, decode it there, close to that one consumer, rather
+than reviving it here speculatively.
 
 **`audience: "technician"` on verify.** The backend treats a technician audience as find-only
 (Task 1 of this plan): an unknown phone is refused and no account is written. Without it, a
@@ -50,8 +51,8 @@ has no such field; the refusal happens at verify, when the phone is actually loo
   destination, which reads a session that has not been written and bounces the technician straight
   back here.
 - **`toSession` refuses a half-present response.** Every generated field is optional; a session
-  built without a token, a technician id, or the TECHNICIAN role would fail later, somewhere
-  unrelated, as a mystery 401.
+  built without a token or the TECHNICIAN role would fail later, somewhere unrelated, as a mystery
+  401.
 - **The role check is defence in depth**, not the primary gate — it catches a correctly-provisioned
   CUSTOMER opening the technician app (a support call), behind the backend's own audience rule.
 - **A rejected code clears the cells**, so the next attempt starts from an empty row.

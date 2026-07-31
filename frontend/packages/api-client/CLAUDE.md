@@ -9,6 +9,16 @@ check for 401 and one of them forgetting — which shows the user a blank screen
 prompt. It returns the response UNCHANGED and swallows a throwing handler, so a router that is not
 mounted yet cannot turn an ordinary expired session into an unhandled rejection.
 
+`getToken`'s interceptor sets `Authorization` only when the outgoing request does not already carry
+one. That is not path-sniffing — the interceptor still never inspects anything about the request
+beyond that one header's presence — but it is what lets a single call authenticate itself with a
+credential other than `getToken`'s (apps/provider's `/j/:token` break-glass route: no session exists
+to read, so `features/job/job.api.ts` attaches its own job-link token via the per-request `headers`
+option, and this interceptor leaves it alone rather than overwriting it with the session token, even
+if one happens to be active). Every other caller in every app never sets this header itself, so the
+check changes nothing for them; see `apps/provider/src/lib/jobToken.ts` for the consuming side and
+`apps/provider/src/features/job/job.api.test.ts` for the regression test.
+
 Contents: openapi-ts.config.ts (input: ../../../backend/api/openapi.yaml), src/index.ts (configureApiClient + public re-exports), src/apiError.ts (hand-written), src/generated/ (NEVER hand-edited).
 
 `apiError.ts` is the one error shape for every app: `normalizeError` narrows anything thrown at a

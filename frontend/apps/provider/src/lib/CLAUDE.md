@@ -4,9 +4,11 @@ Scope: App-wide non-React glue — nothing feature-specific.
 
 Contents:
 
-- `jobToken.ts` — the slice-1 credential, read from the URL and never stored. Now serves ONLY the
-  `/j/:token` break-glass route (`PROVIDER_ROUTES.jobLink`); nothing sniffs the path to choose a
-  credential anymore (see its own file comment for why that mattered).
+- `jobToken.ts` — `isValidJobToken`, the format check (`jt_` prefix) for the `/j/:token` break-glass
+  route's credential (`PROVIDER_ROUTES.jobLink`). The token itself is never read here: `JobScreen`
+  gets it from react-router's `useParams()` and passes it explicitly, per call, into
+  `features/job/job.api.ts` — never through the global interceptor and never stored. See the file's
+  own comment for why (nothing sniffs the path to choose a credential, anywhere in this app).
 - `queryClient.ts` — `createProviderQueryClient()`, the app's TanStack Query defaults. Factored out
   of `main.tsx` so it has a name Storybook and tests can import without the boot sequence.
 - `errorCopy.ts` — the one map from an `ApiErrorCode` to a `common`-namespace translation key, so no
