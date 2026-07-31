@@ -1,0 +1,133 @@
+# apps/provider/src/features/availability
+
+Scope: The technician's online/offline switch, and the location writes that make going online mean
+something to dispatch. Not the today screen (that is `features/today/`, which mounts this feature's
+switch in its app bar) and not push permission itself (`features/push/`, which this feature reads).
+
+Purpose: A technician is either **available for a job** or not, and — while available — dispatch
+needs to know roughly where they are. This feature owns both halves of that: `GET /me/profile`'s
+`online`/`standing`, `POST /me/availability`, and the foreground-only location watch that keeps
+`POST /me/location` current for as long as the technician is online and looking at the app.
+
+## Contents
+
+| File                          | Responsibility                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `availability.api.ts`          | **The only data boundary.** `fetchAvailability` (GET /me/profile), `postAvailability` (POST /me/availability), `postLocation` (POST /me/location). `ProviderStanding` — the wire enum, no reason code. |
+| `availability.constants.ts`    | The query key, and `LOCATION_WRITE_THROTTLE_MS` (60s).                          |
+| `useAvailability.ts`           | The switch's data: `{online, standing, isPending, setOnline}`, optimistic with rollback. |
+| `useOnlineLocation.ts`         | `shouldTrackLocation` (pure) and the hook that starts/stops a `watchPosition` from it. |
+| `AvailabilitySwitch.tsx`       | Props-only control (+ `resolveAvailabilityAction`, pure) — lives in the app bar. |
+| `AvailabilitySwitch.stories.tsx` | Every combination of online/standing/push-blocked/busy, framed in the app bar. |
+
+## Business logic
+
+### Decoupled from `/me/jobs` on purpose
+
+`features/today/today.api.ts` used to fetch `/me/jobs` and `/me/profile` together via
+`Promise.all`, so a `myProfile` failure blanked the whole today screen even when jobs loaded fine —
+and once this feature existed to own availability, that today read no longer even displayed
+`isOnline` for a non-empty job list. This feature now owns `GET /me/profile` as its own TanStack
+Query, entirely independent of today's jobs query. `TodayScreen` composes both, but a failure here
+never blocks jobs from rendering — see `features/today/CLAUDE.md`.
+
+### The switch refuses to go online, in two different ways, for two different reasons
+
+`resolveAvailabilityAction` (in `AvailabilitySwitch.tsx`) is the one place this is decided:
+
+- **Push permission missing** (`usePushPermission().isBlocking`, read from `features/push/`) →
+  tapping routes to `PROVIDER_ROUTES.notificationsRequired` instead of toggling. Being online with
+  no way to be told is worse than being offline — the technician would sit available all day
+  wondering why the phone is quiet.
+- **Standing is not `ACTIVE`** (`SUSPENDED` or `BLOCKED`) → tapping is a no-op; the switch's own
+  `title`/`aria-label` explains why. There is no dedicated screen to route to here, unlike push.
+
+**The backend does NOT reject `POST /me/availability` for a restricted technician** —
+`identity.Service.SetAvailability` (`backend/internal/identity/service.go`) flips `is_online`
+unconditionally; `providerops.Suspend`/`Block` (`backend/internal/providerops/standing.go`) do not
+touch availability at all (only `ForceOffline` does, and only as an admin action). What actually
+keeps a suspended or blocked technician out of work is `ListDispatchCandidates`
+(`backend/db/queries/dispatch.sql`), which excludes anyone with a matching row in
+`provider_admin_states` regardless of `is_online`. So the client-side refusal here is the ONLY place
+this is enforced for the technician's own toggle — mirrored honestly rather than assumed: going
+"online" while restricted would be a lie the switch tells on the technician's behalf, since dispatch
+will never rank them either way.
+
+**Going OFFLINE is always allowed**, regardless of push permission or standing —
+`resolveAvailabilityAction` returns `"toggle"` whenever `online` is already `true`. There is nothing
+to refuse in that direction.
+
+### Optimistic update, rollback on failure, toast from the app-wide MutationCache
+
+`useAvailability`'s mutation flips the cached `online` value immediately (`onMutate`) and rolls it
+back on failure (`onError`) — see that file's own comment. It does **not** show a toast itself:
+`apps/provider/src/lib/queryClient.ts`'s `MutationCache.onError` does that for every mutation in
+this app, keyed off `error.code` (`lib/errorCopy.ts`), never `error.message`.
+
+### Location: ONLINE and FOREGROUNDED, not "a job is active"
+
+See `useOnlineLocation.ts`'s own comment on `shouldTrackLocation` — this is the single most
+important correction in this feature. The technician dispatch needs a fresh position for is the
+**idle online** one, waiting with no job; gating on "a job is active" would leave `last_lat`/
+`last_lng` stale for exactly that population and fail with no symptom at all.
+
+- **Foreground only.** Background location was explicitly rejected: store-review justification on
+  both platforms, battery cost, and continuously tracking a salaried employee through their shift.
+- **Throttled to one write per 60 seconds** (`LOCATION_WRITE_THROTTLE_MS`). Dispatch ranks on
+  approximate proximity (`ST_Distance` against a point, not a route) — a write per GPS tick is
+  battery and database load for no ranking benefit. The throttle is enforced at the WRITE, via a
+  ref timestamp, not by asking the OS for updates less often — `watchPosition` still fires at its
+  own cadence; most ticks are simply dropped before they reach `postLocation`.
+- **A failed write is swallowed.** There is nothing useful to surface to a technician mid-shift, and
+  the next tick past the throttle window tries again.
+- **Permission is requested the moment the technician goes online**, native only — unlike push,
+  there is no separate explanation screen first: going online already says why, and a decline here
+  only degrades the ranking signal, it never blocks anything (contrast
+  `features/push/usePushPermission.ts`'s explanation-before-prompt rule, which exists because a
+  declined push prompt is unrecoverable on iOS; a declined location prompt is not — Settings can
+  always grant it later, and the next resume re-checks it).
+
+### ON WEB: permission reports "denied" unconditionally
+
+`useOnlineLocation` never touches `@capacitor/geolocation` when `currentPlatform() === "web"` —
+`shouldTrackLocation`'s permission input simply stays `"denied"`. This is the opposite default from
+`usePushPermission`'s web behaviour (which reports `"granted"` to avoid blocking the whole app on a
+permission the web build can never satisfy) — deliberately, because location is never blocking here:
+going online works identically on web, just without a location signal. Reporting anything but
+`"denied"` would mean either faking a permission the browser never actually granted or re-prompting
+an open dev/Storybook/preview tab for its real location, which drains attention for zero dispatch
+benefit (a laptop's or CI runner's coordinates are not a technician's). This also keeps the whole
+feature inert under Vitest's `node` environment with no DOM/geolocation shims required.
+
+## Boundaries
+
+- No sibling-feature imports FROM this feature into `features/push/` or `features/today/`'s data —
+  this feature reads `usePushPermission().isBlocking` (already exported for exactly this, per
+  `features/push/CLAUDE.md`) but never imports `features/today/`.
+- `features/today/TodayScreen.tsx` imports `AvailabilitySwitch`, `useAvailability` and
+  `useOnlineLocation` FROM here — a deliberate exception, not a drift. `apps/provider` has no
+  `pages/` layer yet (this app has exactly one real screen), so `TodayScreen` is this app's de facto
+  composition point for the app bar, the same way a route-entry `pages/` file would be elsewhere.
+  See `features/today/CLAUDE.md`.
+- `AvailabilitySwitch` stays props-only — Storybook drives every state from args, no transport.
+- `resolveAvailabilityAction` and `shouldTrackLocation` are exported specifically so they are
+  testable and reviewable independent of a running plugin or a rendered component — do not inline
+  either back into an effect or a click handler.
+
+## Dependencies
+
+`@capacitor/geolocation` (new — `watchPosition`, `clearWatch`, `checkPermissions`,
+`requestPermissions`), `@capacitor/app` (`resume`/`pause`, mirroring `usePushPermission`'s own
+listener), `@sethu/core` (`currentPlatform`), `@sethu/api-client` (`myProfile`, `setAvailability`,
+`updateLocation`), `@sethu/ui-web` (`cn`), `@sethu/i18n` (`provider` namespace, `availability.*`
+keys), `../push/usePushPermission` (`isBlocking`), `@tanstack/react-query`.
+
+## Impacted modules
+
+`features/today/TodayScreen.tsx` and `today/CLAUDE.md` (mounts the switch, no longer reads
+`/me/profile` itself); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
+`onMutationError` hook, so this feature's failed toggle gets a toast without owning one itself);
+`apps/provider/src/lib/toast/toastStore.ts` and `apps/provider/src/components/states/Toaster.tsx`
+(new — the app had no toast surface before this feature needed one for a failed write); `App.tsx`
+(mounts `<Toaster />`); `apps/provider/package.json` (`@capacitor/geolocation` dependency); the
+`provider` i18n namespace's new `availability.*` keys.

@@ -20,6 +20,12 @@
     "job": "Job details",
     "account": "Account"
   },
+  "availability": {
+    "switchLabel": "Available for jobs",
+    "pushBlocked": "Turn on notifications to go online",
+    "suspendedStanding": "Your account is suspended. Contact support.",
+    "blockedStanding": "Your account is blocked. Contact support."
+  },
   "pushRequired": {
     "title": "Turn on notifications",
     "explainer": "New jobs are sent to you only as a push notification — there is no other way to know one has arrived.",

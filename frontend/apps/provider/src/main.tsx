@@ -9,6 +9,7 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 import App from "./App";
 import { createProviderQueryClient } from "./lib/queryClient";
 import { signOutAndUnregisterDevice } from "./lib/signOut";
+import { showToast } from "./lib/toast/toastStore";
 import { useSession } from "./features/auth/session.store";
 import "./index.css";
 
@@ -43,9 +44,17 @@ initI18n(detectBrowserLanguage());
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("index.html is missing the #root mount point.");
 
+const queryClient = createProviderQueryClient({
+  // A failed READ renders in place through QueryBoundary. A failed WRITE — the availability switch,
+  // first — has no such home, since the screen looks exactly as it did; the toast is keyed off the
+  // CODE, never `error.message` (the server's raw English statusText), the same rule
+  // lib/errorCopy.ts states for every other surface in this app.
+  onMutationError: (error) => showToast(error.code),
+});
+
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={createProviderQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <App />
       </BrowserRouter>

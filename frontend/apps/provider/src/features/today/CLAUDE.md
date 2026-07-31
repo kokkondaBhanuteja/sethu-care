@@ -11,14 +11,14 @@ anything already handled?" — without making them guess whether the app is brok
 | File                    | Responsibility                                                        |
 | ----------------------- | ----------------------------------------------------------------------- |
 | `today.types.ts`        | Post-mapper shapes — every field required (`TodayJob`, `SplitJobs`)     |
-| `today.api.ts`          | **The only data boundary.** Reads `/me/jobs` and `/me/profile` in parallel |
+| `today.api.ts`          | **The only data boundary.** Reads `/me/jobs` only — see below           |
 | `today.api.map.ts`      | Pure mappers — `toTodayJob`, `splitJobs`                                |
 | `today.constants.ts`    | Query keys                                                              |
 | `today.fixtures.ts`     | Post-mapper fixtures, **imported by stories only**                      |
-| `useToday.ts`           | The read: jobs split into active/completed, plus `isOnline`             |
+| `useToday.ts`           | The read: jobs split into active/completed. No `isOnline` — see below   |
 | `TodayBody.tsx`         | The non-empty case — props only                                        |
 | `TodaySkeleton.tsx` · `TodayEmpty.tsx` | Standalone state components                             |
-| `TodayScreen.tsx`       | Data-owning screen: `useToday` + `QueryBoundary` + `TodayBody`           |
+| `TodayScreen.tsx`       | Data-owning screen: `useToday` + `useAvailability` + `QueryBoundary` + `TodayBody`, and the app bar's `AvailabilitySwitch` |
 
 ## Business logic
 
@@ -42,7 +42,7 @@ anything already handled?" — without making them guess whether the app is brok
 ## THE TWO EMPTY STATES ARE NOT INTERCHANGEABLE
 
 This is the screen's whole reason to exist as more than a plain list. `TodayEmpty` reads `isOnline`
-(from `GET /me/profile`, via `useToday`) and shows one of two messages:
+and shows one of two messages:
 
 - **Offline** — "You are offline — go online to receive jobs." The technician must act; nothing will
   arrive until they do.
@@ -50,19 +50,34 @@ This is the screen's whole reason to exist as more than a plain list. `TodayEmpt
   is working correctly.
 
 A single generic "no jobs" would leave an offline technician waiting for work that cannot arrive —
-the exact failure this screen is built to prevent. `TodayEmpty` only **reads** `isOnline`; the
-availability SWITCH that changes it is a later task, deliberately not built here.
+the exact failure this screen is built to prevent.
 
-## Both reads are fetched together, on purpose — and the trade-off that comes with it
+## `/me/profile` IS NO LONGER READ HERE — decoupled from `/me/jobs` on purpose
 
-`fetchToday` fires `listMyJobs` and `myProfile` in parallel (mirrors `fetchCatalog`'s two parallel
-unauthenticated reads). Only the EMPTY case actually needs `isOnline` — a technician with active jobs
-never sees `TodayEmpty` — but they are still fetched together rather than only fetching the profile
-when the job list turns out empty. The accepted cost: a `myProfile` failure fails the whole screen
-even when `/me/jobs` succeeded and had jobs to show. That is a real trade-off, not an oversight —
-building partial-degradation logic for a profile read that should be at least as reliable as the jobs
-read it is paired with was judged not worth the complexity here. Worth revisiting if that assumption
-stops holding.
+Earlier, `fetchToday` fired `listMyJobs` and `myProfile` together via `Promise.all`, and this
+feature's `CLAUDE.md` recorded the accepted cost: a `myProfile` failure failed the WHOLE screen even
+when `/me/jobs` had succeeded and had jobs to show. That trade-off stopped holding the moment
+`features/availability/` existed to own the technician's online/offline state — at that point this
+screen's only remaining use for `isOnline` was picking which empty-state copy to show, while
+`features/availability/useAvailability.ts` needed the exact same field for the switch itself. Rather
+than keep two features both reading, and one of them still failing the other's screen on error,
+`useAvailability` now owns `GET /me/profile` as its own independent TanStack Query.
+
+`TodayScreen` composes both hooks and reads `availability.online` for `TodayEmpty` — but
+`today.isError`/`today.isLoading` (fed to `QueryBoundary`) come ONLY from `useToday`'s jobs query.
+An availability-read failure never blanks a screen with real jobs on it: the switch itself degrades
+independently (see `features/availability/CLAUDE.md` — busy/disabled until its own query resolves),
+and `TodayEmpty` simply falls back to `availability.online`'s default (`false`) if that query has
+not resolved yet, same as before.
+
+## `TodayScreen` is this app's composition point for the availability switch
+
+`apps/provider` has no `pages/` layer (this app has exactly one real screen), so `TodayScreen`
+imports `AvailabilitySwitch`, `useAvailability` and `useOnlineLocation` from
+`features/availability/` directly — a deliberate exception to "no sibling-feature imports", not
+drift. It is the one place in this app where the today feature and the availability feature
+legitimately meet: the switch lives in THIS screen's app bar, and location tracking needs `online`
+from the same hook. See `features/availability/CLAUDE.md`'s own note on this.
 
 ## EMPTINESS BELONGS TO THE BOUNDARY HERE, unlike the catalog
 
@@ -77,13 +92,16 @@ correct here.
 - `TodayBody` stays props-only: a story of a component that reads its own query can only be driven by
   faking a transport, which is a mock wearing a different hat.
 - Fixtures are post-mapper and imported by stories only.
-- No sibling-feature imports. Task 13 links each row to `PROVIDER_ROUTES.job(id)` — this feature
-  produces the id, it does not wire the navigation itself.
-- No availability switch here — reading `online` is this task's whole involvement with it.
+- `today.api.ts`/`useToday.ts` import ONLY `@sethu/api-client`, `@sethu/domain` and TanStack Query —
+  no sibling-feature imports at the data layer. `TodayScreen.tsx` is the one exception, and only for
+  composing `features/availability/` and `features/push/` into the app bar (see above) — it does not
+  reach into either feature's data layer for anything `today` itself needs.
+- Task 13 links each row to `PROVIDER_ROUTES.job(id)` — this feature produces the id, it does not
+  wire the navigation itself.
 
 ## Impacted modules
 
 `App.tsx`'s route table (`/` now resolves to `TodayScreen` instead of a placeholder), the `provider`
-i18n namespace's new `today` keys, and `apps/provider/src/components/states/QueryBoundary.tsx`, added
-in this change (mirrors the customer app's) since this is the first feature in this app to need the
-full four-states boundary rather than a static placeholder.
+i18n namespace's new `today` keys, `apps/provider/src/components/states/QueryBoundary.tsx` (added
+alongside this feature, mirrors the customer app's), and `features/availability/` (mounted inside
+`TodayScreen`'s app bar and driving `TodayEmpty`'s copy, per the decoupling above).

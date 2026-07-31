@@ -10,10 +10,22 @@ Contents:
   `features/job/job.api.ts` — never through the global interceptor and never stored. See the file's
   own comment for why (nothing sniffs the path to choose a credential, anywhere in this app).
 - `queryClient.ts` — `createProviderQueryClient()`, the app's TanStack Query defaults. Factored out
-  of `main.tsx` so it has a name Storybook and tests can import without the boot sequence.
+  of `main.tsx` so it has a name Storybook and tests can import without the boot sequence. Now also
+  takes an optional `onMutationError` hook wired into a `MutationCache`, added alongside
+  `features/availability/` (its switch is the first mutation in this app) — `main.tsx` passes
+  `showToast` from `toast/toastStore.ts` so every mutation failure in this app gets a toast without
+  each feature owning one itself.
 - `errorCopy.ts` — the one map from an `ApiErrorCode` to a `common`-namespace translation key, so no
   screen ever renders `ApiError.message` (the server's raw English `statusText`). Mirrors
-  `apps/customer/src/lib/errorCopy.ts`.
+  `apps/customer/src/lib/errorCopy.ts`. `toast/toastStore.ts` and
+  `../components/states/Toaster.tsx` both read from here too, now that a failed mutation needs the
+  same code-keyed copy a failed read already had.
+- `toast/toastStore.ts` — `showToast(code)`, a module-level zustand store for transient failure
+  toasts. Added alongside `features/availability/`: a failed WRITE (the availability switch) has
+  nowhere else to go, unlike a failed READ, which `QueryBoundary` already renders in place. A
+  module-level store, not `@sethu/ui-web`'s `useToast`, because `queryClient.ts`'s `MutationCache`
+  is built in `main.tsx` at module scope, outside React, and cannot call a hook. Mirrors
+  `apps/customer/src/lib/toast/toastStore.ts` exactly.
 - `signOut.ts` — `signOutAndUnregisterDevice()`, THE sign-out entry point for the whole app. It is
   the one deliberate exception to "no feature imports another feature's `.api.ts` through here": it
   composes `features/push/push.api.ts` (unregister the device token) and
@@ -26,7 +38,8 @@ Contents:
 
 Business logic: `signOut.ts`'s ordering above. Otherwise glue and lookup tables only.
 
-Dependencies: `@sethu/api-client` (`ApiErrorCode`), `@tanstack/react-query`,
+Dependencies: `@sethu/api-client` (`ApiErrorCode`, `ApiError`, `normalizeError`),
+`@tanstack/react-query` (`MutationCache`), zustand (`toast/toastStore.ts`),
 `../features/push/push.api`, `../features/auth/session.store` (both `signOut.ts` only).
 
 Boundaries: no feature imports another feature's `.api.ts` through here EXCEPT `signOut.ts`'s
@@ -34,6 +47,9 @@ deliberate composition above — this folder otherwise holds only things genuine
 features (Part 3.2). The session store's DATA is NOT here: it lives in
 `features/auth/session.store.ts` because only that feature writes to it, even though `main.tsx`
 reads it at the module level for `configureApiClient` and `signOut.ts` calls its `signOut` action.
+`toast/toastStore.ts` holds an error CODE, never a message — the same rule `errorCopy.ts` states.
 
-Impacted modules: `main.tsx` (`queryClient.ts`, `signOut.ts`'s `onUnauthorized` wiring), every screen
-that renders a failed request (`errorCopy.ts`), Task 11's account screen (`signOut.ts`).
+Impacted modules: `main.tsx` (`queryClient.ts`'s `onMutationError` hook, `signOut.ts`'s
+`onUnauthorized` wiring), every screen that renders a failed request (`errorCopy.ts`), every mutation
+in this app (`toast/toastStore.ts`, via `queryClient.ts`'s `MutationCache`), `App.tsx` (mounts
+`../components/states/Toaster.tsx`), Task 11's account screen (`signOut.ts`).

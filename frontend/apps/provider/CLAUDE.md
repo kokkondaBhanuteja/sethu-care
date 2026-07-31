@@ -13,17 +13,24 @@ a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 
 ## Slice 2 skeleton (session sign-in, routes, guard)
 
+Task 10 adds `src/features/availability/` (the online/offline switch + foreground location
+writes), `src/lib/toast/toastStore.ts` and `src/components/states/Toaster.tsx` (this app's first
+mutation needed a failure surface a `QueryBoundary` cannot provide), and adds a `MutationCache` to
+`src/lib/queryClient.ts`. See each folder's own `CLAUDE.md`.
+
 | Path                                    | What it is                                                                 |
 | ---------------------------------------- | --------------------------------------------------------------------------- |
 | `src/routes/routes.constants.ts`         | `PROVIDER_ROUTES` — the only place a provider URL is written. No `TABS`: see its own comment. |
 | `src/routes/RequireSession.tsx`          | The guard: redirects to `PROVIDER_ROUTES.signIn` with `state.from` unless a session is `"authenticated"`. |
 | `src/features/auth/`                     | Phone → OTP → session. Sends `audience: "technician"` (Task 1's find-only gate). See its own `CLAUDE.md`. |
 | `src/features/auth/session.store.ts`     | The ONE credential for the routine flow — zustand + the `@sethu/core` storage adapter, under `sethu.provider.session` (a provider-specific key; see the file's comment). |
-| `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`.                  |
+| `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`. Now also wires an optional `MutationCache.onError` hook (Task 10), so `main.tsx` can route every failed mutation in this app to a toast. |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
-| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (`/` the real `today/` screen; `job`/`account` still placeholder bodies, Tasks 11/13 replace them; `notificationsRequired` the real `PushRequiredScreen`), the `/j/:token` break-glass route, and the invalid-link catch-all. `today`/`jobPattern`/`account` are ALSO wrapped in `RequirePushPermission`; `notificationsRequired` deliberately is not. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration. |
-| `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. See its own `CLAUDE.md`. |
+| `src/lib/toast/toastStore.ts` / `src/components/states/Toaster.tsx` | This app's failed-WRITE surface (Task 10) — a failed READ already renders in place via `QueryBoundary`. Mirror the customer app's. |
+| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (`/` the real `today/` screen; `job`/`account` still placeholder bodies, Tasks 11/13 replace them; `notificationsRequired` the real `PushRequiredScreen`), the `/j/:token` break-glass route, and the invalid-link catch-all. `today`/`jobPattern`/`account` are ALSO wrapped in `RequirePushPermission`; `notificationsRequired` deliberately is not. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
+| `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work, and (Task 10) this app's composition point for the availability switch in its app bar. See its own `CLAUDE.md`. |
 | `src/features/push/`                     | Whether this technician can receive a job at all: the permission gate, the blocking screen, and device-token registration. `usePushPermission()`'s `isBlocking` is the hook Task 10's availability switch also consumes. See its own `CLAUDE.md`. |
+| `src/features/availability/`             | (Task 10) The online/offline switch (`GET`/`POST /me/availability`) and foreground-only location writes (`POST /me/location`) that make going online mean something to dispatch. See its own `CLAUDE.md`. |
 | `src/routes/RequirePushPermission.tsx`   | The gate: redirects to `PROVIDER_ROUTES.notificationsRequired` whenever `usePushPermission().isBlocking` is true. See `src/routes/CLAUDE.md`. |
 | `src/lib/signOut.ts`                     | `signOutAndUnregisterDevice()` — THE sign-out entry point. Unregisters this device's push token BEFORE clearing the session, so the next technician to hold the handset does not receive the previous one's job notifications. `main.tsx`'s `onUnauthorized` already routes through it. |
 | `src/components/states/QueryBoundary.tsx`| The four data states, added alongside `today/` (the first feature here that needs the full boundary). Mirrors the customer app's. |
@@ -111,9 +118,12 @@ Apache and S3+CloudFront forms.
 ## Dependencies
 
 `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand
-(the session store), lucide-react. `@capacitor/*` stays for slice 2's native builds, now including
-`@capacitor/push-notifications` (Task 12) and `@capacitor/app` (resume detection + the Android
-Settings deep link, also Task 12 — see `src/features/push/CLAUDE.md`).
+(the session store, and — Task 10 — `lib/toast/toastStore.ts`), lucide-react. `@capacitor/*` stays
+for slice 2's native builds, now including `@capacitor/push-notifications` (Task 12),
+`@capacitor/app` (resume detection + the Android Settings deep link, also Task 12; Task 10's
+`useOnlineLocation` reuses its `resume`/`pause` events — see `src/features/push/CLAUDE.md`), and
+`@capacitor/geolocation` (Task 10 — foreground location watch, see
+`src/features/availability/CLAUDE.md`).
 
 Boundaries: never import other apps; **no raw fetch except the recorded Cloudinary upload above**; no
 hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;

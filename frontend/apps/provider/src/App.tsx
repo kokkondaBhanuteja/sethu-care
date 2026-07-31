@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Route, Routes } from "react-router";
 import { useTranslation } from "@sethu/i18n";
 
+import { Toaster } from "./components/states/Toaster";
 import { JobScreen } from "./features/job/JobScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { useSession } from "./features/auth/session.store";
@@ -22,6 +23,11 @@ import { PROVIDER_ROUTES } from "./routes/routes.constants";
  * `usePushNotificationListeners` is mounted here too, unconditionally — like session hydration, it
  * is an app-lifetime concern, not a per-route one. See its own comment for why it must NOT be
  * attached inside `RequirePushPermission` instead (that would attach/detach it on every navigation).
+ *
+ * `<Toaster />` sits alongside `<Routes>`, not inside any one route — the availability switch (the
+ * first mutation in this app) needs its failure toast to survive the navigation
+ * `resolveAvailabilityAction` itself can trigger (routing a blocked tap to
+ * `notificationsRequired`), the same reason apps/customer's `Toaster` sits outside its routes.
  */
 export default function App() {
   const hydrateSession = useSession((state) => state.hydrate);
@@ -33,59 +39,62 @@ export default function App() {
   usePushNotificationListeners();
 
   return (
-    <Routes>
-      <Route path={PROVIDER_ROUTES.signIn} element={<SignInScreen />} />
+    <>
+      <Routes>
+        <Route path={PROVIDER_ROUTES.signIn} element={<SignInScreen />} />
 
-      {/* Every screen below needs a technician, AND (below notificationsRequired itself) a
-          resolved push permission — Task 10's availability switch depends on the same gate never
-          being reachable without it. today/ is Task 9's real screen; job/account are still
-          Task 11/13's placeholder bodies. */}
-      <Route
-        path={PROVIDER_ROUTES.today}
-        element={
-          <RequireSession>
-            <RequirePushPermission>
-              <TodayScreen />
-            </RequirePushPermission>
-          </RequireSession>
-        }
-      />
-      <Route
-        path={PROVIDER_ROUTES.jobPattern}
-        element={
-          <RequireSession>
-            <RequirePushPermission>
-              <JobPlaceholder />
-            </RequirePushPermission>
-          </RequireSession>
-        }
-      />
-      <Route
-        path={PROVIDER_ROUTES.account}
-        element={
-          <RequireSession>
-            <RequirePushPermission>
-              <AccountPlaceholder />
-            </RequirePushPermission>
-          </RequireSession>
-        }
-      />
-      {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
-      <Route
-        path={PROVIDER_ROUTES.notificationsRequired}
-        element={
-          <RequireSession>
-            <PushRequiredScreen />
-          </RequireSession>
-        }
-      />
+        {/* Every screen below needs a technician, AND (below notificationsRequired itself) a
+            resolved push permission — Task 10's availability switch depends on the same gate never
+            being reachable without it. today/ is Task 9's real screen; job/account are still
+            Task 11/13's placeholder bodies. */}
+        <Route
+          path={PROVIDER_ROUTES.today}
+          element={
+            <RequireSession>
+              <RequirePushPermission>
+                <TodayScreen />
+              </RequirePushPermission>
+            </RequireSession>
+          }
+        />
+        <Route
+          path={PROVIDER_ROUTES.jobPattern}
+          element={
+            <RequireSession>
+              <RequirePushPermission>
+                <JobPlaceholder />
+              </RequirePushPermission>
+            </RequireSession>
+          }
+        />
+        <Route
+          path={PROVIDER_ROUTES.account}
+          element={
+            <RequireSession>
+              <RequirePushPermission>
+                <AccountPlaceholder />
+              </RequirePushPermission>
+            </RequireSession>
+          }
+        />
+        {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
+        <Route
+          path={PROVIDER_ROUTES.notificationsRequired}
+          element={
+            <RequireSession>
+              <PushRequiredScreen />
+            </RequireSession>
+          }
+        />
 
-      {/* Retained as an ops break-glass for a broken handset (src/lib/jobToken.ts). No session is
-          required, and nothing here sniffs the path to choose a credential. */}
-      <Route path={PROVIDER_ROUTES.jobLink} element={<JobScreen />} />
+        {/* Retained as an ops break-glass for a broken handset (src/lib/jobToken.ts). No session is
+            required, and nothing here sniffs the path to choose a credential. */}
+        <Route path={PROVIDER_ROUTES.jobLink} element={<JobScreen />} />
 
-      <Route path="*" element={<InvalidLink />} />
-    </Routes>
+        <Route path="*" element={<InvalidLink />} />
+      </Routes>
+      <Toaster />
+    </>
   );
 }
 
