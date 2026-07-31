@@ -17,7 +17,9 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.4",
+    "@capacitor/push-notifications": "^7.0.7",
     "@sethu/api-client": "workspace:*",
     "@sethu/core": "workspace:*",
     "@sethu/domain": "workspace:*",
@@ -37,9 +39,11 @@
     "@capacitor/ios": "^7.4.4",
     "@storybook/react-vite": "^10.2.14",
     "@tailwindcss/vite": "^4.1.0",
+    "@testing-library/react": "^16.3.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "jsdom": "^29.1.1",
     "storybook": "^10.2.14",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.3",

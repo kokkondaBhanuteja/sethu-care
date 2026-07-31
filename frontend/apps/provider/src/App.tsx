@@ -5,7 +5,10 @@ import { useTranslation } from "@sethu/i18n";
 import { JobScreen } from "./features/job/JobScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { useSession } from "./features/auth/session.store";
+import { PushRequiredScreen } from "./features/push/PushRequiredScreen";
+import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
 import { TodayScreen } from "./features/today/TodayScreen";
+import { RequirePushPermission } from "./routes/RequirePushPermission";
 import { RequireSession } from "./routes/RequireSession";
 import { PROVIDER_ROUTES } from "./routes/routes.constants";
 
@@ -15,6 +18,10 @@ import { PROVIDER_ROUTES } from "./routes/routes.constants";
  * Session hydration lives here rather than in main.tsx because it is asynchronous and its result is
  * rendered: RequireSession waits on `status === "loading"`, so the read has to happen inside the
  * tree that observes it (mirrors apps/customer/src/App.tsx).
+ *
+ * `usePushNotificationListeners` is mounted here too, unconditionally — like session hydration, it
+ * is an app-lifetime concern, not a per-route one. See its own comment for why it must NOT be
+ * attached inside `RequirePushPermission` instead (that would attach/detach it on every navigation).
  */
 export default function App() {
   const hydrateSession = useSession((state) => state.hydrate);
@@ -23,17 +30,23 @@ export default function App() {
     void hydrateSession();
   }, [hydrateSession]);
 
+  usePushNotificationListeners();
+
   return (
     <Routes>
       <Route path={PROVIDER_ROUTES.signIn} element={<SignInScreen />} />
 
-      {/* Every screen below needs a technician. today/ is Task 9's real screen; the rest are still
-          Task 10–13's placeholder bodies. */}
+      {/* Every screen below needs a technician, AND (below notificationsRequired itself) a
+          resolved push permission — Task 10's availability switch depends on the same gate never
+          being reachable without it. today/ is Task 9's real screen; job/account are still
+          Task 11/13's placeholder bodies. */}
       <Route
         path={PROVIDER_ROUTES.today}
         element={
           <RequireSession>
-            <TodayScreen />
+            <RequirePushPermission>
+              <TodayScreen />
+            </RequirePushPermission>
           </RequireSession>
         }
       />
@@ -41,7 +54,9 @@ export default function App() {
         path={PROVIDER_ROUTES.jobPattern}
         element={
           <RequireSession>
-            <JobPlaceholder />
+            <RequirePushPermission>
+              <JobPlaceholder />
+            </RequirePushPermission>
           </RequireSession>
         }
       />
@@ -49,15 +64,18 @@ export default function App() {
         path={PROVIDER_ROUTES.account}
         element={
           <RequireSession>
-            <AccountPlaceholder />
+            <RequirePushPermission>
+              <AccountPlaceholder />
+            </RequirePushPermission>
           </RequireSession>
         }
       />
+      {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
       <Route
         path={PROVIDER_ROUTES.notificationsRequired}
         element={
           <RequireSession>
-            <NotificationsRequiredPlaceholder />
+            <PushRequiredScreen />
           </RequireSession>
         }
       />
@@ -89,16 +107,6 @@ function AccountPlaceholder() {
   const { t } = useTranslation("provider");
   return (
     <PlaceholderMessage title={t("placeholder.account")} subtitle={t("placeholder.subtitle")} />
-  );
-}
-
-function NotificationsRequiredPlaceholder() {
-  const { t } = useTranslation("provider");
-  return (
-    <PlaceholderMessage
-      title={t("placeholder.notificationsRequired")}
-      subtitle={t("placeholder.subtitle")}
-    />
   );
 }
 

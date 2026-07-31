@@ -8,6 +8,7 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 
 import App from "./App";
 import { createProviderQueryClient } from "./lib/queryClient";
+import { signOutAndUnregisterDevice } from "./lib/signOut";
 import { useSession } from "./features/auth/session.store";
 import "./index.css";
 
@@ -29,7 +30,12 @@ configureApiClient({
   getToken: () => useSession.getState().token,
   // A 401 clears the session and RequireSession lands the technician on sign-in. It does NOT clear
   // anything for the break-glass job link, which carries no session to clear.
-  onUnauthorized: () => void useSession.getState().signOut(),
+  //
+  // Routed through signOutAndUnregisterDevice rather than useSession.getState().signOut() directly
+  // so a forced sign-out unregisters this device's push token the same way a deliberate one will —
+  // best-effort here, since the session token a 401 just proved invalid is unlikely to authorize
+  // the unregister call either.
+  onUnauthorized: () => void signOutAndUnregisterDevice(),
 });
 
 initI18n(detectBrowserLanguage());

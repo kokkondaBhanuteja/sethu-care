@@ -3,8 +3,9 @@
 Scope: The only place a provider URL is written, and the session guard. No layouts here — this app
 has no tab bar (see `routes.constants.ts`'s comment) and no shell chrome shared across routes yet.
 
-Purpose: One route table (`PROVIDER_ROUTES`) so a typo in a path is a compile error, and one guard
-(`RequireSession`) so "does this screen need a technician" is answered in one place instead of once
+Purpose: One route table (`PROVIDER_ROUTES`) so a typo in a path is a compile error, and two guards —
+`RequireSession` ("does this screen need a technician") and `RequirePushPermission` ("does this
+screen need a resolved push permission") — so each question is answered in one place instead of once
 per screen.
 
 Contents:
@@ -19,14 +20,23 @@ Contents:
 - `RequireSession.tsx` — mirrors the customer app's `RequireAuth`: redirects to `PROVIDER_ROUTES.signIn`
   with `state.from` when the session store's status isn't `"authenticated"`, and renders nothing while
   it is `"loading"` (the persisted session is still being read) rather than flashing sign-in first.
+- `RequirePushPermission.tsx` — redirects to `PROVIDER_ROUTES.notificationsRequired` when
+  `usePushPermission().isBlocking` is true. Mounted INSIDE `RequireSession` for `today`/`jobPattern`/
+  `account` only — never around `notificationsRequired` itself (that would redirect the destination
+  into itself) and never around `signIn`/`jobLink` (neither carries a session, so neither is wrapped
+  in `RequireSession` either, and this guard never runs without it).
 
-Business logic: none beyond the redirect decision above.
+Business logic: none beyond the two redirect decisions above.
 
-Dependencies: `../features/auth/session.store` (`useSession`), `react-router`.
+Dependencies: `../features/auth/session.store` (`useSession`), `../features/push/usePushPermission`,
+`react-router`.
 
 Boundaries: `RequireSession` reads only `status` from the session store — it does not touch `token`
-directly, so a screen's own data fetching is what actually needs it, not the guard. This folder
-never imports a feature's UI, only its guard-relevant state.
+directly, so a screen's own data fetching is what actually needs it, not the guard.
+`RequirePushPermission` reads only `isBlocking` — the same value Task 10's availability switch reads,
+so the two can never disagree about what "blocked" means. This folder never imports a feature's UI,
+only its guard-relevant state.
 
 Impacted modules: every route in `App.tsx` except `/sign-in` and `/j/:token` wraps in
-`RequireSession`; Tasks 9–13 route their screens through it the same way.
+`RequireSession`; `today`/`jobPattern`/`account` additionally wrap in `RequirePushPermission`. Tasks
+10–13 route their screens through both the same way.

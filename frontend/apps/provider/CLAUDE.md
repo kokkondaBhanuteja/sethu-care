@@ -2,8 +2,10 @@
 
 Scope: The provider (technician) surface. **Slice 1 was ONE PAGE**: the job opened from an SMS link,
 the token in the URL the entire credential. **Slice 2 lands the real app**: phone+OTP session
-sign-in, the route table, the session guard, and Storybook (Task 8); today's jobs (Task 9, this
-change) — Tasks 10–13 build the rest (account, live location, earnings, cash settlement) on top.
+sign-in, the route table, the session guard, and Storybook (Task 8); today's jobs (Task 9); the push
+permission gate (Task 12, this change, ships BEFORE Task 10 on purpose — Task 10's availability
+switch consumes this task's hook) — Tasks 10, 11 and 13 build the rest (availability, account, live
+location, earnings, cash settlement) on top.
 
 Purpose: let a technician sign in once and run their whole day from this app — see today's jobs,
 open one, depart/arrive/photograph/complete/escalate it, manage their account — rather than holding
@@ -19,8 +21,11 @@ a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 | `src/features/auth/session.store.ts`     | The ONE credential for the routine flow — zustand + the `@sethu/core` storage adapter, under `sethu.provider.session` (a provider-specific key; see the file's comment). |
 | `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`.                  |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
-| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (`/` now the real `today/` screen; job/account/notifications-required still placeholder bodies, Tasks 10–13 replace them), the `/j/:token` break-glass route, and the invalid-link catch-all. |
+| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (`/` the real `today/` screen; `job`/`account` still placeholder bodies, Tasks 11/13 replace them; `notificationsRequired` the real `PushRequiredScreen`), the `/j/:token` break-glass route, and the invalid-link catch-all. `today`/`jobPattern`/`account` are ALSO wrapped in `RequirePushPermission`; `notificationsRequired` deliberately is not. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration. |
 | `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. See its own `CLAUDE.md`. |
+| `src/features/push/`                     | Whether this technician can receive a job at all: the permission gate, the blocking screen, and device-token registration. `usePushPermission()`'s `isBlocking` is the hook Task 10's availability switch also consumes. See its own `CLAUDE.md`. |
+| `src/routes/RequirePushPermission.tsx`   | The gate: redirects to `PROVIDER_ROUTES.notificationsRequired` whenever `usePushPermission().isBlocking` is true. See `src/routes/CLAUDE.md`. |
+| `src/lib/signOut.ts`                     | `signOutAndUnregisterDevice()` — THE sign-out entry point. Unregisters this device's push token BEFORE clearing the session, so the next technician to hold the handset does not receive the previous one's job notifications. `main.tsx`'s `onUnauthorized` already routes through it. |
 | `src/components/states/QueryBoundary.tsx`| The four data states, added alongside `today/` (the first feature here that needs the full boundary). Mirrors the customer app's. |
 
 ## Slice 1 shape (still current for the job screen itself)
@@ -106,15 +111,19 @@ Apache and S3+CloudFront forms.
 ## Dependencies
 
 `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand
-(the session store), lucide-react. `@capacitor/*` stays for slice 2's native builds.
+(the session store), lucide-react. `@capacitor/*` stays for slice 2's native builds, now including
+`@capacitor/push-notifications` (Task 12) and `@capacitor/app` (resume detection + the Android
+Settings deep link, also Task 12 — see `src/features/push/CLAUDE.md`).
 
 Boundaries: never import other apps; **no raw fetch except the recorded Cloudinary upload above**; no
 hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;
 **no path-sniffing** to choose a credential (see above) — `getToken` only ever returns the session
 store's value, for every route including `/j/:token`; that route's own credential is attached
-explicitly, per call, in `job.api.ts`, never through `getToken`.
+explicitly, per call, in `job.api.ts`, never through `getToken`. **Never log a device token** — it is
+a bearer credential for a device.
 
 Impacted modules: the technician's whole slice-2 experience; the `jobs` i18n namespace (real hi/te
-translations) for the job screen, and the new `provider` namespace (sign-in + placeholder copy,
-English placeholders for hi/te behind the same recorded exception as `live` — see
-`packages/i18n/CLAUDE.md`).
+translations) for the job screen, and the `provider` namespace (sign-in + today's-jobs + push-gate
+copy, English placeholders for hi/te behind the same recorded exception as `live` — see
+`packages/i18n/CLAUDE.md`). Task 10's availability switch is a direct downstream consumer of
+`features/push/usePushPermission.ts`'s `isBlocking`.

@@ -18,8 +18,15 @@
   "placeholder": {
     "subtitle": "This screen isn't built yet.",
     "job": "Job details",
-    "account": "Account",
-    "notificationsRequired": "Enable notifications"
+    "account": "Account"
+  },
+  "pushRequired": {
+    "title": "Turn on notifications",
+    "explainer": "New jobs are sent to you only as a push notification — there is no other way to know one has arrived.",
+    "deniedTitle": "Notifications are off",
+    "deniedExplainer": "You turned off notifications for this app. Turn them back on in Settings to keep receiving jobs.",
+    "enable": "Enable notifications",
+    "openSettings": "Open Settings"
   },
   "today": {
     "title": "Today's jobs",

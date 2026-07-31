@@ -14,15 +14,26 @@ Contents:
 - `errorCopy.ts` — the one map from an `ApiErrorCode` to a `common`-namespace translation key, so no
   screen ever renders `ApiError.message` (the server's raw English `statusText`). Mirrors
   `apps/customer/src/lib/errorCopy.ts`.
+- `signOut.ts` — `signOutAndUnregisterDevice()`, THE sign-out entry point for the whole app. It is
+  the one deliberate exception to "no feature imports another feature's `.api.ts` through here": it
+  composes `features/push/push.api.ts` (unregister the device token) and
+  `features/auth/session.store.ts` (clear the session) in that order, because `DELETE
+  /me/devices/{token}` needs a still-valid session token and must run BEFORE the session that
+  authorizes it is cleared. Neither feature may import the other directly (sibling-feature import),
+  so this is the Part 3.2 promotion: shared by 2 features → the app layer. `main.tsx`'s
+  `onUnauthorized` calls this instead of `useSession.getState().signOut()` directly, and Task 11's
+  account screen should too, once it exists.
 
-Business logic: none — glue and lookup tables only.
+Business logic: `signOut.ts`'s ordering above. Otherwise glue and lookup tables only.
 
-Dependencies: `@sethu/api-client` (`ApiErrorCode`), `@tanstack/react-query`.
+Dependencies: `@sethu/api-client` (`ApiErrorCode`), `@tanstack/react-query`,
+`../features/push/push.api`, `../features/auth/session.store` (both `signOut.ts` only).
 
-Boundaries: no feature imports another feature's `.api.ts` through here — this folder holds only
-things genuinely shared across 2+ features (Part 3.2). The session store is NOT here: it lives in
+Boundaries: no feature imports another feature's `.api.ts` through here EXCEPT `signOut.ts`'s
+deliberate composition above — this folder otherwise holds only things genuinely shared across 2+
+features (Part 3.2). The session store's DATA is NOT here: it lives in
 `features/auth/session.store.ts` because only that feature writes to it, even though `main.tsx`
-reads it at the module level for `configureApiClient`.
+reads it at the module level for `configureApiClient` and `signOut.ts` calls its `signOut` action.
 
-Impacted modules: `main.tsx` (`queryClient.ts`), every screen that renders a failed request
-(`errorCopy.ts`).
+Impacted modules: `main.tsx` (`queryClient.ts`, `signOut.ts`'s `onUnauthorized` wiring), every screen
+that renders a failed request (`errorCopy.ts`), Task 11's account screen (`signOut.ts`).
