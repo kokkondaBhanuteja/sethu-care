@@ -91,9 +91,14 @@ type Config struct {
 
 	// The technician's per-job SMS link. BaseURL is the origin the job page is served from; TTL is
 	// a hygiene backstop on the credential, NOT its validity rule — a link stops working when the
-	// job is reassigned away, which is decided at resolve time, not by a clock.
+	// job is reassigned away, which is decided at resolve time, not by a clock. Now an ops
+	// BREAK-GLASS, not the routine assignment path — see FCMProjectID below.
 	JobLinkBaseURL string
 	JobLinkTTL     time.Duration
+
+	// FCMProjectID is the Firebase project push sends through. EMPTY DISABLES PUSH — the NoopSender
+	// runs instead, so every environment without credentials still boots and dispatches.
+	FCMProjectID string // SETHU_FCM_PROJECT_ID
 }
 
 // Load reads the environment, applies defaults, validates, and returns a Config. The only
@@ -170,6 +175,8 @@ func Load() (Config, error) {
 
 		JobLinkBaseURL: stringEnv("SETHU_JOB_LINK_BASE_URL", "https://sethucare.in"),
 		JobLinkTTL:     jobLinkTTL,
+
+		FCMProjectID: os.Getenv("SETHU_FCM_PROJECT_ID"),
 	}
 	return configuration, nil
 }

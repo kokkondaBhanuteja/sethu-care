@@ -20,6 +20,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/outbox"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/topics"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
@@ -37,8 +38,14 @@ type ConsumerDeps struct {
 	DevEchoOTP    bool
 	Logger        *slog.Logger
 
-	// JobLinks issues the technician's per-job SMS credential. Optional: without it, assignment
-	// simply sends no link, which is what tests and the spec generator want.
+	// Push delivers the technician's assignment notification — the ONLY routine channel by which
+	// they learn a job exists. Optional: without it, assignment notifies nobody, which is what
+	// tests and the spec generator want.
+	Push *push.Service
+
+	// JobLinks issues the technician's per-job SMS credential. Retained as an ops BREAK-GLASS for
+	// a broken handset — it is no longer used on the routine assignment path (see Push above).
+	// Optional: without it, the break-glass path simply sends no link.
 	JobLinks *joblink.Service
 	// JobLinkBaseURL is the origin the job page is served from, e.g. https://sethucare.in.
 	JobLinkBaseURL string
@@ -73,29 +80,32 @@ func RegisterConsumers(dispatcher *outbox.Dispatcher, deps ConsumerDeps) {
 		return deps.Alert.RecordBookingEscalation(ctx, event.ID, event.AggregateID)
 	})
 
-	// THE JOB LINK: the technician learns about an auto-assigned job the only way they can in
-	// slice 1 — an SMS with a link to it. Without this, dispatch assigns silently and nobody turns
-	// up. Idempotent for the same reason issueOTP is: the outbox delivers at least once, and a
-	// second SMS would read as a second job.
+	// THE ASSIGNMENT NOTIFICATION: the technician learns about an auto-assigned job by PUSH — the
+	// only routine channel. The SMS this replaced put the per-job message on the DLT critical path
+	// and gave the technician a second credential to hold; push does neither.
+	//
+	// A technician with no registered device receives nothing, silently. That is what the app's
+	// hard notification-permission gate exists to prevent, and it cannot be repaired from here.
 	dispatcher.Subscribe(topics.BookingAssigned.String(), func(ctx context.Context, event outbox.Event) error {
-		if deps.JobLinks == nil {
-			return nil // job links not configured (tests, spec generation)
+		if deps.Push == nil {
+			return nil // push not configured (tests, spec generation)
 		}
-		token, technicianID, issued, err := deps.JobLinks.IssueIfAbsent(ctx, event.AggregateID)
-		if errors.Is(err, joblink.ErrNoTechnician) {
-			// The booking moved on before we got here. Nothing to send, and retrying will not help.
+		technicianID, err := deps.Ops.TechnicianForBooking(ctx, event.AggregateID)
+		if errors.Is(err, ops.ErrNoTechnician) {
+			// The booking moved on before we got here. Retrying will not help.
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if !issued {
-			// A redelivery, or the same technician already holds a live link. A second SMS would
-			// read as a second job.
-			return nil
-		}
-		return deps.Notifications.SendJobLink(ctx, event.AggregateID, technicianID,
-			deps.JobLinkBaseURL+"/j/"+token)
+		// Idempotent by construction: a redelivery sends the same notification to the same device,
+		// and FCM collapses it under the same collapse key. A duplicate banner is a far smaller
+		// harm than a missed job, so this deliberately does NOT gate on a first-delivery record.
+		return deps.Push.NotifyUser(ctx, technicianID, push.Notification{
+			Title:     "New job assigned",
+			Body:      "Open the app to see the details.",
+			BookingID: event.AggregateID,
+		})
 	})
 
 	// DUAL OTP issuance: START code when the technician arrives, COMPLETION code when they say the

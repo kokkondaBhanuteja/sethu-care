@@ -7,7 +7,9 @@ package push
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -35,10 +37,11 @@ var ErrTokenUnregistered = fmt.Errorf("push: device token is no longer registere
 type Service struct {
 	pool   *pgxpool.Pool
 	sender Sender
+	log    *slog.Logger
 }
 
-func NewService(pool *pgxpool.Pool, sender Sender) *Service {
-	return &Service{pool: pool, sender: sender}
+func NewService(pool *pgxpool.Pool, sender Sender, log *slog.Logger) *Service {
+	return &Service{pool: pool, sender: sender, log: log}
 }
 
 // Register upserts a device token, keyed on the token itself rather than on (userID, platform):
@@ -69,4 +72,49 @@ func (service *Service) Unregister(ctx context.Context, token string) error {
 		return fmt.Errorf("unregistering device: %w", err)
 	}
 	return nil
+}
+
+// NotifyUser fans a notification out to every device the user has registered.
+//
+// Three rules, each learned from how push actually fails:
+//  1. A token that reports Unregistered is DELETED, not retried. The device is gone; retrying it
+//     fails on every outbox redelivery forever.
+//  2. One device failing does not stop the others. A technician with a flaky tablet must still
+//     get the notification on their phone.
+//  3. No devices at all is SUCCESS. It means the technician has not granted permission — which
+//     the app's permission gate exists to prevent — and wedging the consumer helps nobody.
+func (service *Service) NotifyUser(ctx context.Context, userID uuid.UUID, notification Notification) error {
+	queries := sqlcgen.New(service.pool)
+	devices, err := queries.ListDeviceTokensForUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("reading device tokens: %w", err)
+	}
+
+	var lastErr error
+	for _, device := range devices {
+		sendErr := service.sender.Send(ctx, device.Token, notification)
+		switch {
+		case sendErr == nil:
+		case errors.Is(sendErr, ErrTokenUnregistered):
+			// Best effort: if the delete fails the next send will try again and delete again.
+			if deleteErr := queries.DeleteDeviceToken(ctx, device.Token); deleteErr != nil {
+				service.logDeleteFailure(deleteErr)
+			}
+		default:
+			lastErr = sendErr
+		}
+	}
+	if lastErr != nil {
+		return fmt.Errorf("sending push: %w", lastErr)
+	}
+	return nil
+}
+
+// logDeleteFailure records that a stale token could not be cleaned up. It NEVER logs the token
+// itself — like the job link it replaced, a device token is a bearer credential.
+func (service *Service) logDeleteFailure(err error) {
+	if service.log == nil {
+		return
+	}
+	service.log.Error("push: failed to delete unregistered device token", "err", err)
 }

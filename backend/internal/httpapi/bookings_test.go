@@ -317,7 +317,7 @@ func newServer(t *testing.T) *testEnv {
 		Verification:  verifier,
 		Booking:       bookingService,
 		Reviews:       reviewer,
-		Push:          push.NewService(pool, push.NoopSender{}),
+		Push:          push.NewService(pool, push.NoopSender{}, log),
 		Cloudinary:    media.NewCloudinary("democloud", "demokey", "demosecret"),
 		Signer:        signer,
 		UPIVPA:        "sethucare@upi",

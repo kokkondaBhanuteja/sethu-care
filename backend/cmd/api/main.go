@@ -20,6 +20,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
+	"golang.org/x/oauth2/google"
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/address"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/adminaccount"
@@ -139,9 +140,17 @@ func run() error {
 	reviewService := reviews.NewService(pool)
 	rescueService := rescue.New(pool, bookingService, ledgerService, auditService)
 
-	// FCM credentials arrive last in this slice, so push runs on NoopSender (drops rather than
-	// errors) until they are configured — the registry itself (register/unregister) works today.
-	pushService := push.NewService(pool, push.NoopSender{})
+	// Push is now the ONLY routine channel by which a technician learns a job was assigned. Without
+	// SETHU_FCM_PROJECT_ID, NoopSender drops sends rather than erroring, so the outbox never wedges
+	// — but assignment then notifies nobody, so this must be loud, not a silent default.
+	var pushSender push.Sender = push.NoopSender{}
+	if settings.FCMProjectID != "" {
+		pushSender = push.NewFCMSender(settings.FCMProjectID, googleAccessToken)
+		logger.Info("FCM push enabled", "project", settings.FCMProjectID)
+	} else {
+		logger.Warn("push disabled: SETHU_FCM_PROJECT_ID is unset - technicians will NOT be notified of assignments")
+	}
+	pushService := push.NewService(pool, pushSender, logger)
 
 	// OTP delivery: real SMS via MSG91 when configured, otherwise the code is only logged (dev).
 	// The same sender carries both login codes and job start/completion codes.
@@ -169,6 +178,8 @@ func run() error {
 		FailedCredit:  money.FromPaise(settings.FailedBookingCreditPaise),
 		DevEchoOTP:    settings.DevEchoOTP,
 		Logger:        logger,
+
+		Push: pushService,
 
 		JobLinks:       jobLinkService,
 		JobLinkBaseURL: settings.JobLinkBaseURL,
@@ -434,4 +445,24 @@ func withCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(writer, request)
 	})
+}
+
+// firebaseMessagingScope is the OAuth2 scope FCM's HTTP v1 send endpoint requires.
+const firebaseMessagingScope = "https://www.googleapis.com/auth/firebase.messaging"
+
+// googleAccessToken mints a live OAuth2 bearer for the FCM HTTP v1 API from Application Default
+// Credentials — a service account key file named by GOOGLE_APPLICATION_CREDENTIALS, or the ambient
+// metadata server in a GCP deployment. It is injected into push.NewFCMSender as a function rather
+// than resolved inside internal/push, so that package stays testable with zero credentials
+// configured, and this file is the only place that ever touches a Google credential.
+func googleAccessToken(ctx context.Context) (string, error) {
+	credentials, err := google.FindDefaultCredentials(ctx, firebaseMessagingScope)
+	if err != nil {
+		return "", fmt.Errorf("loading google application credentials: %w", err)
+	}
+	token, err := credentials.TokenSource.Token()
+	if err != nil {
+		return "", fmt.Errorf("minting google oauth2 token: %w", err)
+	}
+	return token.AccessToken, nil
 }

@@ -22,6 +22,12 @@ The customer-facing voice of the system. Consumes booking events off the outbox 
 - `Service` — `NewService(pool, sender, log, opts...)`, `WithOTPSender(sender)` (route job codes through a dedicated MSG91 template; else fall back to the generic Sender).
 - `Notify(ctx, eventType, bookingID)` — looks up recipient, `InsertNotification` (idempotent via `(booking_id, event_type)` unique index; `inserted == 0` → already sent), then `sender.Send`. Events with no template (`messageFor` returns false) are skipped, returning nil so the outbox marks them handled.
 - `SendJobCode(ctx, bookingID, purpose, code)` — sends via `otp` sender if set (template owns the copy), else generic Sender with `codeMessage`. Deliberately NOT written to `notification_log` (never persist a plaintext OTP).
+- `SendJobLink(ctx, bookingID, technicianID, url)` — texts the technician their per-job link. **No
+  longer called on the routine assignment path.** `internal/app`'s `booking.assigned` consumer now
+  notifies by push (`push.Service.NotifyUser`) — see that package's CLAUDE.md. `SendJobLink` and the
+  `joblink` package it depends on are retained as an ops BREAK-GLASS for a broken handset (the
+  `/j/:token` route still resolves existing links) — nothing currently calls `SendJobLink`
+  automatically; a manual ops trigger to re-mint and re-send a link is future work, not yet wired.
 - `sender.go` — `Outbound` message, `Sender` port, `LogSender` (dev/test default: the log IS the delivery).
 - `messageFor(eventType)` — the template table for customer-facing events.
 

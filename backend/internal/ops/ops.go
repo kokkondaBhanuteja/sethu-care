@@ -23,6 +23,10 @@ import (
 // ErrTechnicianNotFound is returned when an assignment names a technician who does not exist.
 var ErrTechnicianNotFound = errors.New("ops: technician not found")
 
+// ErrNoTechnician means the booking has nobody assigned right now — it moved on (reassigned,
+// cancelled, escalated) before the caller got to it.
+var ErrNoTechnician = errors.New("ops: booking has no assigned technician")
+
 // QueueEntry is one booking awaiting assignment, with the context an admin needs to act.
 type QueueEntry struct {
 	BookingID     uuid.UUID
@@ -157,6 +161,28 @@ func (service *Service) Assign(ctx context.Context, bookingID, technicianID, adm
 		ActorRole:        identity.RoleAdmin,
 		AssignTechnician: &technicianID,
 	})
+}
+
+// TechnicianForBooking resolves the technician currently assigned to a booking, for the
+// booking.assigned push consumer. It is a thin read over booking.Service.Get — deliberately not a
+// new query against the bookings table, so the technician assignment stays something only
+// booking's own read model reports.
+//
+// ErrNoTechnician covers both "the booking does not exist" and "nobody is assigned right now":
+// either way the booking moved on (reassigned, cancelled, escalated) before the caller got here,
+// and there is nothing to notify.
+func (service *Service) TechnicianForBooking(ctx context.Context, bookingID uuid.UUID) (uuid.UUID, error) {
+	view, err := service.bookings.Get(ctx, bookingID)
+	if errors.Is(err, booking.ErrBookingNotFound) {
+		return uuid.Nil, ErrNoTechnician
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("reading booking for technician: %w", err)
+	}
+	if view.TechnicianID == nil {
+		return uuid.Nil, ErrNoTechnician
+	}
+	return *view.TechnicianID, nil
 }
 
 // StartSearch moves a CONFIRMED booking into SEARCHING, so it appears in the assignment
