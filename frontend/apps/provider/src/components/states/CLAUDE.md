@@ -11,6 +11,10 @@ Contents:
 - `ErrorState.tsx` — renders an `ApiError` by `code`, via `../../lib/errorCopy`. Retry is offered
   only when `error.retryable`, so a technician never sees a Retry button on a failure retrying
   cannot fix.
+- `QueryBoundary.tsx` — the four data states (loading/error/empty/data) implemented once. Mirrors
+  `apps/customer/src/components/states/QueryBoundary.tsx`. Added alongside `features/today/`, the
+  first feature in this app that needs the full boundary rather than a static placeholder; error is
+  checked before empty, because a failed request has no rows either.
 
 Business logic: none — copy lookup lives in `lib/errorCopy.ts`, not here.
 

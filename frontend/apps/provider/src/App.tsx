@@ -5,6 +5,7 @@ import { useTranslation } from "@sethu/i18n";
 import { JobScreen } from "./features/job/JobScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { useSession } from "./features/auth/session.store";
+import { TodayScreen } from "./features/today/TodayScreen";
 import { RequireSession } from "./routes/RequireSession";
 import { PROVIDER_ROUTES } from "./routes/routes.constants";
 
@@ -26,13 +27,13 @@ export default function App() {
     <Routes>
       <Route path={PROVIDER_ROUTES.signIn} element={<SignInScreen />} />
 
-      {/* Every screen below needs a technician. Their bodies are Task 9–13's; this task lands the
-          route table, the guard, and a screen that says plainly it is not built yet. */}
+      {/* Every screen below needs a technician. today/ is Task 9's real screen; the rest are still
+          Task 10–13's placeholder bodies. */}
       <Route
         path={PROVIDER_ROUTES.today}
         element={
           <RequireSession>
-            <TodayPlaceholder />
+            <TodayScreen />
           </RequireSession>
         }
       />
@@ -77,11 +78,6 @@ function PlaceholderMessage({ title, subtitle }: { title: string; subtitle: stri
       <p className="max-w-xs text-sm text-muted">{subtitle}</p>
     </main>
   );
-}
-
-function TodayPlaceholder() {
-  const { t } = useTranslation("provider");
-  return <PlaceholderMessage title={t("placeholder.today")} subtitle={t("placeholder.subtitle")} />;
 }
 
 function JobPlaceholder() {

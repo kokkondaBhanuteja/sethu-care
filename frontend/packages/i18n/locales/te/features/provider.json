@@ -17,9 +17,36 @@
   },
   "placeholder": {
     "subtitle": "This screen isn't built yet.",
-    "today": "Today's jobs",
     "job": "Job details",
     "account": "Account",
     "notificationsRequired": "Enable notifications"
+  },
+  "today": {
+    "title": "Today's jobs",
+    "active": "Active",
+    "completedToday": "Completed today",
+    "emptyOffline": {
+      "title": "You are offline",
+      "body": "Go online to receive jobs."
+    },
+    "emptyOnline": {
+      "title": "No jobs yet",
+      "body": "You will be notified when one comes in."
+    },
+    "state": {
+      "draft": "Draft",
+      "confirmed": "Confirmed",
+      "searching": "Finding a technician",
+      "assigned": "Assigned to you",
+      "enRoute": "On the way",
+      "arrived": "Arrived",
+      "inProgress": "In progress",
+      "awaitingCompletion": "Awaiting confirmation",
+      "completed": "Completed",
+      "escalated": "Escalated",
+      "rescheduled": "Rescheduled",
+      "cancelled": "Cancelled",
+      "failed": "Failed"
+    }
   }
 }

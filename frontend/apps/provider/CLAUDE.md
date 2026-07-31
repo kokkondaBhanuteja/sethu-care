@@ -1,10 +1,9 @@
 # apps/provider
 
 Scope: The provider (technician) surface. **Slice 1 was ONE PAGE**: the job opened from an SMS link,
-the token in the URL the entire credential. **Slice 2 lands the real app** starting with this
-change: phone+OTP session sign-in, the route table, the session guard, and Storybook — the skeleton
-Tasks 9–13 build the rest of the tabbed app (today's jobs, account, live location, earnings, cash
-settlement) on top of.
+the token in the URL the entire credential. **Slice 2 lands the real app**: phone+OTP session
+sign-in, the route table, the session guard, and Storybook (Task 8); today's jobs (Task 9, this
+change) — Tasks 10–13 build the rest (account, live location, earnings, cash settlement) on top.
 
 Purpose: let a technician sign in once and run their whole day from this app — see today's jobs,
 open one, depart/arrive/photograph/complete/escalate it, manage their account — rather than holding
@@ -20,7 +19,9 @@ a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 | `src/features/auth/session.store.ts`     | The ONE credential for the routine flow — zustand + the `@sethu/core` storage adapter, under `sethu.provider.session` (a provider-specific key; see the file's comment). |
 | `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`.                  |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
-| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (today/job/account/notifications-required — placeholder bodies, Tasks 9–13 replace them), the `/j/:token` break-glass route, and the invalid-link catch-all. |
+| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (`/` now the real `today/` screen; job/account/notifications-required still placeholder bodies, Tasks 10–13 replace them), the `/j/:token` break-glass route, and the invalid-link catch-all. |
+| `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. See its own `CLAUDE.md`. |
+| `src/components/states/QueryBoundary.tsx`| The four data states, added alongside `today/` (the first feature here that needs the full boundary). Mirrors the customer app's. |
 
 ## Slice 1 shape (still current for the job screen itself)
 
