@@ -50,13 +50,16 @@ export function toJobFromLink(raw: JobResponse | undefined): TechnicianJob | nul
  * backend's `booking.Service.GetFor`/`DetailFor`, which authorises the assigned technician as a
  * party (`internal/booking/detail.go`).
  *
- * A REAL GAP, not a mapping bug: `BookingResponse` carries no `customer_name`/`customer_phone` at
- * all, for ANY caller, technician included — those fields exist only on the technician-jobs
- * endpoints `toJobFromLink` reads above. This mapper leaves them empty rather than guessing a value
- * the wire never sent; a technician who needs to call the customer still saw that number on today's
- * job row before opening this screen (`features/today/today.api.map.ts`'s `toTodayJob`, fed by the
- * SAME `JobResponse` shape). `address` is already one joined line here (`raw.address`), unlike the
- * split `line1`/`city`/`pincode` above. `quoted_total_paise` is paise, not a formatted string —
+ * This used to be a REAL GAP: `BookingResponse` carried no `customer_name`/`customer_phone` at all,
+ * for any caller — a technician opening a job from Today (this route) landed at an address with no
+ * way to call ahead, strictly worse than the SMS-link screen (`toJobFromLink` below) it replaced.
+ * The backend now serves both fields here too (`bookingResponse` in `internal/httpapi/bookings.go`),
+ * since `DetailFor` already restricts this endpoint to a party — the customer, the assigned
+ * technician, or an admin — so surfacing the customer's own contact details back to them is not a
+ * new exposure. `customer_phone` comes back absent (not a template literal, not a value at all) once
+ * the customer has deleted their account; `?? ""` handles that the same way it already handles a
+ * merely-not-yet-populated field. `address` is already one joined line here (`raw.address`), unlike
+ * the split `line1`/`city`/`pincode` above. `quoted_total_paise` is paise, not a formatted string —
  * `formatPaise` from `@sethu/domain` does the same job `formatRupeeString` does for the other shape.
  */
 export function toJobFromBooking(raw: BookingResponse | undefined): TechnicianJob | null {
@@ -67,8 +70,8 @@ export function toJobFromBooking(raw: BookingResponse | undefined): TechnicianJo
     bookingId: raw.booking_id,
     state,
     serviceName: raw.service_name ?? "",
-    customerName: "",
-    customerPhone: "",
+    customerName: raw.customer_name ?? "",
+    customerPhone: raw.customer_phone ?? "",
     address: raw.address ?? "",
     quotedTotal: raw.quoted_total_paise !== undefined ? formatPaise(raw.quoted_total_paise) : "",
     allowedActions: raw.allowed_actions ?? [],

@@ -78,12 +78,23 @@ describe("toJobFromBooking", () => {
     expect(toJobFromBooking({ booking_id: "b1", state: "NOT_A_REAL_STATE" })).toBeNull();
   });
 
-  // THE REAL BACKEND GAP. GET /bookings/{id} never sends customer_name/customer_phone for any
-  // caller — see this function's own comment, backed by internal/booking/detail.go. A mapper that
-  // invented a value here (e.g. falling back to some other field) would be a guess this endpoint
-  // gives no basis for making; this pins that the session view model is honest about not having it,
-  // rather than silently passing through `undefined` and leaving a screen to render "undefined".
-  it("never invents a customer name or phone this endpoint does not send", () => {
+  // GET /bookings/{id} now carries the customer's name and phone too (the regression this task
+  // fixes — see this function's own comment) — mapped straight through, same as toJobFromLink.
+  it("maps the customer contact this endpoint now sends", () => {
+    const job = toJobFromBooking({
+      booking_id: "b1",
+      state: "ASSIGNED",
+      customer_name: "Priya Sharma",
+      customer_phone: "+919000000042",
+    });
+    expect(job?.customerName).toBe("Priya Sharma");
+    expect(job?.customerPhone).toBe("+919000000042");
+  });
+
+  // A booking with no assigned technician, or an anonymised customer (`identity.DeleteAccount`),
+  // sends neither field at all — the mapper must not invent a value the wire never sent, and must
+  // not blow up on `undefined`.
+  it("leaves the customer contact empty rather than inventing a value the wire never sent", () => {
     const job = toJobFromBooking({ booking_id: "b1", state: "ASSIGNED" });
     expect(job?.customerName).toBe("");
     expect(job?.customerPhone).toBe("");

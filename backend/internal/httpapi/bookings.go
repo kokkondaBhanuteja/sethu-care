@@ -103,11 +103,21 @@ type bookingTechnician struct {
 }
 
 type bookingResponse struct {
-	AllowedActions   []string           `json:"allowed_actions,omitempty"`
-	Address          string             `json:"address,omitempty" doc:"One line, as the customer entered it."`
-	BookingID        uuid.UUID          `json:"booking_id"`
-	CancellableUntil *time.Time         `json:"cancellable_until,omitempty" doc:"Deadline for cancelling this booking yourself. Render the countdown from this, not from a client-side timer. Absent means no deadline applies. Once it passes AND a technician is assigned, CANCEL leaves allowed_actions."`
-	CreatedAt        time.Time          `json:"created_at"`
+	AllowedActions   []string   `json:"allowed_actions,omitempty"`
+	Address          string     `json:"address,omitempty" doc:"One line, as the customer entered it."`
+	BookingID        uuid.UUID  `json:"booking_id"`
+	CancellableUntil *time.Time `json:"cancellable_until,omitempty" doc:"Deadline for cancelling this booking yourself. Render the countdown from this, not from a client-side timer. Absent means no deadline applies. Once it passes AND a technician is assigned, CANCEL leaves allowed_actions."`
+	CreatedAt        time.Time  `json:"created_at"`
+	// CustomerName/CustomerPhone are the customer's own contact details, present for every caller
+	// this endpoint ever answers — DetailFor only serves a party to the booking (the customer, the
+	// assigned technician, or an admin), so this never widens who can read someone else's contact
+	// details. The assigned technician needs the phone to reach the customer at the door, the same
+	// reason /me/jobs and /jobs/link already carry it (JobResponse.CustomerPhone).
+	CustomerName string `json:"customer_name,omitempty" doc:"The customer's name."`
+	// CustomerPhone is absent once the customer has deleted their account — a scrubbed customer has
+	// no dialable number, and rendering the anonymisation's bookkeeping token as if it were one
+	// would be actively misleading rather than merely missing.
+	CustomerPhone    string             `json:"customer_phone,omitempty" doc:"The customer's phone, E.164. Absent if the customer has deleted their account."`
 	OrderID          uuid.UUID          `json:"order_id,omitempty"`
 	PaymentReference string             `json:"payment_reference,omitempty" doc:"Present only once a collection exists, which is after completion."`
 	PaymentStatus    string             `json:"payment_status,omitempty"`
@@ -244,6 +254,8 @@ func bookingDetailDTO(detail booking.Detail) bookingResponse {
 		BookingID:        detail.ID,
 		CancellableUntil: detail.CancellableUntil,
 		CreatedAt:        detail.CreatedAt,
+		CustomerName:     detail.CustomerName,
+		CustomerPhone:    detail.CustomerPhone,
 		OrderID:          detail.OrderID,
 		PaymentReference: detail.PaymentReference,
 		PaymentStatus:    detail.PaymentStatus,

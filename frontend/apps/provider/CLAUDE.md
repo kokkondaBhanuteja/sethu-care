@@ -53,7 +53,7 @@ instead of dying with whichever one used to hold it. See each folder's own `CLAU
 | ----------------------------- | --------------------------------------------------------------- |
 | `src/lib/jobToken.ts`         | `isValidJobToken` — validates the `/j/:token` break-glass credential before it goes out. Persists **nothing**. Read by `App.tsx`'s `JobLinkRoute`, not by `JobScreen` itself any more. |
 | `src/features/job/job.api.ts` | The only data boundary, in EITHER mode: break-glass functions (`fetchJob`, `applyJobAction`, `uploadWorkPhoto`) take the job token explicitly and attach it as that call's own `Authorization` header; session functions (`fetchJobForSession`, `applySessionJobAction`, `uploadSessionWorkPhoto`) take no token at all — the global interceptor attaches the session token. |
-| `src/features/job/job.api.map.ts` | Pure mappers — `toJobFromLink` (break-glass' `JobResponse`), `toJobFromBooking` (session's `BookingResponse` — which carries no customer name/phone for ANY caller, see that function's own comment). Both converge on one `TechnicianJob`. |
+| `src/features/job/job.api.map.ts` | Pure mappers — `toJobFromLink` (break-glass' `JobResponse`), `toJobFromBooking` (session's `BookingResponse`, which now also carries `customer_name`/`customer_phone` for the assigned technician — see that function's own comment and `features/job/CLAUDE.md`'s "FIXED REGRESSION" note). Both converge on one `TechnicianJob`. |
 | `src/features/job/downscale.ts` | Canvas resize before upload — identical in both modes                          |
 | `src/features/job/JobBody.tsx` | The page body — props only                                           |
 | `src/features/job/JobStates.tsx` | `JobSkeleton`/`JobInvalidLink` — content only, no outer shell        |

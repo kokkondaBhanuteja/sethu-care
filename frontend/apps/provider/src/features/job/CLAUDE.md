@@ -34,7 +34,7 @@ session route in this app.
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | `job.api.ts`             | **The only data boundary**, in either mode. Break-glass functions (`fetchJob`, `applyJobAction`, `uploadWorkPhoto`) take a job token and attach it themselves; session functions (`fetchJobForSession`, `applySessionJobAction`, `uploadSessionWorkPhoto`) take no token at all. |
 | `job.api.map.ts`         | Pure mappers — `toJobFromLink` (`JobResponse`, break-glass), `toJobFromBooking` (`BookingResponse`, session). Both converge on the same `TechnicianJob`. |
-| `job.api.map.test.ts`    | Every mapping rule, both mappers — including the "actions come only from `allowed_actions`" rule and the session mapper's honest gap (below). |
+| `job.api.map.test.ts`    | Every mapping rule, both mappers — including the "actions come only from `allowed_actions`" rule and the session mapper's customer-contact mapping, now fixed (below). |
 | `job.api.test.ts`        | Pins BOTH credential shapes against the real `configureApiClient` interceptor: the break-glass suite (unchanged since the interceptor fix) plus the Task 13 mirror suite proving the session functions carry the session token and set no header of their own. |
 | `useJob.ts`              | The query, the two mutations (act, upload), and the OTP sheet's own state — every credential-mode branch lives here, factored out of `JobScreen.tsx` to keep that component render-only and under this app's `.tsx` ≤ 150-line cap. Exports `JobScreenCredential` (re-exported from `JobScreen.tsx` for its own prop type). |
 | `JobScreen.tsx`          | Render-only: the four states (invalid credential, loading, error, loaded), the camera input, the OTP sheet. Takes `credential` as a prop and calls `useJob(credential)`; renders CONTENT ONLY, no outer shell. |
@@ -46,17 +46,27 @@ session route in this app.
 There is no `JobPage`/`JobLinkRoute` component in this folder — see "Composed in `pages/`, and in
 `App.tsx`" below.
 
-## A REAL GAP: the session route cannot show the customer's name or phone
+## FIXED REGRESSION: the session route now shows the customer's name and phone
 
 `GET /bookings/{id}` (`booking.Service.GetFor`/`DetailFor` on the backend) authorises the assigned
-technician as a party, but it carries no `customer_name`/`customer_phone` for ANY caller —
-`toJobFromBooking` (`job.api.map.ts`) leaves both fields empty rather than inventing a value the
-wire never sent. Those fields exist only on the technician-jobs endpoints (`/jobs/link`, `/me/jobs`)
-`toJobFromLink` reads. This is not a mapping bug to "fix" here — a technician who needs to call the
-customer already saw that number on the Today row before opening this screen
-(`features/today/today.api.map.ts`'s `toTodayJob`, fed by the same `JobResponse` shape). `JobBody.tsx`
-guards `customerName` the same way it already guarded `customerPhone`, so the session route simply
-omits the row rather than rendering it empty.
+technician as a party, and now carries `customer_name`/`customer_phone` for that party too
+(`bookingResponse` in `internal/httpapi/bookings.go`) — `toJobFromBooking` (`job.api.map.ts`) maps
+them straight through, the same way `toJobFromLink` already did for the break-glass shape.
+
+This used to be a real gap: `BookingResponse` carried neither field for any caller, so a technician
+opening a job from Today — this route — landed at an address with nobody to call, strictly worse
+than the SMS-link screen it replaced. **The Today row is not, and never was, a substitute**:
+`TodayJob` (`features/today/today.types.ts`) has no phone field at all, and `TodayBody` never
+renders one — only `customerName`. A claim to the contrary shipped in this file for a while; it was
+never true and this screen — not the Today row — is where a technician looks before knocking, so the
+fix belongs here, not there.
+
+`customer_phone` still comes back genuinely absent when the customer has deleted their account
+(`identity.DeleteAccount` anonymises rather than erases, since a technician can still be actively on
+that job) — the backend blanks the scrubbed bookkeeping token rather than sending it, and
+`toJobFromBooking`'s `?? ""` handles that the same way it already handles a field the wire simply
+never populated. `JobBody.tsx` guards both `customerName` and `customerPhone` the same way in either
+mode, so a genuinely absent field still omits its row rather than rendering it empty.
 
 `quoted_total_paise` (session, paise) and `quoted_total` (break-glass, an already-formatted decimal
 string) are also genuinely different shapes — `toJobFromBooking` runs the paise value through
@@ -93,7 +103,8 @@ must stay usable from both without knowing which chrome wraps it.
 - **The file input resets after each pick**, so selecting the same file twice still fires a change event —
   otherwise a retry after a failed upload silently does nothing.
 - **The customer's phone is a real `tel:` link.** Someone locked outside a building should not have to
-  copy a number into their dialler. Only rendered when the wire actually sent one (see the gap above).
+  copy a number into their dialler. Only rendered when the wire actually sent one (see the fixed
+  regression above — this is now true in both modes, not only break-glass).
 - **A job with no actions still renders.** A technician scrolling ten SMS threads for today's job must not
   meet an error screen.
 - **One message for every auth failure on the break-glass route**, matching the backend: unknown,

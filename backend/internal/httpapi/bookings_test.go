@@ -613,6 +613,127 @@ func TestGetBookingRefusesAnotherCustomer(t *testing.T) {
 	}
 }
 
+// GET /bookings/{id} regressed slice 1's SMS-link job screen: it carried the customer's name and
+// phone (JobResponse), and the session route that replaced it (BookingResponse) carried neither —
+// a technician sent to an address with no way to call ahead. This pins the fix: the assigned
+// technician gets the same contact details back, a customer reading their own booking is
+// unaffected, and a non-party is still refused, because widening a response is exactly when an
+// ownership check gets accidentally loosened.
+//
+// Would fail if reverted: without the fix `customer_name`/`customer_phone` are absent from every
+// caller's response (bookingResponse never set them), so the technician assertion fails first.
+func TestGetBookingCarriesCustomerContactForTheAssignedTechnician(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+
+	customerID := uuid.New()
+	const customerName = "Priya Sharma"
+	const customerPhone = "+919000000042"
+	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, $3, 'CUSTOMER')",
+		customerID, customerPhone, customerName)
+	addressID := uuid.New()
+	env.exec(t, `INSERT INTO addresses (id, user_id, line1, city, pincode, geog)
+		VALUES ($1, $2, '1 Rd', 'Bengaluru', '560001', ST_MakePoint(77.59,12.97)::geography)`,
+		addressID, customerID)
+	variant := env.seedService(t, "599")
+	customerToken := env.token(t, customerID.String(), identity.RoleCustomer)
+
+	body := fmt.Sprintf(`{"address_id":%q,"variant_id":%q,"quantity":1}`, addressID, variant)
+	bookingID := mustString(t, env.do(t, http.MethodPost, "/bookings", body, customerToken).json, "booking_id")
+
+	technicianID, technicianToken := env.technicianWithToken(t)
+	for _, step := range []string{
+		`{"action":"CONFIRM"}`,
+		`{"action":"SEARCH"}`,
+		fmt.Sprintf(`{"action":"ASSIGN","technician_id":%q}`, technicianID),
+	} {
+		if got := env.do(t, http.MethodPost, "/bookings/"+bookingID+"/transitions", step, adminToken); got.code != http.StatusOK {
+			t.Fatalf("driving %s: got %d, body %s", step, got.code, got.body)
+		}
+	}
+
+	// The assigned technician: the whole point of this test. Without these two fields the
+	// technician has an address and nobody to call at the door.
+	techView := env.do(t, http.MethodGet, "/bookings/"+bookingID, "", technicianToken)
+	if techView.code != http.StatusOK {
+		t.Fatalf("technician GET /bookings/%s = %d, want 200; body=%s", bookingID, techView.code, techView.body)
+	}
+	if name := mustString(t, techView.json, "customer_name"); name != customerName {
+		t.Errorf("technician's customer_name = %q, want %q", name, customerName)
+	}
+	if phone := mustString(t, techView.json, "customer_phone"); phone != customerPhone {
+		t.Errorf("technician's customer_phone = %q, want %q", phone, customerPhone)
+	}
+
+	// The customer reading their own booking: no regression, and seeing your own name and number
+	// back is harmless — DetailFor only ever serves a party, and the customer IS the party here.
+	ownView := env.do(t, http.MethodGet, "/bookings/"+bookingID, "", customerToken)
+	if ownView.code != http.StatusOK {
+		t.Fatalf("customer GET own booking = %d, want 200; body=%s", ownView.code, ownView.body)
+	}
+	if phone := mustString(t, ownView.json, "customer_phone"); phone != customerPhone {
+		t.Errorf("customer's own customer_phone = %q, want %q", phone, customerPhone)
+	}
+
+	// A non-party still gets 403. Asserted explicitly, not inferred from TestGetBookingRefusesAnotherCustomer
+	// above: adding fields to a response is exactly the kind of change that can loosen an ownership
+	// check by accident, so this must be proven again here rather than assumed.
+	strangerToken := env.customerToken(t)
+	if r := env.do(t, http.MethodGet, "/bookings/"+bookingID, "", strangerToken); r.code != http.StatusForbidden {
+		t.Errorf("a non-party reading the booking = %d, want 403; body=%s", r.code, r.body)
+	}
+}
+
+// A customer who deletes their account is anonymised in place (identity.DeleteAccount), not
+// erased — the append-only ledger and booking_events still reference them, and a technician can
+// still be actively on their job when it happens. The phone must not render as the scrubbed
+// bookkeeping token (`deleted:<uuid>`), which looks like a value but is not a number anyone could
+// dial; the name is left as the scrub's own "Deleted user", which is honest.
+//
+// Would fail if reverted: without the fix, GetBookingDetail's customer_phone was never selected at
+// all (this test would fail on the missing field before it even reached the scrub-specific
+// assertion) — so this also stands as a second, independent proof of the base case.
+func TestGetBookingOmitsPhoneForADeletedCustomer(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+
+	customerID, address := env.seedCustomerAndAddress(t)
+	variant := env.seedService(t, "599")
+	customerToken := env.token(t, customerID, identity.RoleCustomer)
+
+	body := fmt.Sprintf(`{"address_id":%q,"variant_id":%q,"quantity":1}`, address, variant)
+	bookingID := mustString(t, env.do(t, http.MethodPost, "/bookings", body, customerToken).json, "booking_id")
+
+	technicianID, technicianToken := env.technicianWithToken(t)
+	for _, step := range []string{
+		`{"action":"CONFIRM"}`,
+		`{"action":"SEARCH"}`,
+		fmt.Sprintf(`{"action":"ASSIGN","technician_id":%q}`, technicianID),
+	} {
+		if got := env.do(t, http.MethodPost, "/bookings/"+bookingID+"/transitions", step, adminToken); got.code != http.StatusOK {
+			t.Fatalf("driving %s: got %d, body %s", step, got.code, got.body)
+		}
+	}
+
+	// The customer deletes their own account mid-job — DELETE /me anonymises in place rather than
+	// erasing, exactly so an already-assigned booking keeps working.
+	if r := env.do(t, http.MethodDelete, "/me", "", customerToken); r.code != http.StatusNoContent {
+		t.Fatalf("DELETE /me = %d, want 204; body=%s", r.code, r.body)
+	}
+
+	got := env.do(t, http.MethodGet, "/bookings/"+bookingID, "", technicianToken)
+	if got.code != http.StatusOK {
+		t.Fatalf("technician GET /bookings/%s after customer deletion = %d, want 200; body=%s",
+			bookingID, got.code, got.body)
+	}
+	if name := mustString(t, got.json, "customer_name"); name != "Deleted user" {
+		t.Errorf("customer_name after deletion = %q, want %q", name, "Deleted user")
+	}
+	if _, present := got.json["customer_phone"]; present {
+		t.Errorf("customer_phone after deletion = %v, want absent, not the scrubbed bookkeeping token", got.json["customer_phone"])
+	}
+}
+
 // The customer attests, in their own app, with no code.
 //
 // This is the whole point of the slice: the dual-OTP existed because the customer had no app,

@@ -42,6 +42,21 @@ type Detail struct {
 	State      State
 	CustomerID uuid.UUID
 
+	// CustomerName/CustomerPhone are the customer's own contact details. DetailFor only ever
+	// returns a Detail to a party to the booking (see visibleTo below) — the customer themselves,
+	// the assigned technician, or an admin — so there is no caller who could read someone else's
+	// contact details through this field. The assigned technician needs the phone to reach the
+	// customer at the door, the same reason Job (ListForTechnician/JobForTechnician) already
+	// carries it; a customer seeing their own name and number back is harmless.
+	//
+	// CustomerPhone is "" once the customer has anonymised their account (see the query comment on
+	// GetBookingDetail) rather than the scrubbed bookkeeping token — a technician still on that job
+	// gets an honest "no number", not a string that looks like a phone number but cannot be dialled.
+	// CustomerName is not blanked the same way: the scrub already replaces it with "Deleted user",
+	// which is the correct, honest thing to display.
+	CustomerName  string
+	CustomerPhone string
+
 	ServiceName string
 	Address     string
 	QuotedTotal money.Money
@@ -95,6 +110,8 @@ func (service *Service) DetailFor(ctx context.Context, bookingID, actorID uuid.U
 		OrderID:          row.OrderID,
 		State:            state,
 		CustomerID:       row.CustomerID,
+		CustomerName:     row.CustomerName,
+		CustomerPhone:    row.CustomerPhone,
 		ServiceName:      row.ServiceName,
 		Address:          joinAddress(row.AddressLine1, row.AddressLine2, row.AddressCity),
 		QuotedTotal:      row.QuotedTotalPaise,

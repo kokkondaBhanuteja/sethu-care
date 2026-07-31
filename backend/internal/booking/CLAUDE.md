@@ -28,6 +28,17 @@ The core bounded context: the lifecycle of a job. `booking` is the source of tru
 - **The three creation-time gates, in order** (`Create`): quantity → operating hours (no database needed, so it refuses before taking a connection) → serviceability → variant. Coverage is checked BEFORE the variant on purpose, so a customer outside our area hears the real reason instead of something about the service they picked.
 - **The cancel window** (`service.go`): `WithCancelWindow`, `customerCancelClosed(now, deadline, technicianCommitted)` (pure, the ONE definition of the rule), `withoutCancel`, `CancelWindowClosedError` (→409). Stamped on `ActionConfirm` by the database clock inside the existing CAS — gated on the ACTION, not the destination state, because RESCHEDULED re-enters CONFIRMED via RESUME and must not mint a second window. `allowed_actions` is filtered for customers in `GetFor`/`DetailFor`, never in `AllowedActions` (pure and clockless by depguard rule, and it has no actor); skipping that filter would render a cancel button that always 409s. See D2a in `docs/Booking-Workflow-Decisions.md` for why the flat 60-second cutoff was amended.
 - `service.go` — `Service`, `NewService(pool, ...Option)`, `WithFlow`/`WithCancelWindow`/`WithOperatingHours`, `Create`, `Get`, `GetFor`, `ListForCustomer`, `ListForTechnician`, `Apply`, `TransitionInput` (Actor/ActorRole/AssignTechnician/Guard/PaymentMethod/`Meta` — recorded verbatim on the `booking_events` row, `{}` when nil/`ExpectedVersion` — pins the CAS to the version the CALLER read; the admin console's stale-version guard). Errors: `ConflictError` (409), `ScheduleConflictError` (23P01→409), `ForbiddenError` (403), `ErrBookingNotFound`, `ErrVariant*`, `ErrInvalidQuantity`.
+- `detail.go` — `Detail` + `DetailFor(ctx, bookingID, actorID, role)`: the live-booking read
+  `GET /bookings/{id}` serves, restricted to a party (reuses `View.visibleTo` so the two reads can
+  never disagree about who may see a booking). `Detail.CustomerName`/`CustomerPhone` are the
+  customer's own contact details — served to every caller `DetailFor` returns a `Detail` to at all,
+  since that set is already exactly {the customer, their assigned technician, an admin}; the
+  assigned technician needs the phone to reach the customer at the door (`GetBookingDetail` in
+  `db/queries/booking.sql`, same reason `ListForTechnician`/`JobForTechnician` already carry it).
+  `CustomerPhone` is `""` once the customer has anonymised their account
+  (`identity.DeleteAccount`/`ScrubUser`) — blanked at the query, not passed through as the scrubbed
+  `deleted:<uuid>` bookkeeping token, which is not a number anyone could dial. `CustomerName` is
+  left as the scrub's own "Deleted user" — honest, not blank.
 - `admin.go` — the console read models: `AdminList`/`AdminDetailByID`, `AdminSegment` (active/completed/cancelled — cancelled also holds FAILED), `AdminListInput`, `AdminPage`, `AdminDetail`, `ErrInvalidCursor` (→ 400). A non-empty search spans every segment; the cursor is base64("createdAtNanos|id") with a limit+1 peek so a full last page mints no cursor.
 
 ## Examples

@@ -1994,6 +1994,12 @@ components:
         created_at:
           format: date-time
           type: string
+        customer_name:
+          description: The customer's name.
+          type: string
+        customer_phone:
+          description: The customer's phone, E.164. Absent if the customer has deleted their account.
+          type: string
         order_id:
           type: string
         payment_reference:

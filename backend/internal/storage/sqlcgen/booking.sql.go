@@ -743,6 +743,8 @@ SELECT
   b.customer_id,
   b.technician_id,
   b.cancellable_until,
+  c.name AS customer_name,
+  CASE WHEN c.deleted_at IS NULL THEN c.phone ELSE '' END::text AS customer_phone,
   COALESCE(s.name, '')::text  AS service_name,
   COALESCE(a.line1, '')::text AS address_line1,
   COALESCE(a.line2, '')::text AS address_line2,
@@ -762,6 +764,7 @@ SELECT
   COALESCE((SELECT p.reference FROM payments p WHERE p.order_id = b.order_id ORDER BY p.created_at DESC LIMIT 1), '')::text AS payment_reference,
   COALESCE((SELECT p.status    FROM payments p WHERE p.order_id = b.order_id ORDER BY p.created_at DESC LIMIT 1), '')::text AS payment_status
 FROM bookings b
+JOIN users c               ON c.id = b.customer_id
 LEFT JOIN booking_items bi ON bi.booking_id = b.id
 LEFT JOIN services s       ON s.id = bi.service_id
 LEFT JOIN addresses a      ON a.id = b.address_id
@@ -781,6 +784,8 @@ type GetBookingDetailRow struct {
 	CustomerID            uuid.UUID
 	TechnicianID          *uuid.UUID
 	CancellableUntil      pgtype.Timestamptz
+	CustomerName          string
+	CustomerPhone         string
 	ServiceName           string
 	AddressLine1          string
 	AddressLine2          string
@@ -804,10 +809,19 @@ type GetBookingDetailRow struct {
 // The technician joins are LEFT: for most of a booking's life nobody is assigned yet, and a
 // SEARCHING booking must still return a row. The service and address joins are LEFT for a
 // different reason — a DRAFT booking may have no booking_items row yet, and the screen must not
-// 404 on a booking the customer just created.
+// 404 on a booking the customer just created. The customer join is the only INNER join here:
+// bookings.customer_id is NOT NULL (00006_orders_and_bookings.sql), so every booking has exactly
+// one, and there is no "row must still return" case to protect the way there is for a technician.
 //
 // rating is served alongside rating_count so the client can show "New" instead of the 5.00
 // default a never-rated technician carries (00022_technician_identity.sql).
+//
+// customer_phone is blanked (not the raw column) once the customer has anonymised their account
+// (`identity.DeleteAccount`/`ScrubUser`, 00012_account_deletion.sql): the scrubbed value is
+// `deleted:<uuid>`, a bookkeeping token, not a number anyone could dial, and rendering it as if it
+// were one would be actively misleading rather than merely absent. customer_name is NOT blanked
+// the same way — ScrubUser already replaces it with the honest, human-readable "Deleted user",
+// which is what the technician should see.
 func (q *Queries) GetBookingDetail(ctx context.Context, id uuid.UUID) (GetBookingDetailRow, error) {
 	row := q.db.QueryRow(ctx, getBookingDetail, id)
 	var i GetBookingDetailRow
@@ -822,6 +836,8 @@ func (q *Queries) GetBookingDetail(ctx context.Context, id uuid.UUID) (GetBookin
 		&i.CustomerID,
 		&i.TechnicianID,
 		&i.CancellableUntil,
+		&i.CustomerName,
+		&i.CustomerPhone,
 		&i.ServiceName,
 		&i.AddressLine1,
 		&i.AddressLine2,

@@ -52,9 +52,9 @@ export function JobBody({
       </header>
 
       <section className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
-        {/* Absent on the session route (`GET /bookings/{id}` carries no customer name for any
-            caller — see job.api.map.ts's toJobFromBooking) — guarded the same way the phone below
-            already was, rather than rendering an empty line. */}
+        {/* Guarded the same way the phone below already was, rather than rendering an empty line —
+            both endpoints can genuinely send neither field, e.g. an anonymised customer's name
+            still comes through ("Deleted user"), but a fresh/incomplete record could not. */}
         {job.customerName ? (
           <div className="flex items-center gap-3">
             <User className="size-5 shrink-0 text-muted" aria-hidden="true" />

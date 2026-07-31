@@ -918,6 +918,14 @@ export type BookingResponse = {
      */
     cancellable_until?: string;
     created_at?: string;
+    /**
+     * The customer's name.
+     */
+    customer_name?: string;
+    /**
+     * The customer's phone, E.164. Absent if the customer has deleted their account.
+     */
+    customer_phone?: string;
     order_id?: string;
     /**
      * Present only once a collection exists, which is after completion.
