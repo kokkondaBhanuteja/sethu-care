@@ -35,6 +35,13 @@ Contents:
   so this is the Part 3.2 promotion: shared by 2 features → the app layer. `main.tsx`'s
   `onUnauthorized` calls this instead of `useSession.getState().signOut()` directly, and Task 11's
   account screen should too, once it exists.
+- `signOut.test.ts` — pins the ORDER, not just that both calls happen: asserts
+  `unregisterDeviceToken` fires before the session store's `signOut`, via both mocks' recorded call
+  order (`vi.hoisted`'s shared log), not merely that both were called. A test checking only "both
+  were called" would still pass with the order reversed, which is exactly the bug this exists to
+  catch — reversing it means the next technician to hold this handset receives the previous one's
+  job notifications. Also covers: no device token to unregister, and the unregister call failing
+  (both still clear the session — best-effort).
 
 Business logic: `signOut.ts`'s ordering above. Otherwise glue and lookup tables only.
 

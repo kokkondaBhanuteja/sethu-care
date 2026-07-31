@@ -14,8 +14,10 @@ until permission is resolved, and re-checks whenever it might have changed.
 
 | File                                | Responsibility                                                              |
 | ------------------------------------ | ----------------------------------------------------------------------------- |
-| `usePushPermission.ts`               | `PushPermissionStatus`, `isBlockingPermission` (pure), and the hook: `{status, request, isBlocking}`. Also owns the `resume` listener, since that is what keeps `status` current. |
-| `usePushNotificationListeners.ts`    | The app-LIFETIME native wiring — `registration` (POSTs the token) and `pushNotificationActionPerformed` (navigates to the tapped job). Mounted once, in `App.tsx`, never per-route. |
+| `usePushPermission.ts`               | `PushPermissionStatus`, `isBlockingPermission` (pure, tested), `DEV_PUSH_BYPASS`, and the hook: `{status, request, isBlocking}`. Owns the resume (native) / focus (web) re-check listeners. |
+| `usePushPermission.test.ts`          | `isBlockingPermission`'s three branches. |
+| `usePushNotificationListeners.ts`    | The app-LIFETIME native wiring — `registration` (POSTs the token) and `pushNotificationActionPerformed` (navigates to the tapped job), plus `readBookingId` (exported, tested). Mounted once, in `App.tsx`, never per-route. |
+| `usePushNotificationListeners.test.ts` | `readBookingId`'s narrowing — a malformed payload must fail closed, never navigate. |
 | `push.api.ts`                        | The only data boundary: `registerDeviceToken`, `unregisterDeviceToken`, and `getLastKnownDeviceToken` (the module-level cache `src/lib/signOut.ts` reads at sign-out). |
 | `push.settings.ts`                   | `openAppSettings` — the deep link to this app's OS Settings page, the only remaining action once denied. |
 | `PushRequiredBody.tsx` + `.stories.tsx` | Props-only screen body: explains notifications before the prompt, switches to "Open Settings" once denied. |
@@ -44,16 +46,40 @@ until permission is resolved, and re-checks whenever it might have changed.
   address a push notification at this technician's handset. `push.api.ts`'s functions take it as a
   plain argument and never print it.
 
-## ON WEB: `usePushPermission` reports `"granted"` unconditionally
+## ON WEB: `usePushPermission` BLOCKS — REVISED after review, read this before assuming otherwise
 
-There is no OS push permission to ask for on the web build, and no native delivery channel at all —
-`PushNotifications.checkPermissions()` has nothing real to answer. Reporting "denied" or "prompt"
-would block the web build behind a permission it can **never** satisfy, making local dev, Storybook
-and any web-hosted preview permanently stuck on `PushRequiredScreen`. A declined prompt is only a
-real event on the native builds this hook can actually observe, so those are the only ones it will
-ever block. `usePushNotificationListeners` mirrors this: both native events it listens for simply
-never fire on the web platform's plugin implementation, so it is inert there by construction, not by
-an explicit web branch.
+This hook's first version reported `"granted"` unconditionally on web (never blocking), reasoned as
+"there is no native delivery channel to gate against, so don't gate at all." Review overturned that:
+`@capacitor/push-notifications` v7 ships **no web implementation** — no service worker, no VAPID
+keys, no web-push branch anywhere in this repo — so a web technician genuinely cannot receive a job
+by push, full stop. Reporting "granted" did not sidestep an unsatisfiable requirement; it silently
+reintroduced the exact "online all day, invisible to dispatch, no symptom" failure this whole gate
+exists to prevent. Web is not dev-only here either — `apps/provider/CLAUDE.md`'s DEPLOYMENT RISK
+section plans for a technician re-opening `/account` from a home-screen bookmark in a mobile
+browser, and `public/_redirects` exists to serve this SPA in production.
+
+The corrected behaviour: web's `status` comes from the REAL browser `Notification` permission
+(`readWebPermissionStatus`, mirroring `apps/admin/src/features/settings/useNotificationPermission
+.ts`'s `readBrowserPermission` — a missing `Notification` API, or an unasked `"default"`, both
+block, same as native's "never asked"; only a real `"granted"` does not). `request()` calls the
+browser's own `Notification.requestPermission()` on web, the same way it calls
+`PushNotifications.requestPermissions()` natively. There is no equivalent to native's `resume` on
+web, so `window`'s own `focus` event is the re-check trigger instead — the same signal the admin
+hook already uses for this.
+
+**`DEV_PUSH_BYPASS`** (`usePushPermission.ts`, top of file) is the one escape hatch this review
+asked for: an explicit, `import.meta.env.DEV`-gated (so it is compile-time-eliminated from every
+production bundle) AND `VITE_PUSH_DEV_BYPASS=true`-gated (so it is never on by default, even in
+`pnpm dev`) override that reports `"granted"` unconditionally. Storybook does not need it —
+`PushRequiredBody`'s stories drive `status` directly as a prop and never call this hook — but a
+developer running the real app locally against unrelated screens does, since the real web-blocking
+behaviour above would otherwise wedge every `RequirePushPermission`-gated route behind a browser
+permission prompt.
+
+`usePushNotificationListeners` is unaffected by any of this: both native events it listens for
+simply never fire on the web platform's plugin implementation, so it stays inert there by
+construction, not by an explicit web branch — there is nothing to POST a token for or navigate on a
+tap of, on web, regardless of `status`.
 
 ## Why the listener split (two hook files, not one)
 

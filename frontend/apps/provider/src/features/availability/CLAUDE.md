@@ -90,14 +90,17 @@ important correction in this feature. The technician dispatch needs a fresh posi
 ### ON WEB: permission reports "denied" unconditionally
 
 `useOnlineLocation` never touches `@capacitor/geolocation` when `currentPlatform() === "web"` —
-`shouldTrackLocation`'s permission input simply stays `"denied"`. This is the opposite default from
-`usePushPermission`'s web behaviour (which reports `"granted"` to avoid blocking the whole app on a
-permission the web build can never satisfy) — deliberately, because location is never blocking here:
-going online works identically on web, just without a location signal. Reporting anything but
-`"denied"` would mean either faking a permission the browser never actually granted or re-prompting
-an open dev/Storybook/preview tab for its real location, which drains attention for zero dispatch
-benefit (a laptop's or CI runner's coordinates are not a technician's). This also keeps the whole
-feature inert under Vitest's `node` environment with no DOM/geolocation shims required.
+`shouldTrackLocation`'s permission input simply stays `"denied"`. `usePushPermission`'s web
+behaviour was revised after review to also block (it now reads the browser's real `Notification`
+permission rather than assuming success — see `features/push/CLAUDE.md`), so the two features no
+longer disagree on defaults; they disagree on **consequence**. Push blocks going online at all
+(`resolveAvailabilityAction`'s `"requireNotifications"`), because a technician with no push channel
+is invisible with no symptom. A missing location signal is never blocking here — going online works
+identically on web, just without a location signal — because reporting anything but `"denied"`
+would mean either faking a permission the browser never actually granted or re-prompting an open
+dev/Storybook/preview tab for its real location, which drains attention for zero dispatch benefit (a
+laptop's or CI runner's coordinates are not a technician's). This also keeps the whole feature inert
+under Vitest's `node` environment with no DOM/geolocation shims required.
 
 ## Boundaries
 

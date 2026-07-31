@@ -11,8 +11,12 @@ import { registerDeviceToken } from "./push.api";
  * `any` from the plugin (it is a native bridge boundary) — narrowed here, immediately, rather than
  * letting `any` leak into the navigate call. Matches the field name backend/internal/push/fcm.go's
  * FCMSender actually sends: `{"booking_id": ...}` in the FCM `data` block.
+ *
+ * Exported (rather than kept module-private) specifically so this narrowing is testable on its own
+ * — a malformed or missing `booking_id` must fail closed (no navigation), not throw or navigate to
+ * `/jobs/undefined`, and that is worth pinning independent of the native listener around it.
  */
-function readBookingId(data: unknown): string | null {
+export function readBookingId(data: unknown): string | null {
   if (typeof data !== "object" || data === null) return null;
   const bookingId = (data as { booking_id?: unknown }).booking_id;
   return typeof bookingId === "string" && bookingId.length > 0 ? bookingId : null;
