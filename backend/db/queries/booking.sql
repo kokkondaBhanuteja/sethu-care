@@ -428,10 +428,11 @@ WHERE b.id = $1;
 -- name: GetTechnicianJob :one
 -- One job as its assigned technician sees it, REGARDLESS of state.
 --
--- ListTechnicianJobs deliberately filters to active work, which is right for a job list but wrong
--- here: a technician opening yesterday's SMS link must see a calm read-only summary of a finished
--- job, not an empty screen that reads like a broken account. The state machine decides what is
--- actionable; this query only decides what is visible.
+-- ListTechnicianJobs filters more narrowly (active work, plus anything COMPLETED today — see its
+-- own comment below), which is right for a job list but wrong here: a technician opening yesterday's
+-- SMS link must see a calm read-only summary of a finished job, not an empty screen that reads like
+-- a broken account. The state machine decides what is actionable; this query only decides what is
+-- visible.
 SELECT
   b.id, b.state, b.scheduled_for, b.quoted_total_paise,
   u.name  AS customer_name,

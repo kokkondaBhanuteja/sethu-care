@@ -947,10 +947,11 @@ type GetTechnicianJobRow struct {
 
 // One job as its assigned technician sees it, REGARDLESS of state.
 //
-// ListTechnicianJobs deliberately filters to active work, which is right for a job list but wrong
-// here: a technician opening yesterday's SMS link must see a calm read-only summary of a finished
-// job, not an empty screen that reads like a broken account. The state machine decides what is
-// actionable; this query only decides what is visible.
+// ListTechnicianJobs filters more narrowly (active work, plus anything COMPLETED today — see its
+// own comment below), which is right for a job list but wrong here: a technician opening yesterday's
+// SMS link must see a calm read-only summary of a finished job, not an empty screen that reads like
+// a broken account. The state machine decides what is actionable; this query only decides what is
+// visible.
 func (q *Queries) GetTechnicianJob(ctx context.Context, arg GetTechnicianJobParams) (GetTechnicianJobRow, error) {
 	row := q.db.QueryRow(ctx, getTechnicianJob, arg.BookingID, arg.TechnicianID)
 	var i GetTechnicianJobRow

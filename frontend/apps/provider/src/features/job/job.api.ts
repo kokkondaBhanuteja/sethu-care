@@ -79,8 +79,9 @@ export function uploadWorkPhoto(jobToken: string, bookingId: string, file: Blob)
 /**
  * The booking this technician is assigned to, read via the session — `GET /bookings/{id}`, which the
  * backend authorises for the assigned technician as well as the customer (`booking.Service.GetFor`/
- * `DetailFor`). See `job.api.map.ts`'s `toJobFromBooking` for the real gap this endpoint has: it
- * carries no customer name or phone for any caller.
+ * `DetailFor`). It now carries `customer_name`/`customer_phone` for the assigned technician too
+ * (commit `c13453b`) — see `job.api.map.ts`'s `toJobFromBooking` for the fixed regression this used
+ * to be and why surfacing those fields here is not a new exposure.
  */
 export async function fetchJobForSession(bookingId: string) {
   const response = await getBooking({ path: { id: bookingId }, throwOnError: true });

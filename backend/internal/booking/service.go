@@ -541,8 +541,11 @@ func (service *Service) ListForTechnician(ctx context.Context, technicianID uuid
 
 // JobForTechnician reads ONE job as its assigned technician sees it, whatever state it is in.
 //
-// ListForTechnician deliberately filters to active work. This does not: a technician opening a
-// finished job's SMS link must get a calm read-only summary, not an empty screen. What is
+// ListForTechnician filters more narrowly: active work (ASSIGNED through AWAITING_COMPLETION) plus
+// anything COMPLETED today, so a technician can still reach a job's address, notes and photos when
+// the customer rings back an hour later — it does NOT drop off the moment it completes. This
+// reads more broadly still: ANY state, including a job completed days ago, cancelled, or failed, so
+// a technician opening an old SMS link gets a calm read-only summary, not an empty screen. What is
 // actionable is decided by AllowedActions, which will be empty for a terminal booking — the
 // visibility and the permission are separate questions, and conflating them is what produces a
 // page that looks broken.
