@@ -272,15 +272,15 @@ func (service *Service) PositionForTechnician(ctx context.Context, technicianID 
 
 // CashDeposit is one clearing: money that left the technician's custody and when.
 //
-// ReceivedByName rides along for the day the schema gains a receiving-admin actor; today
-// ledger_entries records only the depositing technician (RecordDeposit/DepositOnBehalf both
-// write TechnicianID as the person handing the cash in, never who accepted it at the counter),
-// so this is always empty rather than invented from a column that does not exist.
+// There is no ReceivedByName field: ledger_entries records no actor at all — RecordDeposit and
+// DepositOnBehalf both write TechnicianID as the person handing the cash in, never who accepted
+// it at the counter. A field nothing writes would ship as always-blank, worse than absent,
+// because the next person renders a receiver row that never changes. Add it back only once the
+// schema has a real column to read it from.
 type CashDeposit struct {
-	BookingID      uuid.UUID
-	AmountPaise    money.Money
-	DepositedAt    time.Time
-	ReceivedByName string
+	BookingID   uuid.UUID
+	AmountPaise money.Money
+	DepositedAt time.Time
 }
 
 // depositHistoryLimit caps the technician's clearing log. Ten covers "did this morning's handover

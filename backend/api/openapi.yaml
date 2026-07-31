@@ -2312,8 +2312,6 @@ components:
         deposited_at:
           format: date-time
           type: string
-        received_by_name:
-          type: string
       type: object
     CashPositionResponse:
       additionalProperties: false

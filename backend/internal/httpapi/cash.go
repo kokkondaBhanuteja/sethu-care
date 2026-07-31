@@ -43,10 +43,9 @@ func (handler *CashHandler) RegisterHuma(api huma.API) {
 }
 
 type cashDepositResponse struct {
-	BookingID      string    `json:"booking_id"`
-	Amount         string    `json:"amount"`
-	DepositedAt    time.Time `json:"deposited_at"`
-	ReceivedByName string    `json:"received_by_name,omitempty"`
+	BookingID   string    `json:"booking_id"`
+	Amount      string    `json:"amount"`
+	DepositedAt time.Time `json:"deposited_at"`
 }
 
 type myCashOutput struct {
@@ -83,10 +82,9 @@ func (handler *CashHandler) myCash(ctx context.Context, _ *struct{}) (*myCashOut
 	out.Body.RecentDeposits = make([]cashDepositResponse, len(deposits))
 	for index, deposit := range deposits {
 		out.Body.RecentDeposits[index] = cashDepositResponse{
-			BookingID:      deposit.BookingID.String(),
-			Amount:         deposit.AmountPaise.Rupees(),
-			DepositedAt:    deposit.DepositedAt,
-			ReceivedByName: deposit.ReceivedByName,
+			BookingID:   deposit.BookingID.String(),
+			Amount:      deposit.AmountPaise.Rupees(),
+			DepositedAt: deposit.DepositedAt,
 		}
 	}
 	return out, nil
