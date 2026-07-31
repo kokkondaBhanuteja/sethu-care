@@ -73,9 +73,23 @@ function ToasterRow({ toast, dismiss, dismissLabel }: ToasterRowProps) {
   }, [dismiss, toast.id, toast.durationMs]);
 
   return (
-    <div role="status" className={cn(toastVariants({ tone: toast.tone }), "max-w-sm")}>
-      {ToneIcon ? <ToneIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> : null}
-      <div className="min-w-0 flex-1 text-sm">
+    <div
+      role="status"
+      className={cn(
+        // toastVariants supplies only the tone-to-colour mapping this row shares with Toast.tsx
+        // (border-*-border / bg-*-bg). Its non-tone base classes (radius/shadow/padding) are
+        // overridden back to what both apps rendered before this promotion — reusing the cva must
+        // not quietly restyle shipped toasts. text-ink below, not toastVariants' tone-tinted
+        // text-*-fg, is the same parity call: both apps' icon and title were always neutral ink,
+        // never tone-coloured.
+        toastVariants({ tone: toast.tone }),
+        "max-w-sm rounded-card p-3 shadow-lifted",
+      )}
+    >
+      {ToneIcon ? (
+        <ToneIcon className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden="true" />
+      ) : null}
+      <div className="min-w-0 flex-1 text-sm text-ink">
         {toast.title}
         {toast.description ? <div className="mt-0.5 opacity-80">{toast.description}</div> : null}
       </div>

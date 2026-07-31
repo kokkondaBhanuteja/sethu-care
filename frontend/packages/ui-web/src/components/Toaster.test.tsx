@@ -78,4 +78,17 @@ describe("Toaster", () => {
     const { container } = renderToaster();
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("keeps the icon and title in text-ink, tinting only the border and background by tone", () => {
+    // Fails on a revert that lets toastVariants' tone-tinted `text-{tone}-fg` leak onto the icon
+    // or title, which is exactly what shipped here undetected the first time: both apps' original
+    // Toaster always rendered these in neutral ink, never tone-coloured.
+    const { container } = renderToaster();
+    act(() => {
+      queueToast({ title: "Payment failed", tone: "danger", durationMs: 0 });
+    });
+    const icon = container.querySelector("svg");
+    expect(icon).toHaveClass("text-ink");
+    expect(screen.getByText("Payment failed")).toHaveClass("text-ink");
+  });
 });

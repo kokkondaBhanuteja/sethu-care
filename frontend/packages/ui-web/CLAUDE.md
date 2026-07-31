@@ -29,9 +29,20 @@ it, so there is exactly one place tone-to-colour mapping lives.
 Both stay props-only for text, the same rule every component here follows: `Toaster`'s
 `dismissLabel` is a required prop, and `QueuedToast.title`/`description` are `ReactNode` — the
 calling app resolves an `ApiErrorCode` to translated text (via `@sethu/i18n`'s non-hook
-`translate()`) before calling `queueToast()`, since that resolution cannot happen inside this
-package. `bottomOffsetRem` is also a required prop, not a constant: apps/customer sits its action bar
-lower (`5`) than apps/provider (`1`), and that is a positioning concern each app owns, not this one.
+`translate()`, a WRITE-time resolution — see that package's own CLAUDE.md for the render-time
+alternative considered and not taken) before calling `queueToast()`, since that resolution cannot
+happen inside this package. `bottomOffsetRem` is also a required prop, not a constant: apps/customer
+sits its action bar lower (`5`) than apps/provider (`1`), and that is a positioning concern each app
+owns, not this one.
+
+`ToasterRow` reuses `toastVariants({ tone })` for the border/background tone mapping ONLY — its
+non-tone base classes (`rounded-lg`/`shadow-overlay`/`p-4`) are overridden back to
+`rounded-card`/`shadow-lifted`/`p-3`, and the icon/title carry an explicit `text-ink` rather than
+`toastVariants`' tone-tinted `text-*-fg`. Both apps' original toasts always rendered in neutral ink
+at that radius/shadow/padding; reusing the cva for its one genuinely shared piece (tone colour) must
+not silently restyle two shipped apps for the rest of it. If tone-tinted text or the tighter radius
+is ever wanted, that is a deliberate design change to propose on its own, not a side effect of this
+promotion.
 
 `Sheet`'s `SheetContent` takes an `enableDragDismiss` prop (native bottom-sheet gesture: drag a grab
 handle down past a threshold to dismiss, honouring `prefers-reduced-motion` via the `motion-reduce:`
