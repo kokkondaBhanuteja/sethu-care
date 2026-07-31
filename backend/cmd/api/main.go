@@ -166,6 +166,10 @@ func run() error {
 	// The outbox consumers (auto-search, dual-OTP, billing, credits, notifications, ratings) are
 	// wired in one place — internal/app — so this composition root stays thin as they multiply.
 	dispatcher := outbox.NewDispatcher()
+	// jobLinkService is NOT wired into ConsumerDeps any more — nothing mints a new job link (see
+	// ConsumerDeps's own comment on internal/app/consumers.go). It is still built and passed to
+	// httpapi.WithJobLinks below: links already sent before this change must keep resolving through
+	// the /jobs/link and /j/:token routes.
 	jobLinkService := joblink.NewService(pool, settings.JobLinkTTL)
 
 	app.RegisterConsumers(dispatcher, app.ConsumerDeps{
@@ -180,9 +184,6 @@ func run() error {
 		Logger:        logger,
 
 		Push: pushService,
-
-		JobLinks:       jobLinkService,
-		JobLinkBaseURL: settings.JobLinkBaseURL,
 	})
 	worker := outbox.NewWorker(pool, dispatcher, outbox.WithLogger(logger))
 

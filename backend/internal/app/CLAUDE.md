@@ -10,13 +10,25 @@ The ASSEMBLY layer. Holds the composition wiring that would otherwise bloat `cmd
 none.
 
 ## Allowed Dependencies
-Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `verification`, `joblink`, plus `outbox`, `money`. It is explicitly EXEMPT from depguard `cores-must-not-import-consumers` (it is the assembly layer, not a core).
+Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `verification`, plus `outbox`, `money`. It is explicitly EXEMPT from depguard `cores-must-not-import-consumers` (it is the assembly layer, not a core). It does NOT import `joblink` any more — see below.
 
 ## Forbidden Dependencies
 - Must NOT import `httpapi` (transport wires itself; assembly wires consumers).
 
 ## Contains
-- `ConsumerDeps{Notifications, Ops, Verification, Ledger, Identity, Alert, FailedCredit, DevEchoOTP, Logger, Push, JobLinks, JobLinkBaseURL}`. `Push` is optional — nil sends no notification, which is what the test harnesses and the spec generator want. `JobLinks`/`JobLinkBaseURL` are also optional; they are RETAINED as the ops break-glass for a broken handset (the `/j/:token` route), not used by the routine assignment path any more.
+- `ConsumerDeps{Notifications, Ops, Verification, Ledger, Identity, Alert, FailedCredit, DevEchoOTP, Logger, Push}`. `Push` is optional — nil sends no notification, which is what the test harnesses and the spec generator want.
+- **`JobLinks`/`JobLinkBaseURL` were REMOVED, not retained.** They used to carry `internal/joblink`'s
+  service into this struct as a documented "ops break-glass" — but `joblink.Service.IssueIfAbsent`'s
+  ONE caller was the assignment consumer `Push` replaced, and nothing else ever called it through
+  this wiring: the fields were assigned in `cmd/api/main.go` and never read by `RegisterConsumers`.
+  Ops ruling: do NOT build a new link-issuing endpoint to fill that gap — the honest fallback for a
+  technician with a dead handset is ops REASSIGNING the job (dispatch already supports this), not
+  minting a credential to work from a colleague's phone. `internal/joblink`, the `/jobs/link`
+  endpoint, its auth middleware path, and the `/j/:token` route are all still fully wired (via
+  `cmd/api/main.go`'s own `jobLinkService` variable and `httpapi.WithJobLinks`, entirely outside
+  `ConsumerDeps` now) — links already sent before this change keep resolving. See
+  `docs/superpowers/specs/2026-07-31-provider-app-slice-2-design.md` §1 and
+  `apps/provider/src/features/job/CLAUDE.md`.
 - `RegisterConsumers(dispatcher, deps)` — subscribes:
   - `SubscribeAll` → `outbox.LoggingHandler` (trace every event).
   - `SubscribeAll` → `Notifications.Notify` for `booking` aggregates (customer voice).

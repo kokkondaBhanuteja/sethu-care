@@ -89,12 +89,12 @@ type Config struct {
 	DispatchBatchSize      int64
 	DispatchCandidateLimit int64
 
-	// The technician's per-job SMS link. BaseURL is the origin the job page is served from; TTL is
-	// a hygiene backstop on the credential, NOT its validity rule — a link stops working when the
-	// job is reassigned away, which is decided at resolve time, not by a clock. Now an ops
-	// BREAK-GLASS, not the routine assignment path — see FCMProjectID below.
-	JobLinkBaseURL string
-	JobLinkTTL     time.Duration
+	// JobLinkTTL is a hygiene backstop on the technician's per-job link credential, NOT its
+	// validity rule — a link stops working when the job is reassigned away, which is decided at
+	// resolve time, not by a clock. Existing links keep resolving through it; nothing mints a new
+	// one any more (see internal/app/consumers.go's ConsumerDeps comment) — the base-URL setting
+	// that used to sit here (`SETHU_JOB_LINK_BASE_URL`) had no reader left and was removed.
+	JobLinkTTL time.Duration
 
 	// FCMProjectID is the Firebase project push sends through. EMPTY DISABLES PUSH — the NoopSender
 	// runs instead, so every environment without credentials still boots and dispatches.
@@ -173,8 +173,7 @@ func Load() (Config, error) {
 		DispatchBatchSize:      intEnv("SETHU_DISPATCH_BATCH", 50),
 		DispatchCandidateLimit: intEnv("SETHU_DISPATCH_CANDIDATES", 5),
 
-		JobLinkBaseURL: stringEnv("SETHU_JOB_LINK_BASE_URL", "https://sethucare.in"),
-		JobLinkTTL:     jobLinkTTL,
+		JobLinkTTL: jobLinkTTL,
 
 		FCMProjectID: os.Getenv("SETHU_FCM_PROJECT_ID"),
 	}

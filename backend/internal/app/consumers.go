@@ -14,7 +14,6 @@ import (
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
-	"github.com/kokkondaBhanuteja/sethu-care/internal/joblink"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
@@ -42,14 +41,18 @@ type ConsumerDeps struct {
 	// they learn a job exists. Optional: without it, assignment notifies nobody, which is what
 	// tests and the spec generator want.
 	Push *push.Service
-
-	// JobLinks issues the technician's per-job SMS credential. Retained as an ops BREAK-GLASS for
-	// a broken handset — it is no longer used on the routine assignment path (see Push above).
-	// Optional: without it, the break-glass path simply sends no link.
-	JobLinks *joblink.Service
-	// JobLinkBaseURL is the origin the job page is served from, e.g. https://sethucare.in.
-	JobLinkBaseURL string
 }
+
+// NOTE ON `internal/joblink`: this struct used to also carry `JobLinks *joblink.Service` and
+// `JobLinkBaseURL string` for an ops break-glass link this consumer set never actually issued —
+// `joblink.Service.IssueIfAbsent`'s one caller was the assignment consumer Push replaced above, and
+// nothing else in this codebase ever called it. Both fields were removed rather than wired to a
+// real caller: the honest fallback for a technician with a dead handset is ops REASSIGNING the job
+// (dispatch already supports this), not minting a link to work from a colleague's phone. Links
+// already sent before this change keep resolving — `internal/joblink`, the `/jobs/link` endpoint,
+// its auth middleware path, and the `/j/:token` route are all retained unchanged; see that
+// package's own doc comment and `docs/superpowers/specs/2026-07-31-provider-app-slice-2-design.md`
+// §1.
 
 // RegisterConsumers wires every outbox consumer onto the dispatcher. This is THE list of
 // event reactions — auto-search, dual-OTP issuance, billing, credits, notifications, ratings —

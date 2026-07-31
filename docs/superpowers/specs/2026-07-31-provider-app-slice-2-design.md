@@ -75,9 +75,17 @@ before a route change can have its token resolved *after* it. A job token attach
 `onUnauthorized` fires, and the technician is signed out by an unrelated navigation. Deleting the second
 credential deletes the race.
 
-`internal/joblink` and the `/j/:token` route **stay in the codebase** as an ops-initiated break-glass for
-a broken handset — but they are not part of the routine flow, nothing depends on them, and the app never
-sniffs the path to choose a credential.
+`internal/joblink` and the `/j/:token` route **stay in the codebase**, but not as a break-glass anyone
+can still reach for: **nothing mints a new job link any more.** `joblink.Service.IssueIfAbsent`'s one
+caller was the assignment consumer this section's push notification replaced (§2); once that consumer
+was swapped, `ConsumerDeps.JobLinks`/`JobLinkBaseURL` (the wiring that would have let something call
+it) were dead code — assigned in `cmd/api/main.go`, read by nothing — and have since been removed. A
+technician whose handset is broken or lost gets no fresh `/j/:token` link from anywhere in this system;
+**the actual fallback is ops reassigning the job to a different technician**, which `providerops`
+already supports and does not require inventing a link-issuing endpoint for. What DOES stay working:
+links already sent before this change keep resolving — the package, the `/jobs/link` endpoint, its auth
+middleware path, and the `/j/:token` route are all untouched, so nothing in the wild breaks. The app
+never sniffs the path to choose a credential either way.
 
 **A second reason to retire it:** a link opened by the wrong technician (forwarded, misdirected) does not
 merely fail — it performs every action *as the technician it was minted for*, and the audit trail
@@ -208,7 +216,7 @@ permanent 56px strip spent on two screens they open once a day is the wrong trad
 | `/jobs/:bookingId` | The job — the existing `JobBody`, `OtpSheet` and photo upload, unchanged. |
 | `/account` | Availability, cash owed and its clearing log, language, sign out, build stamp. |
 | `/notifications-required` | The blocking state when push permission is missing (§2). |
-| `/j/:token` | Retained as an ops break-glass; not part of the routine flow. |
+| `/j/:token` | Kept only so links already sent keep resolving; not part of the routine flow, and nothing mints a new one — see §1. |
 
 **Availability lives in the app bar, not buried in Account.** It is the control that decides whether
 work arrives at all; a technician who cannot see at a glance that they are offline is a technician

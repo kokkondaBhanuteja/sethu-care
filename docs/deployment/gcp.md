@@ -50,9 +50,9 @@ file.
   | `partner.sethucare.in` | Firebase Hosting | Provider app |
   | `ops.sethucare.in` | Firebase Hosting | Admin console |
 
-  **`SETHU_JOB_LINK_BASE_URL` (§5) must match wherever the provider app actually serves `/j/:token` —
-  today that is `partner.sethucare.in`, not the apex domain its current default (`https://sethucare.in`,
-  a slice-1 leftover from when the provider app WAS the apex) implies.** Set it explicitly.
+  There is no `SETHU_JOB_LINK_BASE_URL` to set any more — nothing mints a new job link (see §5), so
+  the setting had no reader left and was removed. `partner.sethucare.in` still needs its `/j/*` SPA
+  fallback regardless, so links sent before that change keep resolving.
 
 ---
 
@@ -181,7 +181,6 @@ DATABASE_URL: "user=sethu password=<PASSWORD> dbname=sethu host=/cloudsql/<PROJE
 JWT_SECRET: "<A REAL SECRET — NEVER THE DEV DEFAULT>"
 SETHU_DISPATCH_ENABLED: "false"
 SETHU_FCM_PROJECT_ID: "<YOUR FIREBASE PROJECT ID>"
-SETHU_JOB_LINK_BASE_URL: "https://partner.sethucare.in"
 ```
 
 ```bash
@@ -213,7 +212,6 @@ DATABASE_URL: "user=sethu password=<PASSWORD> dbname=sethu host=/cloudsql/<PROJE
 JWT_SECRET: "<SAME SECRET AS sethu-api>"
 SETHU_DISPATCH_ENABLED: "true" # ← the flip
 SETHU_FCM_PROJECT_ID: "<YOUR FIREBASE PROJECT ID>"
-# No SETHU_JOB_LINK_BASE_URL here — this service never handles a job-link request.
 ```
 
 ```bash
@@ -296,8 +294,7 @@ optional — empty means "this feature is off", not "boot fails"):
 | `SETHU_DISPATCH_ENABLED` | both, **opposite values** | defaults `true` | `false` on `sethu-api`, `true` on `sethu-dispatch-worker` — this is the entire two-service split |
 | `SETHU_DISPATCH_INTERVAL` / `_TIMEOUT` / `_BATCH` / `_CANDIDATES` | optional | sane defaults (5s / 10m / 50 / 5) | Worker only, functionally |
 | `SETHU_FCM_PROJECT_ID` | both | **push disabled** — `NoopSender` runs, drops every send, logs loudly | The Firebase project id (§6) |
-| `SETHU_JOB_LINK_BASE_URL` | both | defaults `https://sethucare.in` | Must match the provider app's real host — see §0 |
-| `SETHU_JOB_LINK_TTL` | optional | defaults 7 days | Hygiene backstop only, not the link's real validity rule |
+| `SETHU_JOB_LINK_TTL` | optional | defaults 7 days | Hygiene backstop only, not the link's real validity rule — nothing mints a new link any more, only existing ones resolve |
 | `SETHU_DEV_OTP` | **must be unset/false in production** | off | Echoes OTP codes in the HTTP response — dev only |
 | `SETHU_DEMO_PHONE` / `SETHU_DEMO_OTP` | optional | disabled | App Store review bypass for one reserved number — never a real user's phone |
 | `SETHU_CANCEL_WINDOW` | optional | defaults 1 minute | |

@@ -45,8 +45,10 @@ func (sender *recordingSender) Send(_ context.Context, token string, notificatio
 }
 
 // An auto-assigned booking notifies its technician by PUSH — the SMS + job-link path this
-// replaced is untouched (deps.JobLinks is left nil here on purpose): if the assignment consumer
-// had not actually been swapped, nothing at all would fire and sender.sends would stay empty.
+// replaced is untouched: ConsumerDeps no longer even carries a JobLinks field (nothing mints a new
+// job link any more, see that struct's own comment), so there is nothing left to leave nil here. If
+// the assignment consumer had not actually been swapped, nothing at all would fire and
+// sender.sends would stay empty.
 func TestBookingAssignedNotifiesTechnicianByPush(t *testing.T) {
 	pool := storagetest.NewPool(t, migrationsDir)
 	ctx := context.Background()

@@ -12,8 +12,14 @@ inferred from the URL:
 - **`/jobs/:bookingId`** (`PROVIDER_ROUTES.jobPattern`, session) — a signed-in technician opens this
   from Today. `pages/JobPage.tsx` reads `bookingId` from its own `useParams()` and renders
   `<JobScreen credential={{ mode: "session", bookingId }} />`.
-- **`/j/:token`** (`PROVIDER_ROUTES.jobLink`, break-glass) — an ops SMS link for a technician whose
-  handset cannot sign in. `App.tsx`'s own route element for this path reads `token` from ITS
+- **`/j/:token`** (`PROVIDER_ROUTES.jobLink`) — resolves a slice-1 per-job SMS link. **Nothing mints a
+  new one any more**: the backend's `joblink.Service.IssueIfAbsent` had exactly one caller (the
+  assignment consumer this app's push notification gate replaced), and once that consumer was
+  swapped the wiring that would have let anything else call it (`ConsumerDeps.JobLinks`) was dead
+  code, since removed — see `backend/internal/app/CLAUDE.md`. This route is kept ONLY so a link
+  already sent before that change keeps resolving through rollout; the real fallback for a
+  technician whose handset cannot sign in is ops reassigning the job to someone else, not a fresh
+  break-glass link. `App.tsx`'s own route element for this path reads `token` from ITS
   `useParams()` and renders `<JobScreen credential={{ mode: "jobToken", token }} />`.
 
 `JobScreen`'s `credential` prop (`JobScreenCredential`, in `JobScreen.tsx`) is the ONE place this
@@ -35,7 +41,7 @@ session route in this app.
 | `job.api.ts`             | **The only data boundary**, in either mode. Break-glass functions (`fetchJob`, `applyJobAction`, `uploadWorkPhoto`) take a job token and attach it themselves; session functions (`fetchJobForSession`, `applySessionJobAction`, `uploadSessionWorkPhoto`) take no token at all. |
 | `job.api.map.ts`         | Pure mappers — `toJobFromLink` (`JobResponse`, break-glass), `toJobFromBooking` (`BookingResponse`, session). Both converge on the same `TechnicianJob`. |
 | `job.api.map.test.ts`    | Every mapping rule, both mappers — including the "actions come only from `allowed_actions`" rule and the session mapper's customer-contact mapping, now fixed (below). |
-| `job.api.test.ts`        | Pins BOTH credential shapes against the real `configureApiClient` interceptor: the break-glass suite (unchanged since the interceptor fix) plus the Task 13 mirror suite proving the session functions carry the session token and set no header of their own. |
+| `job.api.test.ts`        | Pins BOTH credential shapes against the real `configureApiClient` interceptor: the break-glass suite (unchanged since the interceptor fix) plus the Task 13 mirror suite proving the session functions carry the session token and set no header of their own — plus a third suite (IMPORTANT-4) proving a break-glass call's 401 does NOT invoke `onUnauthorized`, while a session call's still does. |
 | `useJob.ts`              | The query, the two mutations (act, upload), and the OTP sheet's own state — every credential-mode branch lives here, factored out of `JobScreen.tsx` to keep that component render-only and under this app's `.tsx` ≤ 150-line cap. Exports `JobScreenCredential` (re-exported from `JobScreen.tsx` for its own prop type). |
 | `JobScreen.tsx`          | Render-only: the four states (invalid credential, loading, error, loaded), the camera input, the OTP sheet. Takes `credential` as a prop and calls `useJob(credential)`; renders CONTENT ONLY, no outer shell. |
 | `JobBody.tsx`            | The page body — props only |

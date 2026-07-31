@@ -86,8 +86,12 @@ self-authenticating; Task 13's session route is the same rule applied in the OTH
 calls set no header of their own, so only the global interceptor's session token can ever
 authenticate them.
 
-The one deliberate exception to `getToken` itself is `/j/:token` (`PROVIDER_ROUTES.jobLink`),
-retained as an ops break-glass for a broken handset. `getToken` STILL never returns this value and
+The one deliberate exception to `getToken` itself is `/j/:token` (`PROVIDER_ROUTES.jobLink`), kept so
+a link already sent before the push cutover keeps resolving — nothing mints a NEW one any more (the
+backend wiring that would let anything issue one was dead code and has been removed; see
+`backend/internal/app/CLAUDE.md` and `src/features/job/CLAUDE.md`). The real fallback for a
+technician with a dead handset is ops reassigning the job, not a fresh link. `getToken` STILL never
+returns this value and
 never inspects the URL — `App.tsx`'s `JobLinkRoute` reads the token via react-router's
 `useParams()` (the param for the route IT is mounted on) and passes it to `JobScreen` as an explicit
 `{ mode: "jobToken", token }` credential; `features/job/job.api.ts` attaches it as EACH call's own
