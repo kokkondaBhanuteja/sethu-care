@@ -318,32 +318,42 @@ INSERT INTO service_areas (pincode, city) VALUES
   ('560025', 'Bengaluru'),
   ('560100', 'Bengaluru')
 ON CONFLICT (pincode) DO NOTHING;
-
 -- ---------------------------------------------------------------------------
 -- What each service includes, in all three languages.
 --
--- Per SERVICE, not per variant: variants are size and quantity, and the standard of work does not
--- change because someone booked a bigger unit. Written in en/hi/te together because these bullets are
--- the promise a customer decides on, and hitting four lines of English at the moment of commitment
--- tells a Telugu reader the guarantee is not really for them.
+-- PER SERVICE, not per variant: variants are size and quantity, and the standard of work does not
+-- change because someone booked a bigger unit. The bullets are deliberately service-specific — a
+-- customer comparing two services has to be able to see a difference, and a list that reads the same
+-- everywhere teaches them it is boilerplate and to stop reading it.
 --
--- Services without a bespoke list keep the default '[]' and the screen simply shows no section, rather
--- than showing a generic promise the service may not actually make.
+-- Written in en/hi/te together because these are the promise a customer decides on. Hitting four lines
+-- of English at the moment of commitment tells a Telugu reader the guarantee is not really for them.
+--
+-- NOTE FOR REVIEW: the hi/te here are a first pass and want a native speaker's eye before launch, like
+-- the `live` namespace. The mechanism does not depend on them — a missing locale falls back to English.
+--
+-- Safety lines are not decoration: the gas-stove and geyser entries name the leak and pressure checks
+-- explicitly, because those are the two services where skipping one is dangerous rather than shoddy.
 -- ---------------------------------------------------------------------------
-UPDATE services SET inclusions = '[
-  {"en":"Full diagnosis and inspection before any work","hi":"काम शुरू करने से पहले पूरी जाँच और निरीक्षण","te":"పని ప్రారంభించే ముందు పూర్తి తనిఖీ మరియు పరిశీలన"},
-  {"en":"Indoor and outdoor unit deep clean","hi":"इनडोर और आउटडोर यूनिट की गहरी सफाई","te":"ఇండోర్ మరియు అవుట్‌డోర్ యూనిట్ లోతైన శుభ్రత"},
-  {"en":"Gas pressure check and drainage flush","hi":"गैस प्रेशर जाँच और ड्रेनेज फ्लश","te":"గ్యాస్ ప్రెషర్ తనిఖీ మరియు డ్రైనేజీ ఫ్లష్"},
-  {"en":"30-day service warranty","hi":"30 दिन की सर्विस वारंटी","te":"30 రోజుల సర్వీస్ వారంటీ"}
-]'::jsonb
-WHERE slug LIKE '%ac%';
-
-UPDATE services SET inclusions = '[
-  {"en":"Leak diagnosis across taps, joints and pipes","hi":"नल, जोड़ और पाइप में रिसाव की जाँच","te":"కుళాయిలు, జాయింట్లు మరియు పైపులలో లీక్ నిర్ధారణ"},
-  {"en":"Standard washers and sealants included","hi":"सामान्य वॉशर और सीलेंट शामिल","te":"సాధారణ వాషర్లు మరియు సీలెంట్లు కలిపి"},
-  {"en":"Work area cleaned before we leave","hi":"जाने से पहले काम की जगह साफ","te":"వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"},
-  {"en":"30-day service warranty","hi":"30 दिन की सर्विस वारंटी","te":"30 రోజుల సర్వీస్ వారంటీ"}
-]'::jsonb
-WHERE slug LIKE '%plumb%' OR slug LIKE '%tap%';
+UPDATE services s
+   SET inclusions = v.bullets
+  FROM (VALUES
+    ('ac-repair', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Indoor and outdoor unit deep clean", "hi": "इनडोर और आउटडोर यूनिट की गहरी सफाई", "te": "ఇండోర్ మరియు అవుట్‌డోర్ యూనిట్ లోతైన శుభ్రత"}, {"en": "Gas pressure check and drainage flush", "hi": "गैस प्रेशर जाँच और ड्रेनेज फ्लश", "te": "గ్యాస్ ప్రెషర్ తనిఖీ మరియు డ్రైనేజీ ఫ్లష్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('electrical', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Switches, sockets and fixture wiring checked", "hi": "स्विच, सॉकेट और फिटिंग की वायरिंग जाँच", "te": "స్విచ్‌లు, సాకెట్లు మరియు ఫిక్చర్ వైరింగ్ తనిఖీ"}, {"en": "Earthing and load safety check", "hi": "अर्थिंग और लोड सुरक्षा जाँच", "te": "ఎర్తింగ్ మరియు లోడ్ భద్రత తనిఖీ"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
+    ('plumbing', '[{"en": "Leak diagnosis across taps, joints and pipes", "hi": "नल, जोड़ और पाइप में रिसाव की जाँच", "te": "కుళాయిలు, జాయింట్లు మరియు పైపులలో లీక్ నిర్ధారణ"}, {"en": "Standard washers and sealants included", "hi": "सामान्य वॉशर और सीलेंट शामिल", "te": "సాధారణ వాషర్లు మరియు సీలెంట్లు కలిపి"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('air-cooler', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Cooling pads and water tank cleaned", "hi": "कूलिंग पैड और पानी की टंकी की सफाई", "te": "కూలింగ్ ప్యాడ్లు మరియు నీటి ట్యాంక్ శుభ్రత"}, {"en": "Pump and motor performance check", "hi": "पंप और मोटर की जाँच", "te": "పంప్ మరియు మోటార్ పనితీరు తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('ceiling-fan', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Mounting, balancing and blade alignment", "hi": "माउंटिंग, बैलेंसिंग और ब्लेड संरेखण", "te": "మౌంటింగ్, బ్యాలెన్సింగ్ మరియు బ్లేడ్ అమరిక"}, {"en": "Regulator and capacitor check", "hi": "रेगुलेटर और कैपेसिटर की जाँच", "te": "రెగ్యులేటర్ మరియు కెపాసిటర్ తనిఖీ"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
+    ('chimney', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Filters, mesh and oil collector degreased", "hi": "फिल्टर, जाली और ऑयल कलेक्टर की सफाई", "te": "ఫిల్టర్లు, మెష్ మరియు ఆయిల్ కలెక్టర్ శుభ్రత"}, {"en": "Suction and duct airflow check", "hi": "सक्शन और डक्ट एयरफ्लो जाँच", "te": "సక్షన్ మరియు డక్ట్ గాలి ప్రవాహ తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('gas-stove', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Gas leak check on hose and regulator", "hi": "होज़ और रेगुलेटर पर गैस लीक जाँच", "te": "హోస్ మరియు రెగ్యులేటర్‌పై గ్యాస్ లీక్ తనిఖీ"}, {"en": "Burners and ignition cleaned and tested", "hi": "बर्नर और इग्निशन की सफाई और जाँच", "te": "బర్నర్లు మరియు ఇగ్నిషన్ శుభ్రత మరియు పరీక్ష"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
+    ('geyser', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Heating element and thermostat tested", "hi": "हीटिंग एलिमेंट और थर्मोस्टेट की जाँच", "te": "హీటింగ్ ఎలిమెంట్ మరియు థర్మోస్టాట్ పరీక్ష"}, {"en": "Pressure valve and leak safety check", "hi": "प्रेशर वाल्व और रिसाव सुरक्षा जाँच", "te": "ప్రెషర్ వాల్వ్ మరియు లీక్ భద్రత తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('handyman', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Mounting, fixing and minor carpentry", "hi": "माउंटिंग, मरम्मत और छोटी बढ़ईगीरी", "te": "మౌంటింగ్, మరమ్మతు మరియు చిన్న వడ్రంగి పని"}, {"en": "Standard fixings and fasteners included", "hi": "सामान्य फिटिंग और फास्टनर शामिल", "te": "సాధారణ ఫిక్సింగ్‌లు మరియు ఫాస్టెనర్లు కలిపి"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
+    ('inverter', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Battery water, terminals and charge tested", "hi": "बैटरी वॉटर, टर्मिनल और चार्ज की जाँच", "te": "బ్యాటరీ నీరు, టెర్మినల్స్ మరియు ఛార్జ్ పరీక్ష"}, {"en": "Backup load and wiring check", "hi": "बैकअप लोड और वायरिंग जाँच", "te": "బ్యాకప్ లోడ్ మరియు వైరింగ్ తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('microwave', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Heating, turntable and door interlock tested", "hi": "हीटिंग, टर्नटेबल और डोर लॉक की जाँच", "te": "హీటింగ్, టర్న్‌టేబుల్ మరియు డోర్ లాక్ పరీక్ష"}, {"en": "Cavity cleaned and vents cleared", "hi": "कैविटी की सफाई और वेंट साफ", "te": "కేవిటీ శుభ్రత మరియు వెంట్లు క్లియర్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('refrigerator', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Cooling, compressor and gas level checked", "hi": "कूलिंग, कंप्रेसर और गैस स्तर की जाँच", "te": "కూలింగ్, కంప్రెసర్ మరియు గ్యాస్ స్థాయి తనిఖీ"}, {"en": "Door seal and defrost drain cleared", "hi": "डोर सील और डीफ्रॉस्ट ड्रेन साफ", "te": "డోర్ సీల్ మరియు డీఫ్రాస్ట్ డ్రెయిన్ క్లియర్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('tv-install', '[{"en": "Wall survey before drilling", "hi": "ड्रिलिंग से पहले दीवार की जाँच", "te": "డ్రిల్లింగ్‌కు ముందు గోడ పరిశీలన"}, {"en": "Bracket mounting and levelling", "hi": "ब्रैकेट माउंटिंग और लेवलिंग", "te": "బ్రాకెట్ మౌంటింగ్ మరియు లెవలింగ్"}, {"en": "Cable routing and picture setup", "hi": "केबल रूटिंग और पिक्चर सेटअप", "te": "కేబుల్ రూటింగ్ మరియు పిక్చర్ సెటప్"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
+    ('washing-machine', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Drain, inlet and spin cycle tested", "hi": "ड्रेन, इनलेट और स्पिन साइकिल की जाँच", "te": "డ్రెయిన్, ఇన్‌లెట్ మరియు స్పిన్ సైకిల్ పరీక్ష"}, {"en": "Drum and filter cleaned", "hi": "ड्रम और फिल्टर की सफाई", "te": "డ్రమ్ మరియు ఫిల్టర్ శుభ్రత"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('water-purifier', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Filter and RO membrane condition checked", "hi": "फिल्टर और आरओ मेम्ब्रेन की स्थिति जाँच", "te": "ఫిల్టర్ మరియు RO మెంబ్రేన్ స్థితి తనిఖీ"}, {"en": "TDS reading taken before and after", "hi": "पहले और बाद में टीडीएस रीडिंग", "te": "ముందు మరియు తరువాత TDS రీడింగ్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb)
+  ) AS v(slug, bullets)
+ WHERE s.slug = v.slug;
 
 COMMIT;
