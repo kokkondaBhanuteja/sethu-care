@@ -158,6 +158,8 @@ func (handler *AuthHandler) requestOTP(ctx context.Context, input *requestOTPInp
 type verifyRequest struct {
 	Phone string `json:"phone"`
 	Code  string `json:"code"`
+	// Audience is which app is signing in. ABSENT MEANS CUSTOMER — see identity.ParseAudience.
+	Audience string `json:"audience,omitempty" enum:"customer,technician" doc:"Which app is signing in. Absent means customer."`
 }
 
 type verifyResponse struct {
@@ -175,7 +177,11 @@ type verifyOTPOutput struct {
 }
 
 func (handler *AuthHandler) verifyOTP(ctx context.Context, input *verifyOTPInput) (*verifyOTPOutput, error) {
-	user, err := handler.identity.VerifyOTP(ctx, input.Body.Phone, input.Body.Code)
+	audience, err := identity.ParseAudience(input.Body.Audience)
+	if err != nil {
+		return nil, toHumaError(handler.log, &badRequestError{msg: err.Error()})
+	}
+	user, err := handler.identity.VerifyOTP(ctx, input.Body.Phone, input.Body.Code, audience)
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}

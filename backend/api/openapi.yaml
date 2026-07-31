@@ -5489,6 +5489,12 @@ components:
     VerifyRequest:
       additionalProperties: false
       properties:
+        audience:
+          description: Which app is signing in. Absent means customer.
+          enum:
+            - customer
+            - technician
+          type: string
         code:
           type: string
         phone:

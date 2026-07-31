@@ -2482,6 +2482,10 @@ export type VariantResponse = {
 };
 
 export type VerifyRequest = {
+    /**
+     * Which app is signing in. Absent means customer.
+     */
+    audience?: 'customer' | 'technician';
     code?: string;
     phone?: string;
 };

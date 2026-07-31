@@ -142,19 +142,20 @@ func (service *Service) RequestOTP(ctx context.Context, phone string) (string, e
 	return code, nil
 }
 
-// VerifyOTP checks a code and, on success, returns the user — creating a CUSTOMER on first
-// login. Staff (TECHNICIAN, ADMIN) are provisioned ahead of time, so an unknown phone is
-// always a new customer.
-func (service *Service) VerifyOTP(ctx context.Context, phone, code string) (User, error) {
+// VerifyOTP checks a code and, on success, returns the user.
+//
+// The audience decides whether an unknown phone becomes an account. CUSTOMER is find-or-create;
+// TECHNICIAN is find-only, because technicians are provisioned when their application is approved
+// and a self-registered one would be an empty account with no skills, zone or documents.
+func (service *Service) VerifyOTP(ctx context.Context, phone, code string, audience Audience) (User, error) {
 	queries := sqlcgen.New(service.pool)
 
-	// App Review bypass: the reserved number accepts only the fixed code, and returns whatever
-	// user is provisioned for it (its role decides which app the reviewer can exercise).
+	// App Review bypass: the reserved number accepts only the fixed code.
 	if service.isDemo(phone) {
 		if code != service.demoCode {
 			return User{}, ErrOtpInvalid
 		}
-		return service.findOrCreateCustomer(ctx, queries, phone)
+		return service.resolveUser(ctx, queries, phone, audience)
 	}
 
 	challenge, err := queries.GetLiveOtpChallenge(ctx, sqlcgen.GetLiveOtpChallengeParams{
@@ -189,7 +190,41 @@ func (service *Service) VerifyOTP(ctx context.Context, phone, code string) (User
 		return User{}, fmt.Errorf("consuming otp: %w", err)
 	}
 
+	return service.resolveUser(ctx, queries, phone, audience)
+}
+
+// resolveUser applies the audience rule. The demo path routes through here too: gating only the
+// ordinary path would leave account creation open through a second door.
+func (service *Service) resolveUser(ctx context.Context, queries *sqlcgen.Queries, phone string, audience Audience) (User, error) {
+	if audience == AudienceTechnician {
+		return service.findTechnician(ctx, queries, phone)
+	}
 	return service.findOrCreateCustomer(ctx, queries, phone)
+}
+
+// findTechnician resolves an EXISTING technician and writes nothing.
+//
+// Every refusal is ErrOtpInvalid — identical to a wrong code or an expired one. A distinct
+// "not a technician" error would turn this endpoint into an oracle for which numbers are staff.
+func (service *Service) findTechnician(ctx context.Context, queries *sqlcgen.Queries, phone string) (User, error) {
+	row, err := queries.GetUserByPhone(ctx, phone)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrOtpInvalid
+	}
+	if err != nil {
+		return User{}, fmt.Errorf("reading user: %w", err)
+	}
+	if !row.IsActive {
+		return User{}, ErrOtpInvalid
+	}
+	role, err := ParseRole(row.Role)
+	if err != nil {
+		return User{}, err
+	}
+	if role != RoleTechnician {
+		return User{}, ErrOtpInvalid
+	}
+	return User{ID: row.ID, Phone: row.Phone, Role: role, Name: row.Name}, nil
 }
 
 // UserByID reads a user by id, for re-establishing a session from a token that already

@@ -28,7 +28,7 @@ func TestRequestThenVerifyCreatesCustomer(t *testing.T) {
 		t.Errorf("code = %q, want 6 digits", code)
 	}
 
-	user, err := svc.VerifyOTP(ctx, phone, code)
+	user, err := svc.VerifyOTP(ctx, phone, code, identity.AudienceCustomer)
 	if err != nil {
 		t.Fatalf("VerifyOTP: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestVerifyReturnsExistingUserWithTheirRole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RequestOTP: %v", err)
 	}
-	user, err := svc.VerifyOTP(ctx, phone, code)
+	user, err := svc.VerifyOTP(ctx, phone, code, identity.AudienceCustomer)
 	if err != nil {
 		t.Fatalf("VerifyOTP: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestWrongCodeRejectedAndCorrectCodeConsumed(t *testing.T) {
 		t.Fatalf("RequestOTP: %v", err)
 	}
 
-	if _, err := svc.VerifyOTP(ctx, phone, "000000"); !errors.Is(err, identity.ErrOtpInvalid) {
+	if _, err := svc.VerifyOTP(ctx, phone, "000000", identity.AudienceCustomer); !errors.Is(err, identity.ErrOtpInvalid) {
 		// note: a real wrong code (unless it happens to equal the random one) must be invalid
 		if code != "000000" {
 			t.Errorf("wrong code error = %v, want ErrOtpInvalid", err)
@@ -86,11 +86,11 @@ func TestWrongCodeRejectedAndCorrectCodeConsumed(t *testing.T) {
 	}
 
 	// The right code works once...
-	if _, err := svc.VerifyOTP(ctx, phone, code); err != nil {
+	if _, err := svc.VerifyOTP(ctx, phone, code, identity.AudienceCustomer); err != nil {
 		t.Fatalf("correct code failed: %v", err)
 	}
 	// ...and never again — it was consumed.
-	if _, err := svc.VerifyOTP(ctx, phone, code); !errors.Is(err, identity.ErrOtpInvalid) {
+	if _, err := svc.VerifyOTP(ctx, phone, code, identity.AudienceCustomer); !errors.Is(err, identity.ErrOtpInvalid) {
 		t.Errorf("replayed code error = %v, want ErrOtpInvalid — a consumed code must not work twice", err)
 	}
 }
@@ -112,13 +112,13 @@ func TestAttemptsAreCapped(t *testing.T) {
 		wrong = "222222"
 	}
 	for range 5 {
-		if _, err := svc.VerifyOTP(ctx, phone, wrong); !errors.Is(err, identity.ErrOtpInvalid) {
+		if _, err := svc.VerifyOTP(ctx, phone, wrong, identity.AudienceCustomer); !errors.Is(err, identity.ErrOtpInvalid) {
 			t.Fatalf("expected ErrOtpInvalid during guessing, got %v", err)
 		}
 	}
 
 	// Now even the CORRECT code is refused — the challenge is burned.
-	if _, err := svc.VerifyOTP(ctx, phone, code); !errors.Is(err, identity.ErrOtpTooManyAttempts) {
+	if _, err := svc.VerifyOTP(ctx, phone, code, identity.AudienceCustomer); !errors.Is(err, identity.ErrOtpTooManyAttempts) {
 		t.Errorf("after the cap, error = %v, want ErrOtpTooManyAttempts", err)
 	}
 }
@@ -177,10 +177,10 @@ func TestDemoAccountBypassesOTP(t *testing.T) {
 	if err != nil || code != demoCode {
 		t.Fatalf("RequestOTP demo = (%q, %v), want (%q, nil)", code, err, demoCode)
 	}
-	if _, err := service.VerifyOTP(ctx, demoPhone, "111111"); !errors.Is(err, identity.ErrOtpInvalid) {
+	if _, err := service.VerifyOTP(ctx, demoPhone, "111111", identity.AudienceTechnician); !errors.Is(err, identity.ErrOtpInvalid) {
 		t.Errorf("wrong demo code err = %v, want ErrOtpInvalid", err)
 	}
-	user, err := service.VerifyOTP(ctx, demoPhone, demoCode)
+	user, err := service.VerifyOTP(ctx, demoPhone, demoCode, identity.AudienceTechnician)
 	if err != nil {
 		t.Fatalf("VerifyOTP demo: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestDemoAccountBypassesOTP(t *testing.T) {
 		t.Errorf("demo user role = %s, want TECHNICIAN", user.Role)
 	}
 	// A non-demo phone is unaffected — no live challenge, so invalid.
-	if _, err := service.VerifyOTP(ctx, "+919111111111", demoCode); !errors.Is(err, identity.ErrOtpInvalid) {
+	if _, err := service.VerifyOTP(ctx, "+919111111111", demoCode, identity.AudienceCustomer); !errors.Is(err, identity.ErrOtpInvalid) {
 		t.Errorf("non-demo verify err = %v, want ErrOtpInvalid", err)
 	}
 }

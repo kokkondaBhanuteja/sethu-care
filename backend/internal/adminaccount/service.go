@@ -341,7 +341,7 @@ func (service *Service) VerifyOTP(ctx context.Context, challengeID uuid.UUID, co
 		}
 	}
 
-	verifiedUser, verifyErr := service.identity.VerifyOTP(ctx, accountRow.Phone, code)
+	verifiedUser, verifyErr := service.identity.VerifyOTP(ctx, accountRow.Phone, code, identity.AudienceCustomer)
 	if verifyErr != nil {
 		if errors.Is(verifyErr, identity.ErrOtpInvalid) || errors.Is(verifyErr, identity.ErrOtpTooManyAttempts) {
 			return Account{}, service.recordOtpFailure(ctx, challengeID, verifyErr)
