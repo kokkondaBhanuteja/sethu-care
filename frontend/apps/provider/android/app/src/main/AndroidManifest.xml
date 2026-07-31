@@ -38,4 +38,19 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- @capacitor/geolocation (docs/superpowers/specs §6): foreground-only, while the technician is
+         ONLINE. Neither permission is declared by the plugin's own manifest (it ships an empty one —
+         node_modules/@capacitor/geolocation/android/src/main/AndroidManifest.xml) so the app must ask
+         for it. COARSE is requested alongside FINE because Android lets a user grant only the coarse
+         variant from the system dialog; the plugin degrades to that automatically. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- @capacitor/push-notifications: Android 13 (API 33) made showing a notification a runtime
+         permission (POST_NOTIFICATIONS) — targetSdkVersion here is 35, so PushNotifications.
+         requestPermissions() has nothing to request without this declaration, and the OS prompt never
+         appears. This is the manifest half of the "notification permission is a HARD REQUIREMENT"
+         rule (spec §2) — the actual push delivery still needs the Firebase/APNs config in Step 5. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
