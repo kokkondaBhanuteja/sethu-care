@@ -222,6 +222,15 @@ type CustomerAdminState struct {
 	Version    int64
 }
 
+type DeviceToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Platform   string
+	Token      string
+	CreatedAt  pgtype.Timestamptz
+	LastSeenAt pgtype.Timestamptz
+}
+
 type JobLink struct {
 	ID           uuid.UUID
 	BookingID    uuid.UUID

@@ -44,6 +44,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/outbox"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
@@ -137,6 +138,10 @@ func run() error {
 	ledgerService := ledger.NewService(pool)
 	reviewService := reviews.NewService(pool)
 	rescueService := rescue.New(pool, bookingService, ledgerService, auditService)
+
+	// FCM credentials arrive last in this slice, so push runs on NoopSender (drops rather than
+	// errors) until they are configured — the registry itself (register/unregister) works today.
+	pushService := push.NewService(pool, push.NoopSender{})
 
 	// OTP delivery: real SMS via MSG91 when configured, otherwise the code is only logged (dev).
 	// The same sender carries both login codes and job start/completion codes.
@@ -252,6 +257,7 @@ func run() error {
 		rescueService:       rescueService,
 		providerService:     providerService,
 		customerService:     customerService,
+		pushService:         pushService,
 		signer:              signer,
 		jobLinkService:      jobLinkService,
 		otpSender:           otpSender,
@@ -334,6 +340,7 @@ type routerDependencies struct {
 	rescueService       *rescue.Service
 	providerService     *providerops.Service
 	customerService     *customerops.Service
+	pushService         *push.Service
 	signer              *auth.Signer
 	jobLinkService      *joblink.Service
 	otpSender           sms.Sender
@@ -370,6 +377,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 		Providers:     dependencies.providerService,
 		Customers:     dependencies.customerService,
 		Reviews:       dependencies.reviewService,
+		Push:          dependencies.pushService,
 		Cloudinary:    dependencies.cloudinary,
 		Signer:        dependencies.signer,
 		OTPSender:     dependencies.otpSender,

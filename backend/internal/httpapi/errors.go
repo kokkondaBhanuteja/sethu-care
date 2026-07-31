@@ -14,6 +14,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
@@ -144,6 +145,7 @@ func classify(err error) (int, string) {
 		return http.StatusNotFound, err.Error()
 
 	case errors.Is(err, booking.ErrInvalidQuantity),
+		errors.Is(err, push.ErrInvalidPlatform),
 		errors.As(err, &badReq):
 		return http.StatusBadRequest, err.Error()
 

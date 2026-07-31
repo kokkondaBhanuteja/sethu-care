@@ -4697,6 +4697,19 @@ components:
         - goodwill_credit
         - waive_fee
       type: string
+    RegisterDeviceInputBody:
+      additionalProperties: false
+      properties:
+        platform:
+          enum:
+            - ios
+            - android
+            - web
+          type: string
+        token:
+          minLength: 1
+          type: string
+      type: object
     RejectApplicationRequest:
       additionalProperties: false
       properties:
@@ -6715,6 +6728,52 @@ paths:
       summary: Deposit collected cash
       tags:
         - Cash
+  /me/devices:
+    post:
+      operationId: registerDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceInputBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Register this device for push
+      tags:
+        - Devices
+  /me/devices/{token}:
+    delete:
+      operationId: unregisterDevice
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Stop sending push to this device
+      tags:
+        - Devices
   /me/jobs:
     get:
       operationId: listMyJobs

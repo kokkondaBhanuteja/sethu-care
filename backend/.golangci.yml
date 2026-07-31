@@ -99,6 +99,7 @@ linters:
             - "**/internal/catalog/**"
             - "**/internal/address/**"
             - "**/internal/booking/**"
+            - "**/internal/push/**"
           deny:
             - pkg: "github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
               desc: "a core must not import a consumer — ledger consumes booking events, never the reverse"

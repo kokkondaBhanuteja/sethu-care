@@ -32,6 +32,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
@@ -316,6 +317,7 @@ func newServer(t *testing.T) *testEnv {
 		Verification:  verifier,
 		Booking:       bookingService,
 		Reviews:       reviewer,
+		Push:          push.NewService(pool, push.NoopSender{}),
 		Cloudinary:    media.NewCloudinary("democloud", "demokey", "demosecret"),
 		Signer:        signer,
 		UPIVPA:        "sethucare@upi",

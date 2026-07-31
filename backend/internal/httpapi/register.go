@@ -19,6 +19,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
@@ -45,6 +46,7 @@ type Dependencies struct {
 	Providers    *providerops.Service
 	Customers    *customerops.Service
 	Reviews      *reviews.Service
+	Push         *push.Service
 	Cloudinary   *media.Cloudinary
 	Signer       *auth.Signer
 	OTPSender    sms.Sender
@@ -79,6 +81,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewPhotoHandler(deps.Verification, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewLocationHandler(deps.Identity, deps.Verification, deps.Logger).RegisterHuma(api)
 	NewProfileHandler(deps.Providers, deps.Logger).RegisterHuma(api)
+	NewDeviceHandler(deps.Push, deps.Logger).RegisterHuma(api)
 	New(deps.Booking, deps.Verification, deps.Reviews, deps.Audit, deps.Flow, deps.Logger).RegisterHuma(api)
 	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
 		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Flow,

@@ -2129,6 +2129,11 @@ export type RefundRequest = {
  */
 export type RefundType = 'full' | 'partial' | 'wallet_credit' | 'goodwill_credit' | 'waive_fee';
 
+export type RegisterDeviceInputBody = {
+    platform?: 'ios' | 'android' | 'web';
+    token?: string;
+};
+
 export type RejectApplicationRequest = {
     /**
      * At least 20 characters — server-enforced.
@@ -3661,6 +3666,58 @@ export type DepositCashResponses = {
 };
 
 export type DepositCashResponse = DepositCashResponses[keyof DepositCashResponses];
+
+export type RegisterDeviceData = {
+    body: RegisterDeviceInputBody;
+    path?: never;
+    query?: never;
+    url: '/me/devices';
+};
+
+export type RegisterDeviceErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type RegisterDeviceError = RegisterDeviceErrors[keyof RegisterDeviceErrors];
+
+export type RegisterDeviceResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type RegisterDeviceResponse = RegisterDeviceResponses[keyof RegisterDeviceResponses];
+
+export type UnregisterDeviceData = {
+    body?: never;
+    path: {
+        token: string;
+    };
+    query?: never;
+    url: '/me/devices/{token}';
+};
+
+export type UnregisterDeviceErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UnregisterDeviceError = UnregisterDeviceErrors[keyof UnregisterDeviceErrors];
+
+export type UnregisterDeviceResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UnregisterDeviceResponse = UnregisterDeviceResponses[keyof UnregisterDeviceResponses];
 
 export type ListMyJobsData = {
     body?: never;

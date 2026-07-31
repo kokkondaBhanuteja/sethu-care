@@ -36,6 +36,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
@@ -75,6 +76,7 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"provider_application_documents", "validation", toStrings(providerops.AllDocumentValidations())},
 		{"customer_admin_states", "standing", toStrings(customerops.AllStandings())},
 		{"customer_admin_states", "reason_code", toStrings(customerops.AllBlockReasons())},
+		{"device_tokens", "platform", toStrings(push.AllPlatforms())},
 	}
 
 	for _, tc := range cases {
