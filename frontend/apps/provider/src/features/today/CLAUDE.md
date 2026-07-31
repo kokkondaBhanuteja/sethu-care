@@ -18,7 +18,9 @@ anything already handled?" — without making them guess whether the app is brok
 | `useToday.ts`           | The read: jobs split into active/completed. No `isOnline` — see below   |
 | `TodayBody.tsx`         | The non-empty case — props only                                        |
 | `TodaySkeleton.tsx` · `TodayEmpty.tsx` | Standalone state components                             |
-| `TodayScreen.tsx`       | Data-owning screen: `useToday` + `useAvailability` + `QueryBoundary` + `TodayBody`, and the app bar's `AvailabilitySwitch` |
+
+There is no `TodayScreen.tsx` in this feature any more — see below. The route target is
+`pages/TodayPage.tsx`.
 
 ## Business logic
 
@@ -63,45 +65,54 @@ screen's only remaining use for `isOnline` was picking which empty-state copy to
 than keep two features both reading, and one of them still failing the other's screen on error,
 `useAvailability` now owns `GET /me/profile` as its own independent TanStack Query.
 
-`TodayScreen` composes both hooks and reads `availability.online` for `TodayEmpty` — but
+`pages/TodayPage.tsx` composes both hooks and reads `availability.online` for `TodayEmpty` — but
 `today.isError`/`today.isLoading` (fed to `QueryBoundary`) come ONLY from `useToday`'s jobs query.
 An availability-read failure never blanks a screen with real jobs on it: the switch itself degrades
 independently (see `features/availability/CLAUDE.md` — busy/disabled until its own query resolves),
 and `TodayEmpty` simply falls back to `availability.online`'s default (`false`) if that query has
 not resolved yet, same as before.
 
-## `TodayScreen` is this app's composition point for the availability switch
+## `TodayScreen.tsx` moved to `pages/TodayPage.tsx` — this feature has NO screen component any more
 
-`apps/provider` has no `pages/` layer (this app has exactly one real screen), so `TodayScreen`
-imports `AvailabilitySwitch`, `useAvailability` and `useOnlineLocation` from
-`features/availability/` directly — a deliberate exception to "no sibling-feature imports", not
-drift. It is the one place in this app where the today feature and the availability feature
-legitimately meet: the switch lives in THIS screen's app bar, and location tracking needs `online`
-from the same hook. See `features/availability/CLAUDE.md`'s own note on this.
+It used to live here as `TodayScreen.tsx`, composing `useToday` + `useAvailability` +
+`usePushPermission` directly — a documented exception to "no sibling-feature imports". Review
+correctly called that out: the standards-compliant answer was to introduce the `pages/` layer this
+app never had, not to keep excusing the leak. `pages/TodayPage.tsx` is now the route target and the
+one place `features/today/`, `features/availability/` and `features/push/` are composed; this
+folder goes back to importing only `@sethu/api-client`, `@sethu/domain` and TanStack Query, same as
+every other feature. See `pages/CLAUDE.md`.
+
+That same review also caught a real bug in the old `TodayScreen.tsx`: it mounted
+`useOnlineLocation` itself, so a technician who navigated away from `/` to the job or account
+screen — while still ONLINE — silently stopped updating their location. `pages/AuthenticatedLayout.tsx`
+(the parent of the nested route `TodayPage`, the job screen and the account screen) is where that
+hook lives now, specifically because it survives navigation between all three, which one screen's
+own mount never could.
 
 ## EMPTINESS BELONGS TO THE BOUNDARY HERE, unlike the catalog
 
-`TodayScreen` passes `isEmpty`/`empty` to `QueryBoundary` (the default four-states wiring) rather than
-handling emptiness inside `TodayBody`, the way the catalog's search screen does. The catalog's
-exception exists because its empty state would otherwise hide a search box the customer needs to keep
-using; this screen has no on-screen control to lose, so the simpler, boundary-owned emptiness is
-correct here.
+`pages/TodayPage.tsx` passes `isEmpty`/`empty` to `QueryBoundary` (the default four-states wiring)
+rather than handling emptiness inside `TodayBody`, the way the catalog's search screen does. The
+catalog's exception exists because its empty state would otherwise hide a search box the customer
+needs to keep using; this screen has no on-screen control to lose, so the simpler, boundary-owned
+emptiness is correct here.
 
 ## Boundaries
 
 - `TodayBody` stays props-only: a story of a component that reads its own query can only be driven by
   faking a transport, which is a mock wearing a different hat.
 - Fixtures are post-mapper and imported by stories only.
-- `today.api.ts`/`useToday.ts` import ONLY `@sethu/api-client`, `@sethu/domain` and TanStack Query —
-  no sibling-feature imports at the data layer. `TodayScreen.tsx` is the one exception, and only for
-  composing `features/availability/` and `features/push/` into the app bar (see above) — it does not
-  reach into either feature's data layer for anything `today` itself needs.
+- **No sibling-feature imports anywhere in this folder**, full stop — not even the previous
+  exception. `today.api.ts`/`useToday.ts` import only `@sethu/api-client`, `@sethu/domain` and
+  TanStack Query; `TodayBody`/`TodaySkeleton`/`TodayEmpty` are props-only components with no
+  imports outside this folder and `@sethu/*`.
 - Task 13 links each row to `PROVIDER_ROUTES.job(id)` — this feature produces the id, it does not
   wire the navigation itself.
 
 ## Impacted modules
 
-`App.tsx`'s route table (`/` now resolves to `TodayScreen` instead of a placeholder), the `provider`
-i18n namespace's new `today` keys, `apps/provider/src/components/states/QueryBoundary.tsx` (added
-alongside this feature, mirrors the customer app's), and `features/availability/` (mounted inside
-`TodayScreen`'s app bar and driving `TodayEmpty`'s copy, per the decoupling above).
+`pages/TodayPage.tsx` (the route target `App.tsx`'s nested route now resolves `/` to, composing
+this feature with `features/availability/` and `features/push/`); `pages/AuthenticatedLayout.tsx`
+(the parent route — see above); the `provider` i18n namespace's new `today` keys;
+`apps/provider/src/components/states/QueryBoundary.tsx` (added alongside this feature, mirrors the
+customer app's).

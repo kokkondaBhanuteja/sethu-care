@@ -1,8 +1,10 @@
 # apps/provider/src/features/availability
 
 Scope: The technician's online/offline switch, and the location writes that make going online mean
-something to dispatch. Not the today screen (that is `features/today/`, which mounts this feature's
-switch in its app bar) and not push permission itself (`features/push/`, which this feature reads).
+something to dispatch. Not the today screen (`features/today/`) and not push permission
+(`features/push/`) — this feature exposes a props-only switch and two hooks; it does not know which
+screen mounts them or what `isPushBlocked` came from. `pages/TodayPage.tsx` and
+`pages/AuthenticatedLayout.tsx` are what compose this feature with those two.
 
 Purpose: A technician is either **available for a job** or not, and — while available — dispatch
 needs to know roughly where they are. This feature owns both halves of that: `GET /me/profile`'s
@@ -28,17 +30,18 @@ needs to know roughly where they are. This feature owns both halves of that: `GE
 `Promise.all`, so a `myProfile` failure blanked the whole today screen even when jobs loaded fine —
 and once this feature existed to own availability, that today read no longer even displayed
 `isOnline` for a non-empty job list. This feature now owns `GET /me/profile` as its own TanStack
-Query, entirely independent of today's jobs query. `TodayScreen` composes both, but a failure here
-never blocks jobs from rendering — see `features/today/CLAUDE.md`.
+Query, entirely independent of today's jobs query. `pages/TodayPage.tsx` composes both, but a
+failure here never blocks jobs from rendering — see `features/today/CLAUDE.md`.
 
 ### The switch refuses to go online, in two different ways, for two different reasons
 
 `resolveAvailabilityAction` (in `AvailabilitySwitch.tsx`) is the one place this is decided:
 
-- **Push permission missing** (`usePushPermission().isBlocking`, read from `features/push/`) →
-  tapping routes to `PROVIDER_ROUTES.notificationsRequired` instead of toggling. Being online with
-  no way to be told is worse than being offline — the technician would sit available all day
-  wondering why the phone is quiet.
+- **Push permission missing** — `isPushBlocked` (a plain prop; `AvailabilitySwitch` never imports
+  `features/push/` itself, `pages/TodayPage.tsx` reads `usePushPermission().isBlocking` and passes
+  it down) → tapping routes to `PROVIDER_ROUTES.notificationsRequired` instead of toggling. Being
+  online with no way to be told is worse than being offline — the technician would sit available all
+  day wondering why the phone is quiet.
 - **Standing is not `ACTIVE`** (`SUSPENDED` or `BLOCKED`) → tapping is a no-op; the switch's own
   `title`/`aria-label` explains why. There is no dedicated screen to route to here, unlike push.
 
@@ -104,14 +107,15 @@ under Vitest's `node` environment with no DOM/geolocation shims required.
 
 ## Boundaries
 
-- No sibling-feature imports FROM this feature into `features/push/` or `features/today/`'s data —
-  this feature reads `usePushPermission().isBlocking` (already exported for exactly this, per
-  `features/push/CLAUDE.md`) but never imports `features/today/`.
-- `features/today/TodayScreen.tsx` imports `AvailabilitySwitch`, `useAvailability` and
-  `useOnlineLocation` FROM here — a deliberate exception, not a drift. `apps/provider` has no
-  `pages/` layer yet (this app has exactly one real screen), so `TodayScreen` is this app's de facto
-  composition point for the app bar, the same way a route-entry `pages/` file would be elsewhere.
-  See `features/today/CLAUDE.md`.
+- **No sibling-feature imports, full stop.** Nothing in this folder imports `features/today/` or
+  `features/push/` — `isPushBlocked` arrives as a plain `boolean` prop on `AvailabilitySwitch`, and
+  `useOnlineLocation` takes `online` as a plain argument. This feature does not know or care which
+  screen calls it or where those values came from.
+- `pages/TodayPage.tsx` imports `AvailabilitySwitch` and `useAvailability` FROM here;
+  `pages/AuthenticatedLayout.tsx` imports `useAvailability` and `useOnlineLocation` FROM here. Both
+  are `pages/`, not a sibling feature — pages composing features is the standards-compliant shape
+  (ENGINEERING-STANDARDS Part 1.2/3.2), not an exception that needs recording. See
+  `pages/CLAUDE.md`, `features/today/CLAUDE.md`.
 - `AvailabilitySwitch` stays props-only — Storybook drives every state from args, no transport.
 - `resolveAvailabilityAction` and `shouldTrackLocation` are exported specifically so they are
   testable and reviewable independent of a running plugin or a rendered component — do not inline
@@ -121,16 +125,18 @@ under Vitest's `node` environment with no DOM/geolocation shims required.
 
 `@capacitor/geolocation` (new — `watchPosition`, `clearWatch`, `checkPermissions`,
 `requestPermissions`), `@capacitor/app` (`resume`/`pause`, mirroring `usePushPermission`'s own
-listener), `@sethu/core` (`currentPlatform`), `@sethu/api-client` (`myProfile`, `setAvailability`,
-`updateLocation`), `@sethu/ui-web` (`cn`), `@sethu/i18n` (`provider` namespace, `availability.*`
-keys), `../push/usePushPermission` (`isBlocking`), `@tanstack/react-query`.
+listener — read only in a code comment here, never imported), `@sethu/core` (`currentPlatform`),
+`@sethu/api-client` (`myProfile`, `setAvailability`, `updateLocation`), `@sethu/ui-web` (`cn`),
+`@sethu/i18n` (`provider` namespace, `availability.*` keys), `@tanstack/react-query`.
 
 ## Impacted modules
 
-`features/today/TodayScreen.tsx` and `today/CLAUDE.md` (mounts the switch, no longer reads
-`/me/profile` itself); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
+`pages/TodayPage.tsx` (mounts the switch) and `pages/AuthenticatedLayout.tsx` (mounts
+`useOnlineLocation`, so it survives navigation between today/job/account — see that file's own
+comment and `today/CLAUDE.md`); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
 `onMutationError` hook, so this feature's failed toggle gets a toast without owning one itself);
 `apps/provider/src/lib/toast/toastStore.ts` and `apps/provider/src/components/states/Toaster.tsx`
 (new — the app had no toast surface before this feature needed one for a failed write); `App.tsx`
-(mounts `<Toaster />`); `apps/provider/package.json` (`@capacitor/geolocation` dependency); the
-`provider` i18n namespace's new `availability.*` keys.
+(mounts `<Toaster />`, and its nested-route restructure — see `pages/CLAUDE.md`);
+`apps/provider/package.json` (`@capacitor/geolocation` dependency); the `provider` i18n namespace's
+new `availability.*` keys.

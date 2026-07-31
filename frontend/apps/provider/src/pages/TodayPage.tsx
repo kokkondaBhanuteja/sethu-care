@@ -2,39 +2,35 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
-import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { AvailabilitySwitch } from "../availability/AvailabilitySwitch";
-import { useAvailability } from "../availability/useAvailability";
-import { useOnlineLocation } from "../availability/useOnlineLocation";
-import { usePushPermission } from "../push/usePushPermission";
-import { PROVIDER_ROUTES } from "../../routes/routes.constants";
-import { TodayBody } from "./TodayBody";
-import { TodayEmpty } from "./TodayEmpty";
-import { TodaySkeleton } from "./TodaySkeleton";
-import { useToday } from "./useToday";
+import { QueryBoundary } from "../components/states/QueryBoundary";
+import { AvailabilitySwitch } from "../features/availability/AvailabilitySwitch";
+import { useAvailability } from "../features/availability/useAvailability";
+import { usePushPermission } from "../features/push/usePushPermission";
+import { TodayBody } from "../features/today/TodayBody";
+import { TodayEmpty } from "../features/today/TodayEmpty";
+import { TodaySkeleton } from "../features/today/TodaySkeleton";
+import { useToday } from "../features/today/useToday";
+import { PROVIDER_ROUTES } from "../routes/routes.constants";
 
 /**
  * The first screen a technician sees after signing in: what is live right now, and what got done
- * today.
+ * today. Route target for `PROVIDER_ROUTES.today === "/"`.
  *
- * No back button (this is the app's root, `PROVIDER_ROUTES.today === "/"`) and no bottom chrome —
- * this app has no tab bar.
+ * No back button (this is the app's root) and no bottom chrome — this app has no tab bar.
  *
- * ALSO this app's composition point for the availability switch (`features/availability/`) — apps/
- * provider has no `pages/` layer yet (this app has exactly one real screen), so this file is where
- * today's jobs and the technician's own availability meet, deliberately, rather than mixing their
- * data (see today/CLAUDE.md and availability/CLAUDE.md). `useOnlineLocation` is mounted here too:
- * it needs `online` from `useAvailability`, and this is the only screen currently mounted long
- * enough to hold a location watch.
+ * THIS is the app's composition point for `features/today/` + `features/availability/` +
+ * `features/push/` — pages COMPOSE features (standards Part 1.2/3.2), so this is the one place
+ * those three features' hooks and components are allowed to meet. Neither feature imports another
+ * (see each one's own `CLAUDE.md`). `useOnlineLocation` is NOT called here — it used to be, but a
+ * technician navigating from here to the job or account screen would unmount it while still online;
+ * see `pages/AuthenticatedLayout.tsx`, this page's parent route, for where it actually lives now.
  */
-export function TodayScreen() {
+export function TodayPage() {
   const { t } = useTranslation("provider");
   const navigate = useNavigate();
   const today = useToday();
   const availability = useAvailability();
   const push = usePushPermission();
-
-  useOnlineLocation(availability.online);
 
   const isEmpty = today.activeJobs.length === 0 && today.completedJobs.length === 0;
 

@@ -1,0 +1,67 @@
+# apps/provider/src/pages
+
+Scope: Route targets, and the layout that wraps them. New in this change — this app previously
+composed features directly inside `features/today/TodayScreen.tsx`, which review correctly called
+a "no sibling-feature imports" violation rather than a documented exception. Mirrors
+`apps/admin/src/pages` (`pages/` compose `features/`; a page never implements business logic).
+
+Purpose: give this app a place cross-feature composition is ALLOWED to happen, so no feature folder
+has to import another one to render a real screen.
+
+## Contents
+
+| File                       | Responsibility                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------- |
+| `TodayPage.tsx`             | Route target for `PROVIDER_ROUTES.today === "/"`. Composes `features/today/` (jobs), `features/availability/` (the switch), `features/push/` (`isPushBlocked`). |
+| `AuthenticatedLayout.tsx`   | The parent element for the nested route `today`/`jobPattern`/`account` share (see `App.tsx`). Renders only `<Outlet />`; its entire job is holding `useOnlineLocation` somewhere that survives navigation between those three screens. |
+
+## Business logic
+
+None here beyond wiring — if a page needs a decision (`resolveAvailabilityAction`,
+`shouldTrackLocation`, `splitJobs`, …), that logic lives in the feature it belongs to and the page
+only calls it. See each feature's own `CLAUDE.md`.
+
+## THE BUG THIS FOLDER FIXES: the location watch used to die on navigation
+
+Before this change, `useOnlineLocation` was called inside `features/today/TodayScreen.tsx` alone.
+`TodayScreen` is `PROVIDER_ROUTES.today`'s route element — navigating to `/jobs/:id` or `/account`
+unmounted it, and the location watch with it, while the technician was still ONLINE. That is
+precisely the idle-online population dispatch ranks on (see `features/availability/CLAUDE.md`'s
+correction on this). It regressed silently: no error, no symptom, `last_lat`/`last_lng` simply stop
+updating and dispatch quietly ranks on the sentinel again. It was harmless only because `job` and
+`account` were still placeholders with nothing to navigate to — the moment Task 11/13 gave them
+real content, a technician would hit this on their very first job.
+
+`AuthenticatedLayout` fixes it by being a REACT-ROUTER NESTED ROUTE's parent element: `App.tsx`
+mounts it once, above `today`/`jobPattern`/`account` as children, so it stays mounted across every
+navigation between them — only the `<Outlet />`'s content swaps. `useOnlineLocation` does not care
+which screen is active; its trigger is `shouldTrackLocation(online, appActive, permission)`, a pure
+function of state that has nothing to do with which route rendered it (see
+`features/availability/useOnlineLocation.ts`). This layout is simply the one place stable enough to
+hold it.
+
+## Boundaries
+
+- Pages import features; features do not import pages, and (as of this change) do not import each
+  other either.
+- `AuthenticatedLayout` renders NOTHING of its own besides `<Outlet />` — no chrome, no loading
+  state. It is not a shell; `MobileShell`/`AppBar` stay owned by each page (`TodayPage`, and
+  Tasks 11/13's real job/account pages once they exist).
+- Keep pages thin: a page reads route params, composes feature hooks/components, and picks a
+  variant if one exists (this app has none yet — no desktop/mobile split, unlike `apps/admin`). If a
+  page starts accumulating its own business logic, that logic has drifted from the feature it
+  belongs to.
+
+## Dependencies
+
+`react-router` (`Outlet`, `useNavigate`), `@sethu/i18n`, `@sethu/ui-web` (`AppBar`, `MobileShell`),
+`../features/today/*`, `../features/availability/*`, `../features/push/usePushPermission`,
+`../components/states/QueryBoundary`, `../routes/routes.constants`.
+
+## Impacted modules
+
+`App.tsx` (nested route: `AuthenticatedLayout` is now the parent element for
+`today`/`jobPattern`/`account`, each still individually wrapped in `RequireSession` +
+`RequirePushPermission`; `TodayPage` replaces `features/today/TodayScreen.tsx` as the `today` route's
+element); `features/today/CLAUDE.md`, `features/availability/CLAUDE.md` (both updated to drop the
+"sibling-feature import" exception they used to document, now that this folder exists).

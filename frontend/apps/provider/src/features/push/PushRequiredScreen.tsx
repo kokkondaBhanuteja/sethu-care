@@ -10,7 +10,8 @@ import { usePushPermission } from "./usePushPermission";
  * Data-owning: reads `usePushPermission()` and hands its status/actions down to the props-only Body.
  *
  * No back affordance: there is nowhere to go back TO that would not immediately redirect here
- * again, and no bottom chrome for the same reason `TodayScreen` omits it — this app has no tabs.
+ * again, and no bottom chrome for the same reason `pages/TodayPage.tsx` omits it — this app has no
+ * tabs.
  */
 export function PushRequiredScreen() {
   const { t } = useTranslation("provider");

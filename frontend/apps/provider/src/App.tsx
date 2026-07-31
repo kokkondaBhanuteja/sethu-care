@@ -8,7 +8,8 @@ import { SignInScreen } from "./features/auth/SignInScreen";
 import { useSession } from "./features/auth/session.store";
 import { PushRequiredScreen } from "./features/push/PushRequiredScreen";
 import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
-import { TodayScreen } from "./features/today/TodayScreen";
+import { AuthenticatedLayout } from "./pages/AuthenticatedLayout";
+import { TodayPage } from "./pages/TodayPage";
 import { RequirePushPermission } from "./routes/RequirePushPermission";
 import { RequireSession } from "./routes/RequireSession";
 import { PROVIDER_ROUTES } from "./routes/routes.constants";
@@ -44,39 +45,25 @@ export default function App() {
         <Route path={PROVIDER_ROUTES.signIn} element={<SignInScreen />} />
 
         {/* Every screen below needs a technician, AND (below notificationsRequired itself) a
-            resolved push permission — Task 10's availability switch depends on the same gate never
-            being reachable without it. today/ is Task 9's real screen; job/account are still
-            Task 11/13's placeholder bodies. */}
+            resolved push permission. today/job/account are a NESTED route sharing one parent
+            element, `AuthenticatedLayout` (pages/) — that is what makes the availability switch's
+            location watch (mounted inside it) survive navigation between them, rather than dying
+            with whichever screen's own mount used to hold it. See pages/CLAUDE.md. today/ is
+            Task 9's real screen (now `pages/TodayPage.tsx`); job/account are still Task 11/13's
+            placeholder bodies. */}
         <Route
-          path={PROVIDER_ROUTES.today}
           element={
             <RequireSession>
               <RequirePushPermission>
-                <TodayScreen />
+                <AuthenticatedLayout />
               </RequirePushPermission>
             </RequireSession>
           }
-        />
-        <Route
-          path={PROVIDER_ROUTES.jobPattern}
-          element={
-            <RequireSession>
-              <RequirePushPermission>
-                <JobPlaceholder />
-              </RequirePushPermission>
-            </RequireSession>
-          }
-        />
-        <Route
-          path={PROVIDER_ROUTES.account}
-          element={
-            <RequireSession>
-              <RequirePushPermission>
-                <AccountPlaceholder />
-              </RequirePushPermission>
-            </RequireSession>
-          }
-        />
+        >
+          <Route path={PROVIDER_ROUTES.today} element={<TodayPage />} />
+          <Route path={PROVIDER_ROUTES.jobPattern} element={<JobPlaceholder />} />
+          <Route path={PROVIDER_ROUTES.account} element={<AccountPlaceholder />} />
+        </Route>
         {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
         <Route
           path={PROVIDER_ROUTES.notificationsRequired}

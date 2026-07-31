@@ -40,7 +40,7 @@ export interface AvailabilitySwitchProps {
 }
 
 /**
- * The technician's online/offline switch — lives in `TodayScreen`'s app bar `actions` slot.
+ * The technician's online/offline switch — lives in `pages/TodayPage.tsx`'s app bar `actions` slot.
  *
  * PROPS ONLY: no query, no navigation. Disabled-but-tappable when going online is blocked — a
  * native `disabled` button swallows the tap entirely, which would make "why is this off" a dead

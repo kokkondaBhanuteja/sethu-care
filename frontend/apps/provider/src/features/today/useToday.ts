@@ -19,8 +19,8 @@ export interface TodayState {
  * The technician's first screen after signing in: what is live right now, and what got done today.
  *
  * `isOnline` is DELIBERATELY NOT part of this state any more — it comes from GET /me/profile, which
- * features/availability/useAvailability.ts now owns as its own independent query. TodayScreen reads
- * that hook directly for the empty state's copy; see today/CLAUDE.md and
+ * features/availability/useAvailability.ts now owns as its own independent query. `pages/TodayPage.tsx`
+ * reads that hook directly for the empty state's copy; see today/CLAUDE.md and
  * features/availability/CLAUDE.md for why the two reads were split.
  */
 export function useToday(): TodayState {
