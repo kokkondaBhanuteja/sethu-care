@@ -438,6 +438,8 @@ type Service struct {
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
 	Version          int64
+	// Ordered bullets describing what the service includes. [{"en":..,"hi":..,"te":..}]; array position is display order; missing locales fall back to en.
+	Inclusions []byte
 }
 
 // Pincodes SETHU-CARE accepts bookings in. An EMPTY table means unconfigured and serves everywhere; is_active=false takes one area out of service.

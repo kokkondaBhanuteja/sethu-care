@@ -319,4 +319,31 @@ INSERT INTO service_areas (pincode, city) VALUES
   ('560100', 'Bengaluru')
 ON CONFLICT (pincode) DO NOTHING;
 
+-- ---------------------------------------------------------------------------
+-- What each service includes, in all three languages.
+--
+-- Per SERVICE, not per variant: variants are size and quantity, and the standard of work does not
+-- change because someone booked a bigger unit. Written in en/hi/te together because these bullets are
+-- the promise a customer decides on, and hitting four lines of English at the moment of commitment
+-- tells a Telugu reader the guarantee is not really for them.
+--
+-- Services without a bespoke list keep the default '[]' and the screen simply shows no section, rather
+-- than showing a generic promise the service may not actually make.
+-- ---------------------------------------------------------------------------
+UPDATE services SET inclusions = '[
+  {"en":"Full diagnosis and inspection before any work","hi":"काम शुरू करने से पहले पूरी जाँच और निरीक्षण","te":"పని ప్రారంభించే ముందు పూర్తి తనిఖీ మరియు పరిశీలన"},
+  {"en":"Indoor and outdoor unit deep clean","hi":"इनडोर और आउटडोर यूनिट की गहरी सफाई","te":"ఇండోర్ మరియు అవుట్‌డోర్ యూనిట్ లోతైన శుభ్రత"},
+  {"en":"Gas pressure check and drainage flush","hi":"गैस प्रेशर जाँच और ड्रेनेज फ्लश","te":"గ్యాస్ ప్రెషర్ తనిఖీ మరియు డ్రైనేజీ ఫ్లష్"},
+  {"en":"30-day service warranty","hi":"30 दिन की सर्विस वारंटी","te":"30 రోజుల సర్వీస్ వారంటీ"}
+]'::jsonb
+WHERE slug LIKE '%ac%';
+
+UPDATE services SET inclusions = '[
+  {"en":"Leak diagnosis across taps, joints and pipes","hi":"नल, जोड़ और पाइप में रिसाव की जाँच","te":"కుళాయిలు, జాయింట్లు మరియు పైపులలో లీక్ నిర్ధారణ"},
+  {"en":"Standard washers and sealants included","hi":"सामान्य वॉशर और सीलेंट शामिल","te":"సాధారణ వాషర్లు మరియు సీలెంట్లు కలిపి"},
+  {"en":"Work area cleaned before we leave","hi":"जाने से पहले काम की जगह साफ","te":"వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"},
+  {"en":"30-day service warranty","hi":"30 दिन की सर्विस वारंटी","te":"30 రోజుల సర్వీస్ వారంటీ"}
+]'::jsonb
+WHERE slug LIKE '%plumb%' OR slug LIKE '%tap%';
+
 COMMIT;

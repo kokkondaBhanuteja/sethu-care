@@ -51,23 +51,26 @@ export function ServiceDetailBody({
         </li>
       </ul>
 
-      {/* What the price actually buys. This is the question a customer is asking on this screen, and the
-          copy already existed — fully translated into Hindi and Telugu — while the screen showed none of
-          it. Static rather than per-service because it describes the standard of work, not the job. */}
-      <section className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
-        <h2 className="text-base font-semibold text-ink">{tBooking("detail.included")}</h2>
-        <ul className="flex flex-col gap-1.5">
-          {(["detail.inc1", "detail.inc2", "detail.inc3", "detail.inc4"] as const).map((key) => (
-            <li key={key} className="flex items-start gap-2 text-sm text-muted">
-              <Check className="mt-0.5 size-4 shrink-0 text-accent-green" aria-hidden="true" />
-              {tBooking(key)}
-            </li>
-          ))}
-        </ul>
-        <p className="pt-1 text-sm text-muted">
-          {tBooking("detail.warranty")} · {tBooking("detail.warrantyValue")}
-        </p>
-      </section>
+      {/* What the price actually buys — PER SERVICE, from the catalogue, already resolved to the
+          reader's language by the mapper.
+          
+          A service with no inclusions renders NO section rather than a generic promise. Showing the same
+          four bullets under every service is how a guarantee stops meaning anything: the customer learns
+          it is boilerplate and stops reading it, including on the services where it is specific and
+          true. */}
+      {service.inclusions.length > 0 ? (
+        <section className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+          <h2 className="text-base font-semibold text-ink">{tBooking("detail.included")}</h2>
+          <ul className="flex flex-col gap-1.5">
+            {service.inclusions.map((inclusion) => (
+              <li key={inclusion} className="flex items-start gap-2 text-sm text-muted">
+                <Check className="mt-0.5 size-4 shrink-0 text-accent-green" aria-hidden="true" />
+                {inclusion}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {service.variants.length > 0 ? (
         <section className="flex flex-col gap-2">

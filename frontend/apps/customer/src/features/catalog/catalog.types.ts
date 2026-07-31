@@ -28,6 +28,13 @@ export interface CatalogService {
   variants: CatalogVariant[];
   /** The lowest variant price, for the "from ₹X" line. 0 when a service has no variants. */
   fromPaise: number;
+  /**
+   * What this service covers, already resolved to the reader's language.
+   *
+   * Empty on the LIST — the server only sends inclusions on the detail read, because the list never
+   * renders them and three locales per bullet across a whole catalogue is payload nobody displays.
+   */
+  inclusions: string[];
 }
 
 /** A category with the services that belong to it, ready to render as one section. */

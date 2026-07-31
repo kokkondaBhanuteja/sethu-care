@@ -89,6 +89,25 @@ export const NotBookable: Story = {
 };
 
 /**
+ * A service with NO inclusions. The section is absent rather than falling back to a generic list.
+ *
+ * Showing the same four bullets under every service is how a guarantee stops meaning anything: the
+ * customer learns it is boilerplate and stops reading it, including on the services where it is
+ * specific and true.
+ */
+export const WithoutInclusions: Story = {
+  render: () => (
+    <Framed service={singleVariant}>
+      <ServiceDetailBody
+        service={singleVariant}
+        selectedVariantId={singleVariant.variants[0]!.id}
+        onSelectVariant={() => {}}
+      />
+    </Framed>
+  ),
+};
+
+/**
  * Nothing selected. Reachable only briefly in practice — the screen preselects the cheapest — but the
  * body must not assume a selection exists, and selection has to read from border and weight rather
  * than colour alone.

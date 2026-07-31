@@ -25,15 +25,17 @@ import { CATALOG_QUERY_KEYS } from "./catalog.constants";
 export function ServiceDetailScreen() {
   const { serviceId = "" } = useParams();
   const navigate = useNavigate();
-  const { t } = useTranslation("catalog");
+  const { t, i18n } = useTranslation("catalog");
   const { t: tBooking } = useTranslation("booking");
   const { t: tCommon } = useTranslation("common");
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const startDraft = useBookingDraft((state) => state.start);
 
   const service = useQuery({
-    queryKey: CATALOG_QUERY_KEYS.service(serviceId),
-    queryFn: () => fetchService(serviceId),
+    // The language is part of the KEY, not just the fetch: inclusions are resolved to one language in
+    // the mapper, so a cached English copy must not survive a switch to Telugu.
+    queryKey: CATALOG_QUERY_KEYS.service(serviceId, i18n.language),
+    queryFn: () => fetchService(serviceId, i18n.language),
     enabled: serviceId.length > 0,
   });
 

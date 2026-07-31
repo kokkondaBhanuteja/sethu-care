@@ -15,7 +15,10 @@ VALUES (@category_id, @name, @slug, @description, @assignment_mode, @estimated_m
 RETURNING id, category_id, name, slug, description, assignment_mode, estimated_minutes, is_active;
 
 -- name: GetService :one
-SELECT id, category_id, name, slug, description, assignment_mode, estimated_minutes, is_active
+-- `inclusions` is served on the DETAIL read only. The list never renders them, and carrying three
+-- locales per bullet across every service in the catalogue would be payload nobody displays.
+SELECT id, category_id, name, slug, description, assignment_mode, estimated_minutes, is_active,
+       inclusions
   FROM services
  WHERE id = $1;
 

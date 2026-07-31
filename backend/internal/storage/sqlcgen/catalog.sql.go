@@ -128,7 +128,8 @@ func (q *Queries) CreateVariant(ctx context.Context, arg CreateVariantParams) (C
 }
 
 const getService = `-- name: GetService :one
-SELECT id, category_id, name, slug, description, assignment_mode, estimated_minutes, is_active
+SELECT id, category_id, name, slug, description, assignment_mode, estimated_minutes, is_active,
+       inclusions
   FROM services
  WHERE id = $1
 `
@@ -142,8 +143,11 @@ type GetServiceRow struct {
 	AssignmentMode   string
 	EstimatedMinutes int32
 	IsActive         bool
+	Inclusions       []byte
 }
 
+// `inclusions` is served on the DETAIL read only. The list never renders them, and carrying three
+// locales per bullet across every service in the catalogue would be payload nobody displays.
 func (q *Queries) GetService(ctx context.Context, id uuid.UUID) (GetServiceRow, error) {
 	row := q.db.QueryRow(ctx, getService, id)
 	var i GetServiceRow
@@ -156,6 +160,7 @@ func (q *Queries) GetService(ctx context.Context, id uuid.UUID) (GetServiceRow, 
 		&i.AssignmentMode,
 		&i.EstimatedMinutes,
 		&i.IsActive,
+		&i.Inclusions,
 	)
 	return i, err
 }

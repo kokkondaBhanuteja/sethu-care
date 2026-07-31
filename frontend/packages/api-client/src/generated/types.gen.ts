@@ -2232,6 +2232,12 @@ export type ServiceResponse = {
     description?: string;
     estimated_minutes?: number;
     id?: string;
+    /**
+     * What the service covers. One entry per bullet, keyed by locale code; fall back to "en" for a missing locale. Present on the detail read only.
+     */
+    inclusions?: Array<{
+        [key: string]: string;
+    }> | null;
     name?: string;
     questions?: Array<QuestionResponse> | null;
     slug?: string;

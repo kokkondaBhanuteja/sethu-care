@@ -89,6 +89,14 @@ type serviceResponse struct {
 	EstimatedMinutes int32              `json:"estimated_minutes"`
 	Variants         []variantResponse  `json:"variants"`
 	Questions        []questionResponse `json:"questions,omitempty"`
+	// Inclusions is present on getService only — the list never renders them, and three locales per
+	// bullet across a whole catalogue is payload nobody displays.
+	//
+	// Each entry maps a locale code to that bullet's text: {"en": "...", "hi": "...", "te": "..."}. A
+	// map rather than named fields so a fourth language is a data change, not a contract change. Pick
+	// the caller's language and fall back to "en" — a half-translated service must degrade to English,
+	// not to a blank bullet.
+	Inclusions []map[string]string `json:"inclusions,omitempty" doc:"What the service covers. One entry per bullet, keyed by locale code; fall back to \"en\" for a missing locale. Present on the detail read only."`
 }
 
 func toVariant(variant catalog.Variant) variantResponse {
@@ -104,10 +112,15 @@ func toService(service catalog.Service) serviceResponse {
 	for index, question := range service.Questions {
 		questions[index] = questionResponse{ID: question.ID.String(), Prompt: question.Prompt, Kind: question.Kind.String(), Options: question.Options, Required: question.Required}
 	}
+	inclusions := make([]map[string]string, len(service.Inclusions))
+	for index, inclusion := range service.Inclusions {
+		inclusions[index] = inclusion
+	}
 	return serviceResponse{
 		ID: service.ID.String(), CategoryID: service.CategoryID.String(), Name: service.Name, Slug: service.Slug,
 		Description: service.Description, AssignmentMode: service.AssignmentMode.String(),
 		EstimatedMinutes: service.EstimatedMinutes, Variants: variants, Questions: questions,
+		Inclusions: inclusions,
 	}
 }
 

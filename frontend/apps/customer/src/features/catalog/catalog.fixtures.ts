@@ -18,6 +18,13 @@ export const catalogSections: CatalogSection[] = [
           "Full coil and filter clean, gas pressure check, and drainage flush by a trained technician.",
         estimatedMinutes: 75,
         fromPaise: 59900,
+        // Post-mapper, so already resolved to one language — the story reviews what a reader sees.
+        inclusions: [
+          "Full diagnosis and inspection before any work",
+          "Indoor and outdoor unit deep clean",
+          "Gas pressure check and drainage flush",
+          "30-day service warranty",
+        ],
         variants: [
           { id: "var-ac-split", name: "Split AC", pricePaise: 59900 },
           { id: "var-ac-window", name: "Window AC", pricePaise: 49900 },
@@ -30,6 +37,7 @@ export const catalogSections: CatalogSection[] = [
         description: "Diagnosis and on-site repair for cooling failures and water leaks.",
         estimatedMinutes: 60,
         fromPaise: 39900,
+        inclusions: [],
         variants: [{ id: "var-fridge-single", name: "Single door", pricePaise: 39900 }],
       },
     ],
@@ -44,6 +52,11 @@ export const catalogSections: CatalogSection[] = [
         description: "Leaking or stiff taps repaired or replaced.",
         estimatedMinutes: 45,
         fromPaise: 24900,
+        inclusions: [
+          "Leak diagnosis across taps, joints and pipes",
+          "Standard washers and sealants included",
+          "30-day service warranty",
+        ],
         variants: [{ id: "var-tap-standard", name: "Standard", pricePaise: 24900 }],
       },
     ],
@@ -70,6 +83,7 @@ export const sparseSection: CatalogSection[] = [
         description: "",
         estimatedMinutes: 0,
         fromPaise: 0,
+        inclusions: [],
         variants: [],
       },
     ],

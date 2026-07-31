@@ -6,5 +6,8 @@
  */
 export const CATALOG_QUERY_KEYS = {
   sections: ["catalog", "sections"] as const,
-  service: (serviceId: string) => ["catalog", "service", serviceId] as const,
+  // Keyed by LANGUAGE too: the detail read resolves inclusions to one language, so a cached English
+  // copy must not be served after the customer switches to Hindi or Telugu.
+  service: (serviceId: string, locale: string) =>
+    ["catalog", "service", serviceId, locale] as const,
 } as const;

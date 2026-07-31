@@ -33,7 +33,20 @@ export function toVariant(raw: VariantResponse): CatalogVariant | null {
   return { id: raw.id, name: raw.name, pricePaise: raw.price_paise };
 }
 
-export function toService(raw: ServiceResponse): CatalogService | null {
+/**
+ * Resolve each bullet to one language.
+ *
+ * Falls back to English when the reader's locale is missing, so a half-translated service degrades to
+ * English rather than to a blank bullet — and drops an entry that has neither, because an empty bullet
+ * with a tick beside it reads as a promise with the words missing.
+ */
+export function resolveInclusions(raw: ServiceResponse["inclusions"], locale: string): string[] {
+  return (raw ?? [])
+    .map((entry) => entry[locale] ?? entry.en ?? "")
+    .filter((text) => text.trim().length > 0);
+}
+
+export function toService(raw: ServiceResponse, locale = "en"): CatalogService | null {
   if (!raw.id || !raw.name || !raw.category_id) return null;
 
   const variants = (raw.variants ?? []).map(toVariant).filter(isPresent);
@@ -45,6 +58,7 @@ export function toService(raw: ServiceResponse): CatalogService | null {
     estimatedMinutes: raw.estimated_minutes ?? 0,
     variants,
     fromPaise: variants.length > 0 ? Math.min(...variants.map((entry) => entry.pricePaise)) : 0,
+    inclusions: resolveInclusions(raw.inclusions, locale),
   };
 }
 
@@ -63,7 +77,10 @@ export function toSections(
   rawCategories: CategoryResponse[],
   rawServices: ServiceResponse[],
 ): CatalogSection[] {
-  const services = rawServices.map(toService).filter(isPresent);
+  // Explicit arrow, not a bare reference: Array.map passes the INDEX as its second argument, which
+  // would land in `locale`. The list carries no inclusions anyway — the server sends them only on the
+  // detail read — so the default is correct here.
+  const services = rawServices.map((raw) => toService(raw)).filter(isPresent);
   const byCategory = new Map<string, CatalogService[]>();
   for (const service of services) {
     const bucket = byCategory.get(service.categoryId);

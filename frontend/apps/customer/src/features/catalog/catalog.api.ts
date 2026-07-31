@@ -34,7 +34,12 @@ export async function fetchCatalog(): Promise<CatalogSection[]> {
  * screen renders its not-found state rather than a blank record, because a half-rendered service is
  * one a customer might try to book.
  */
-export async function fetchService(serviceId: string): Promise<CatalogService | null> {
+export async function fetchService(
+  serviceId: string,
+  locale: string,
+): Promise<CatalogService | null> {
   const response = await getService({ path: { id: serviceId }, throwOnError: true });
-  return response.data ? toService(response.data) : null;
+  // The locale is resolved HERE rather than sent to the server: the app's language is the customer's
+  // choice, not the device's, and the server would have to be told it on every request to know it.
+  return response.data ? toService(response.data, locale) : null;
 }

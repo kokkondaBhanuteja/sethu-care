@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -48,7 +49,18 @@ type Service struct {
 	EstimatedMinutes int32
 	Variants         []Variant
 	Questions        []Question
+	// Inclusions describes what the service covers, one entry per bullet, each keyed by locale code.
+	// Populated on the DETAIL read only — the list never renders them.
+	Inclusions []LocalisedText
 }
+
+// LocalisedText is one string in every language it has been written in, keyed by locale code
+// ("en", "hi", "te").
+//
+// A map rather than named fields on purpose: adding a fourth language becomes a data change instead of
+// a schema change, a contract change and a client regeneration. The client picks its own language and
+// falls back to "en", so a half-translated service degrades to English rather than to a blank bullet.
+type LocalisedText map[string]string
 
 // Question is a dynamic question asked at booking time.
 type Question struct {
@@ -143,6 +155,16 @@ func (catalog *Catalog) GetService(ctx context.Context, id uuid.UUID) (Service, 
 		variants[index] = Variant{ID: variantRow.ID, Name: variantRow.Name, Price: variantRow.BasePricePaise}
 	}
 
+	// Stored JSONB. A malformed or empty value yields NO inclusions rather than an error: a service
+	// whose bullets cannot be read is still bookable, and failing the whole detail read over a
+	// presentation field would take the price and the variants down with it.
+	var inclusions []LocalisedText
+	if len(serviceRow.Inclusions) > 0 {
+		if err := json.Unmarshal(serviceRow.Inclusions, &inclusions); err != nil {
+			inclusions = nil
+		}
+	}
+
 	questionRows, err := queries.ListQuestionsByService(ctx, id)
 	if err != nil {
 		return Service{}, fmt.Errorf("reading questions: %w", err)
@@ -159,7 +181,7 @@ func (catalog *Catalog) GetService(ctx context.Context, id uuid.UUID) (Service, 
 	return Service{
 		ID: serviceRow.ID, CategoryID: serviceRow.CategoryID, Name: serviceRow.Name, Slug: serviceRow.Slug,
 		Description: serviceRow.Description, AssignmentMode: mode, EstimatedMinutes: serviceRow.EstimatedMinutes,
-		Variants: variants, Questions: questions,
+		Variants: variants, Questions: questions, Inclusions: inclusions,
 	}, nil
 }
 

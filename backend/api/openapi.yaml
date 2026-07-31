@@ -4952,6 +4952,15 @@ components:
           type: integer
         id:
           type: string
+        inclusions:
+          description: What the service covers. One entry per bullet, keyed by locale code; fall back to "en" for a missing locale. Present on the detail read only.
+          items:
+            additionalProperties:
+              type: string
+            type: object
+          type:
+            - array
+            - "null"
         name:
           type: string
         questions:
