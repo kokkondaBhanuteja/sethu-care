@@ -15,7 +15,7 @@ needs to know roughly where they are. This feature owns both halves of that: `GE
 
 | File                          | Responsibility                                                                 |
 | ------------------------------ | --------------------------------------------------------------------------------- |
-| `availability.api.ts`          | **The only data boundary.** `fetchAvailability` (GET /me/profile), `postAvailability` (POST /me/availability), `postLocation` (POST /me/location). `ProviderStanding` — the wire enum, no reason code. |
+| `availability.api.ts`          | **The only data boundary.** `fetchAvailability` (GET /me/profile), `postAvailability` (POST /me/availability), `postLocation` (POST /me/location). `standing` is typed via `../../lib/technicianStanding.ts`'s `TechnicianStanding` — the wire enum, no reason code. |
 | `availability.constants.ts`    | The query key, and `LOCATION_WRITE_THROTTLE_MS` (60s).                          |
 | `useAvailability.ts`           | The switch's data: `{online, standing, isPending, setOnline}`, optimistic with rollback. |
 | `useOnlineLocation.ts`         | `shouldTrackLocation` (pure) and the hook that starts/stops a `watchPosition` from it. |
@@ -127,7 +127,10 @@ under Vitest's `node` environment with no DOM/geolocation shims required.
 `requestPermissions`), `@capacitor/app` (`resume`/`pause`, mirroring `usePushPermission`'s own
 listener — read only in a code comment here, never imported), `@sethu/core` (`currentPlatform`),
 `@sethu/api-client` (`myProfile`, `setAvailability`, `updateLocation`), `@sethu/ui-web` (`cn`),
-`@sethu/i18n` (`provider` namespace, `availability.*` keys), `@tanstack/react-query`.
+`@sethu/i18n` (`provider` namespace, `availability.*` keys), `@tanstack/react-query`,
+`../../lib/technicianStanding` (`TechnicianStanding` — promoted to the app layer because
+`features/account/` needs the exact same union; this feature no longer declares its own
+`ProviderStanding` alias, see that file's own comment).
 
 ## Impacted modules
 
@@ -141,4 +144,6 @@ this is not a third subscription to the same read); `apps/provider/src/lib/query
 (new — the app had no toast surface before this feature needed one for a failed write); `App.tsx`
 (mounts `<Toaster />`, and its nested-route restructure — see `pages/CLAUDE.md`);
 `apps/provider/package.json` (`@capacitor/geolocation` dependency); the `provider` i18n namespace's
-new `availability.*` keys.
+new `availability.*` keys; `src/lib/technicianStanding.ts` (the app-layer `TechnicianStanding`
+promotion this feature and `features/account/` both consume — replaces this feature's own
+`ProviderStanding` and `features/account/`'s `AccountStanding`, which used to duplicate it).

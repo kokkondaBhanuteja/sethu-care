@@ -50,6 +50,13 @@ Contents:
   catch — reversing it means the next technician to hold this handset receives the previous one's
   job notifications. Also covers: no device token to unregister, and the unregister call failing
   (both still clear the session — best-effort).
+- `technicianStanding.ts` — `TechnicianStanding`, the technician's admin standing
+  (`ACTIVE`/`SUSPENDED`/`BLOCKED`, mirrors `GET /me/profile`'s `standing` field). A second Part 3.2
+  promotion alongside `signOut.ts`, same shape: `features/availability/` and `features/account/`
+  both need the exact same 3-value union and neither may import the other's types (sibling-feature
+  imports are forbidden), so they used to duplicate it (`ProviderStanding`, `AccountStanding`)
+  rather than share it. See the file's own comment for why it is NOT promoted further, to
+  `@sethu/domain` — no other app has a technician-standing concept.
 
 Business logic: `signOut.ts`'s ordering above. Otherwise glue and lookup tables only.
 
@@ -59,12 +66,15 @@ Dependencies: `@sethu/api-client` (`ApiErrorCode`, `ApiError`, `normalizeError`)
 
 Boundaries: no feature imports another feature's `.api.ts` through here EXCEPT `signOut.ts`'s
 deliberate composition above — this folder otherwise holds only things genuinely shared across 2+
-features (Part 3.2). The session store's DATA is NOT here: it lives in
-`features/auth/session.store.ts` because only that feature writes to it, even though `main.tsx`
-reads it at the module level for `configureApiClient` and `signOut.ts` calls its `signOut` action.
-`toast/toastStore.ts` holds an error CODE, never a message — the same rule `errorCopy.ts` states.
+features (Part 3.2), `technicianStanding.ts`'s type included. The session store's DATA is NOT here:
+it lives in `features/auth/session.store.ts` because only that feature writes to it, even though
+`main.tsx` reads it at the module level for `configureApiClient` and `signOut.ts` calls its
+`signOut` action. `toast/toastStore.ts` holds an error CODE, never a message — the same rule
+`errorCopy.ts` states.
 
 Impacted modules: `main.tsx` (`queryClient.ts`'s `onMutationError` hook, `signOut.ts`'s
 `onUnauthorized` wiring), every screen that renders a failed request (`errorCopy.ts`), every mutation
 in this app (`toast/toastStore.ts`, via `queryClient.ts`'s `MutationCache`), `App.tsx` (mounts
-`../components/states/Toaster.tsx`), `pages/AccountPage.tsx` (`signOut.ts`, `env.ts`'s `APP_BUILD`).
+`../components/states/Toaster.tsx`), `pages/AccountPage.tsx` (`signOut.ts`, `env.ts`'s `APP_BUILD`),
+`features/availability/` and `features/account/` (both now import `standing`'s type from
+`technicianStanding.ts` instead of declaring their own duplicate union).

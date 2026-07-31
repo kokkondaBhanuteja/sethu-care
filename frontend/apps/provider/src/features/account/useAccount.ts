@@ -22,23 +22,20 @@ export interface AccountCashState {
  * `pages/AccountPage.tsx` composes that hook alongside this one rather than this feature adding a
  * second subscription to data it does not own — see this feature's CLAUDE.md.
  *
- * `technicianName` is a plain argument, not read from the session store in here: this feature must
- * not import features/auth/session.store.ts directly (ENGINEERING-STANDARDS Part 1.3 — no
- * sibling-feature imports), so `pages/AccountPage.tsx` reads the session and passes the name down,
- * the same shape `AvailabilitySwitch`'s `isPushBlocked` prop already uses for a value that comes
- * from a different feature.
+ * Takes no technician name any more: the self-deposit suppression `account.api.map.ts`'s
+ * `resolveReceiverName` used to need it for now happens server-side (see that file's own comment).
  */
-export function useAccount(technicianName: string | null): AccountCashState {
+export function useAccount(): AccountCashState {
   const cash = useQuery({
     queryKey: ACCOUNT_QUERY_KEYS.cash,
-    queryFn: () => fetchCashPosition(technicianName),
+    queryFn: fetchCashPosition,
   });
 
   return {
     // toCashPosition({}) produces a fully zeroed, correctly-formatted CashPosition — reusing the
     // mapper for the "not loaded yet" default keeps this in lockstep with the real shape instead of
     // hand-maintaining a second all-zero constant that could drift from it.
-    position: cash.data ?? toCashPosition({}, technicianName),
+    position: cash.data ?? toCashPosition({}),
     isLoading: cash.isPending,
     isError: cash.isError,
     error: cash.error,

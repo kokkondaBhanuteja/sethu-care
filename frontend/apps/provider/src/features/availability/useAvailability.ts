@@ -1,17 +1,13 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { TechnicianStanding } from "../../lib/technicianStanding";
 import { AVAILABILITY_QUERY_KEYS } from "./availability.constants";
-import {
-  fetchAvailability,
-  postAvailability,
-  type AvailabilityData,
-  type ProviderStanding,
-} from "./availability.api";
+import { fetchAvailability, postAvailability, type AvailabilityData } from "./availability.api";
 
 export interface AvailabilityState {
   online: boolean;
-  standing: ProviderStanding;
+  standing: TechnicianStanding;
   /** A toggle is in flight, OR the current state has not loaded yet. Both mean "do not let the
    *  technician act on a guess" — see AvailabilitySwitch.tsx, which disables on this. */
   isPending: boolean;

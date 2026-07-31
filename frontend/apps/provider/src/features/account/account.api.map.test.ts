@@ -63,80 +63,53 @@ describe("toCashPosition", () => {
     expect(position.deposits[0]?.amountLabel).toContain("₹");
   });
 
-  // THE SELF-DEPOSIT BUG THIS SUPPRESSION EXISTS TO PREVENT. A self-deposit sets the acting party
-  // to the technician, so the backend can honestly return the technician as the receiver of their
-  // own deposit — nonsense in a log whose question is "who has my money now".
+  // PINNED SERVER-GUARANTEED BEHAVIOUR — do not remove. `ListTechnicianDeposits`
+  // (`backend/db/queries/ledger.sql`, backend commit `dd65916`) now blanks `received_by_name` to an
+  // empty string for BOTH a self-deposit (actor_user_id = technician_id) and a NULL-actor row, by id
+  // comparison, server-side — the client no longer compares names at all (see
+  // account.api.map.ts's `resolveReceiverName`).
   //
-  // Would this fail if reverted? Yes — removing the `technicianName` comparison (or not passing it
-  // through from toCashDeposit) leaves "Priya Reddy" un-suppressed, and this assertion fails.
-  it("suppresses the receiver name when the technician deposited it themselves", () => {
-    const position = toCashPosition(
-      {
-        recent_deposits: [
-          {
-            booking_id: "b1",
-            amount: "500.00",
-            deposited_at: "2026-07-31T09:00:00Z",
-            received_by_name: "Priya Reddy",
-          },
-        ],
-      },
-      "Priya Reddy",
-    );
+  // Would this fail if reverted? Yes — a version that rendered an empty `received_by_name` verbatim
+  // (instead of narrowing it to `null`) would show a blank/empty "received by" line instead of
+  // omitting it.
+  it("renders no receiver when the backend blanks received_by_name", () => {
+    const position = toCashPosition({
+      recent_deposits: [
+        {
+          booking_id: "b1",
+          amount: "500.00",
+          deposited_at: "2026-07-31T09:00:00Z",
+          received_by_name: "",
+        },
+      ],
+    });
     expect(position.deposits[0]?.receivedByName).toBeNull();
-  });
-
-  // Would this fail if reverted? Yes — a version that suppressed unconditionally (ignoring who the
-  // receiver actually was) would also blank this genuinely-different name.
-  it("keeps a receiver name that differs from the technician's own", () => {
-    const position = toCashPosition(
-      {
-        recent_deposits: [
-          {
-            booking_id: "b1",
-            amount: "500.00",
-            deposited_at: "2026-07-31T09:00:00Z",
-            received_by_name: "Ravi Kumar",
-          },
-        ],
-      },
-      "Priya Reddy",
-    );
-    expect(position.deposits[0]?.receivedByName).toBe("Ravi Kumar");
   });
 });
 
 describe("resolveReceiverName", () => {
-  // Would this fail if reverted? Yes — without the equality check this returns "Priya Reddy"
-  // unconditionally.
-  it("suppresses an exact match", () => {
-    expect(resolveReceiverName("Priya Reddy", "Priya Reddy")).toBeNull();
-  });
-
-  // Names arrive from two independent reads (the deposit row, the session); trailing/leading
-  // whitespace differing between them must not defeat a genuine self-deposit match.
-  // Would this fail if reverted? Yes — a non-trimmed `===` would treat these as different strings.
-  it("suppresses a match that only differs by surrounding whitespace", () => {
-    expect(resolveReceiverName(" Priya Reddy ", "Priya Reddy")).toBeNull();
-  });
-
-  // Would this fail if reverted? Yes — an unconditional-suppress bug would also blank this.
-  it("keeps a name that genuinely differs", () => {
-    expect(resolveReceiverName("Ravi Kumar", "Priya Reddy")).toBe("Ravi Kumar");
-  });
-
-  // No technician name to compare against (e.g. a caller outside a session context) must not
-  // suppress anything — the backend's answer is passed through unchanged.
-  // Would this fail if reverted? Yes — treating `null`/`undefined` as "matches everything" would
-  // suppress every receiver name, not just self-deposits.
-  it("passes the name through unchanged when there is no technician name to compare", () => {
-    expect(resolveReceiverName("Ravi Kumar", null)).toBe("Ravi Kumar");
-    expect(resolveReceiverName("Ravi Kumar", undefined)).toBe("Ravi Kumar");
-  });
-
-  // Would this fail if reverted? Yes — dropping the `!receivedByName` guard would call `.trim()`
-  // on `undefined` and throw, rather than returning null for "no receiver at all".
+  // Would this fail if reverted? Yes — dropping the `!receivedByName` guard would call this
+  // unconditionally and return "" instead of `null`, throwing off the "empty means no receiver"
+  // contract callers rely on.
   it("returns null when the backend sent no receiver at all", () => {
-    expect(resolveReceiverName(undefined, "Priya Reddy")).toBeNull();
+    expect(resolveReceiverName(undefined)).toBeNull();
+  });
+
+  // PINNED SERVER-GUARANTEED BEHAVIOUR — do not remove. This is the exact value
+  // `ListTechnicianDeposits` now sends for a self-deposit or a NULL-actor row (an empty string,
+  // never `undefined`) — see that query's own comment. `!receivedByName` treats "" the same as
+  // `undefined`, which is what makes the server-side suppression flow through unchanged.
+  //
+  // Would this fail if reverted? Yes — a version that checked `receivedByName === undefined`
+  // instead of the falsy `!receivedByName` guard would let an empty string fall through to the
+  // `return receivedByName` line and render as a blank name instead of no receiver at all.
+  it("returns null when the backend sent an empty receiver name", () => {
+    expect(resolveReceiverName("")).toBeNull();
+  });
+
+  // Would this fail if reverted? Yes — a version that suppressed unconditionally (ignoring what the
+  // backend actually sent) would blank this real name too.
+  it("passes a real receiver name through unchanged", () => {
+    expect(resolveReceiverName("Ravi Kumar")).toBe("Ravi Kumar");
   });
 });

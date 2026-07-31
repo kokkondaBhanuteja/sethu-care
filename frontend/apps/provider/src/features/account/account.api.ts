@@ -13,12 +13,11 @@ import type { CashPosition } from "./account.types";
 /**
  * GET /me/cash, mapped to what the account screen renders.
  *
- * `technicianName` is threaded through to `toCashPosition` so the self-deposit suppression (see
- * account.api.map.ts's `resolveReceiverName`) applies at the one place this feature turns the wire
- * response into screen data — callers never see an unsuppressed name and then have to remember to
- * suppress it themselves.
+ * No technician name is threaded through any more: the self-deposit suppression (see
+ * account.api.map.ts's `resolveReceiverName`) now happens server-side, in
+ * `ListTechnicianDeposits` (`backend/db/queries/ledger.sql`), by comparing ids rather than names.
  */
-export async function fetchCashPosition(technicianName: string | null): Promise<CashPosition> {
+export async function fetchCashPosition(): Promise<CashPosition> {
   const response = await myCashPosition({ throwOnError: true });
-  return toCashPosition(response.data ?? {}, technicianName);
+  return toCashPosition(response.data ?? {});
 }

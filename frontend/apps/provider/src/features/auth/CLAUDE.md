@@ -81,7 +81,12 @@ as the `live` namespace) — see `packages/i18n/CLAUDE.md`.
 ## Impacted modules
 
 `RequireSession` (its `state.from` contract), `App.tsx`'s `/sign-in` route, and every guarded route,
-all of which depend on the session this feature writes. `pages/AccountPage.tsx` (Task 11) reads this
-store's `name` — the one field the session still carries, per the note above — to suppress a
-self-deposit's receiver name in `features/account/account.api.map.ts`'s `resolveReceiverName`;
-`src/lib/signOut.ts` remains the only sign-out entry point that clears this store.
+all of which depend on the session this feature writes. `src/lib/signOut.ts` remains the only
+sign-out entry point that clears this store.
+
+`pages/AccountPage.tsx` used to read this store's `name` to suppress a self-deposit's receiver name
+in `features/account/account.api.map.ts`'s `resolveReceiverName` — that suppression moved
+server-side (`ListTechnicianDeposits`, backend commit `dd65916`, compares ids rather than names), so
+`AccountPage.tsx` no longer reads this store at all. `name` currently has no consumer left in this
+app; it stays on `TechnicianSession` because the backend's OTP-verify response still carries it and
+a future screen may still want it, not because anything reads it today.

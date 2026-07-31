@@ -27,10 +27,11 @@ export const cashWithDeposits: CashPosition = {
       bookingId: "booking-fridge-repair",
       amountLabel: "₹2,420.00",
       depositedAt: "27 Jul 2026",
-      // Suppressed by resolveReceiverName: the backend's actual receiver here was the technician
-      // themselves. Deliberately shown as null so the story exercises the same rendering path a
-      // real self-deposit takes — see ClearingLog.tsx's own comment on why this renders identically
-      // to "nobody on record".
+      // A self-deposit: the backend already blanks `received_by_name` for this case
+      // (`ListTechnicianDeposits`, server-side, by id) before this feature's mapper ever sees it.
+      // Deliberately shown as null so the story exercises the same rendering path a real
+      // self-deposit takes — see ClearingLog.tsx's own comment on why this renders identically to
+      // "nobody on record".
       receivedByName: null,
     },
   ],

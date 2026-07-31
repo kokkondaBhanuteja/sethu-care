@@ -3,13 +3,14 @@ import type { SupportedLanguage } from "@sethu/i18n";
 import { useTranslation } from "@sethu/i18n";
 import { Button, cn } from "@sethu/ui-web";
 
+import type { TechnicianStanding } from "../../lib/technicianStanding";
 import { CashCard } from "./CashCard";
 import { ClearingLog } from "./ClearingLog";
 import { LANGUAGE_NAMES } from "./account.constants";
-import type { AccountStanding, CashPosition } from "./account.types";
+import type { CashPosition } from "./account.types";
 
 export interface AccountBodyProps {
-  standing: AccountStanding;
+  standing: TechnicianStanding;
   cash: CashPosition;
   language: SupportedLanguage;
   onOpenLanguage: () => void;
@@ -92,10 +93,10 @@ export function AccountBody({
  * `availability.blockedStanding` — the SAME copy the availability switch already shows for the same
  * two states — rather than near-duplicate strings, and deliberately says only "contact support",
  * never a reason: GET /me/profile sends the enum alone, no reason code and no ops note, on purpose
- * (see features/availability/availability.api.ts's ProviderStanding comment) — inventing a reason
- * here would be a guess this screen has no basis for.
+ * (see ../../lib/technicianStanding.ts's TechnicianStanding comment) — inventing a reason here
+ * would be a guess this screen has no basis for.
  */
-function StandingBanner({ standing }: { standing: AccountStanding }) {
+function StandingBanner({ standing }: { standing: TechnicianStanding }) {
   const { t } = useTranslation("provider");
   if (standing === "ACTIVE") return null;
 

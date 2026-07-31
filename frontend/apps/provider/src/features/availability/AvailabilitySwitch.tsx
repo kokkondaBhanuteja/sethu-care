@@ -1,7 +1,7 @@
 import { useTranslation } from "@sethu/i18n";
 import { cn } from "@sethu/ui-web";
 
-import type { ProviderStanding } from "./availability.api";
+import type { TechnicianStanding } from "../../lib/technicianStanding";
 
 export type AvailabilityPressAction = "toggle" | "requireNotifications" | "blockedByStanding";
 
@@ -20,7 +20,7 @@ export type AvailabilityPressAction = "toggle" | "requireNotifications" | "block
  */
 export function resolveAvailabilityAction(input: {
   online: boolean;
-  standing: ProviderStanding;
+  standing: TechnicianStanding;
   isPushBlocked: boolean;
 }): AvailabilityPressAction {
   if (input.online) return "toggle";
@@ -31,7 +31,7 @@ export function resolveAvailabilityAction(input: {
 
 export interface AvailabilitySwitchProps {
   online: boolean;
-  standing: ProviderStanding;
+  standing: TechnicianStanding;
   isPushBlocked: boolean;
   /** A toggle is in flight, or the current state has not loaded yet. */
   busy: boolean;

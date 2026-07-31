@@ -9,7 +9,6 @@ import { LanguageSheet } from "../features/account/LanguageSheet";
 import { useAccount } from "../features/account/useAccount";
 import { useLanguage } from "../features/account/useLanguage";
 import { useAvailability } from "../features/availability/useAvailability";
-import { useSession } from "../features/auth/session.store";
 import { APP_BUILD } from "../lib/env";
 import { signOutAndUnregisterDevice } from "../lib/signOut";
 
@@ -17,12 +16,16 @@ import { signOutAndUnregisterDevice } from "../lib/signOut";
  * The technician's own account: cash standing, the clearing log, language, sign out, build stamp.
  * Route target for `PROVIDER_ROUTES.account`.
  *
- * THIS is where `features/account/`, `features/availability/` and `features/auth/session.store.ts`
- * meet — mirrors `pages/TodayPage.tsx`'s composition of `features/today/` + `features/availability/`
- * + `features/push/`. `features/account/` itself imports none of the other two (no sibling-feature
- * imports — see its own CLAUDE.md); `standing` and the technician's own `name` (for the self-deposit
- * suppression, see `account.api.map.ts`'s `resolveReceiverName`) arrive here as plain hook results and
- * are threaded down as plain arguments/props.
+ * THIS is where `features/account/` and `features/availability/` meet — mirrors
+ * `pages/TodayPage.tsx`'s composition of `features/today/` + `features/availability/` +
+ * `features/push/`. `features/account/` itself imports none of the other two (no sibling-feature
+ * imports — see its own CLAUDE.md); `standing` arrives here as a plain hook result and is threaded
+ * down as a plain prop.
+ *
+ * No longer reads `features/auth/session.store.ts`'s `name`: that was only ever threaded through
+ * for the self-deposit receiver-name suppression, which now happens server-side (see
+ * `features/account/account.api.map.ts`'s `resolveReceiverName`) — this page has nothing left to do
+ * with it.
  *
  * `useAvailability()` is called again here (Task 10's own comment on why this is not a second
  * network request — TanStack Query dedupes by query key) rather than reading `standing` off a prop
@@ -35,9 +38,8 @@ import { signOutAndUnregisterDevice } from "../lib/signOut";
  */
 export function AccountPage() {
   const { t } = useTranslation("provider");
-  const technicianName = useSession((state) => state.name);
   const availability = useAvailability();
-  const account = useAccount(technicianName ?? null);
+  const account = useAccount();
   const { current, change } = useLanguage();
   const [languageOpen, setLanguageOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);

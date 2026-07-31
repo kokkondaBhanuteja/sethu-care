@@ -13,7 +13,7 @@ has to import another one to render a real screen.
 | File                       | Responsibility                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------- |
 | `TodayPage.tsx`             | Route target for `PROVIDER_ROUTES.today === "/"`. Composes `features/today/` (jobs), `features/availability/` (the switch), `features/push/` (`isPushBlocked`) — and (Task 13) supplies `TodayBody`'s `onOpenJob`, navigating to `PROVIDER_ROUTES.job(id)`. |
-| `AccountPage.tsx`           | (Task 11) Route target for `PROVIDER_ROUTES.account`. Composes `features/account/` (cash, clearing log, language, sign out), `features/availability/` (`standing`, reused — not a second `/me/profile` query), and reads `features/auth/session.store.ts`'s `name` for the self-deposit suppression `features/account/account.api.map.ts`'s `resolveReceiverName` needs. |
+| `AccountPage.tsx`           | (Task 11) Route target for `PROVIDER_ROUTES.account`. Composes `features/account/` (cash, clearing log, language, sign out) and `features/availability/` (`standing`, reused — not a second `/me/profile` query). Does NOT read `features/auth/session.store.ts` any more — the self-deposit suppression `features/account/account.api.map.ts`'s `resolveReceiverName` used to need a technician name for is now server-side (see that feature's `CLAUDE.md`). |
 | `JobPage.tsx`               | (Task 13) Route target for `PROVIDER_ROUTES.jobPattern` (`/jobs/:bookingId`). Reads `bookingId` from its OWN `useParams()` and renders `MobileShell`+`AppBar` (a back button to Today) around `features/job/JobScreen.tsx`, passed an explicit `{ mode: "session", bookingId }` credential. |
 | `AuthenticatedLayout.tsx`   | The parent element for the nested route `today`/`jobPattern`/`account` share (see `App.tsx`). Renders only `<Outlet />`; its entire job is holding `useOnlineLocation` somewhere that survives navigation between those three screens. |
 
@@ -64,9 +64,10 @@ hold it.
 `react-router` (`Outlet`, `useNavigate`, `useParams` — `JobPage.tsx` — `useState` for the language
 sheet), `@sethu/i18n`, `@sethu/ui-web` (`AppBar`, `MobileShell`), `../features/today/*`,
 `../features/availability/*`, `../features/push/usePushPermission`, `../features/account/*`,
-`../features/job/JobScreen` (`JobPage.tsx` only), `../features/auth/session.store` (`AccountPage.tsx`
-only — reads `name`, never `token`), `../lib/signOut`, `../lib/env`,
-`../components/states/QueryBoundary`, `../routes/routes.constants`.
+`../features/job/JobScreen` (`JobPage.tsx` only), `../lib/signOut`, `../lib/env`,
+`../components/states/QueryBoundary`, `../routes/routes.constants`. `AccountPage.tsx` no longer
+imports `../features/auth/session.store` — the self-deposit suppression that was its only reason to
+read `name` moved server-side; see `features/account/CLAUDE.md`.
 
 ## Impacted modules
 

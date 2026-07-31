@@ -1,23 +1,22 @@
 import { myProfile, setAvailability, updateLocation } from "@sethu/api-client";
 
+import type { TechnicianStanding } from "../../lib/technicianStanding";
+
 // THE ONLY DATA BOUNDARY for this feature. Screens and hooks call this; nothing else imports the
 // generated SDK.
 //
 // This feature now owns GET /me/profile, decoupled from features/today/today.api.ts's job read —
 // see that feature's CLAUDE.md. A technician who can see their jobs must see them even when this
 // read fails, so the two are two independent queries, not one Promise.all.
-
-/**
- * Mirrors GET /me/profile's `standing` field exactly: `ACTIVE` / `SUSPENDED` / `BLOCKED`,
- * deliberately no reason code and no note (the backend keeps those operator-side only — see
- * `backend/internal/providerops/standing.go`'s `standingSnapshot`). The UI has enough to decide
- * whether to allow going online, not enough — and not meant to have enough — to explain why.
- */
-export type ProviderStanding = "ACTIVE" | "SUSPENDED" | "BLOCKED";
+//
+// `standing`'s type is `../../lib/technicianStanding`'s `TechnicianStanding`, not a local alias —
+// `features/account/` needs the exact same 3-value union, and the two used to duplicate it
+// (`ProviderStanding` here, `AccountStanding` there) rather than share it, to dodge a
+// sibling-feature import. See that file's own comment for why that duplication was the wrong call.
 
 export interface AvailabilityData {
   online: boolean;
-  standing: ProviderStanding;
+  standing: TechnicianStanding;
 }
 
 /**

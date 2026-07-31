@@ -28,36 +28,25 @@ function formatDepositDate(value: string | undefined): string {
 }
 
 /**
- * Suppresses the receiver's name when it is the technician's OWN name.
+ * Narrows a possibly-absent receiver name to `null`.
  *
- * A self-deposit (a technician handing cash to an admin who logs it against that same technician)
- * sets the acting party to the technician, so the backend can honestly return the TECHNICIAN as the
- * receiver of their own deposit — nonsense in a log whose entire question is "who has my money now".
- * Showing a technician their own name as though someone else took custody would misreport their own
- * outstanding liability, not just look strange.
+ * The self-deposit case this used to compare names for client-side (a technician handing cash to
+ * themselves, which the backend used to report honestly as "received by <the technician's own
+ * name>") is now suppressed at the SOURCE: `ListTechnicianDeposits`
+ * (`backend/db/queries/ledger.sql`, backend commit `dd65916`) blanks `received_by_name` on the
+ * server whenever `actor_user_id = technician_id`, comparing by id rather than by name. That fixed
+ * two things a client-side name comparison could never fully guarantee: it no longer depends on the
+ * session carrying the technician's own name at all, and it can no longer misfire for an admin who
+ * genuinely shares a technician's name (a client-side string match had no way to tell "same person"
+ * from "same name").
  *
- * Compared against the SESSION's own `name` (features/auth/session.store.ts), the one technician
- * identity this app still carries client-side — the technician id was deliberately removed (see
- * that store's file comment: "nothing anywhere reads it"). `pages/AccountPage.tsx` is what actually
- * reads the session and passes that name down to this feature; this function stays a plain,
- * dependency-free comparison so it is testable without a store or a component.
- *
- * `technicianName` is optional/nullable because a caller with no session name to compare against
- * (this function's own unit tests, most obviously) must get back the backend's name UNCHANGED, not
- * a name that is silently hidden for want of something to compare it to.
- *
- * A plain, trimmed equality check — not a fuzzy or case-insensitive one — is the honest comparison
- * here: both names ultimately come from the same source of truth (identity.Service), so a real
- * self-deposit matches exactly once whitespace is ignored, and loosening the comparison further
- * (case-folding, partial match) would risk hiding a real second party who happens to share a
- * similar-looking name, which is the one failure this suppression must never cause.
+ * DO NOT reintroduce a client-side name comparison here. `!receivedByName` alone already covers
+ * both cases the backend now blanks the field for (no actor recorded at all, and a self-deposit) —
+ * see `ListTechnicianDeposits`'s own comment for the exact two cases and `account.api.map.test.ts`
+ * for the pinned "empty string renders no receiver" behaviour.
  */
-export function resolveReceiverName(
-  receivedByName: string | undefined,
-  technicianName: string | null | undefined,
-): string | null {
+export function resolveReceiverName(receivedByName: string | undefined): string | null {
   if (!receivedByName) return null;
-  if (technicianName && receivedByName.trim() === technicianName.trim()) return null;
   return receivedByName;
 }
 
@@ -69,41 +58,30 @@ export function resolveReceiverName(
  * undated row cannot do that. `booking_id` is required too: without it the row has no stable React
  * key and nothing to distinguish it from another deposit of the same amount on the same day.
  */
-function toCashDeposit(
-  raw: CashDepositResponse,
-  technicianName: string | null | undefined,
-): CashDeposit | null {
+function toCashDeposit(raw: CashDepositResponse): CashDeposit | null {
   if (!raw.booking_id || !raw.deposited_at) return null;
 
   return {
     bookingId: raw.booking_id,
     amountLabel: formatRupeeString(raw.amount ?? "0"),
     depositedAt: formatDepositDate(raw.deposited_at),
-    receivedByName: resolveReceiverName(raw.received_by_name, technicianName),
+    receivedByName: resolveReceiverName(raw.received_by_name),
   };
 }
 
 /**
  * GET /me/cash, narrowed to what this screen renders.
  *
- * `technicianName` is optional and defaults to suppressing nothing — a caller with no name to
- * compare against (this function's own "maps a complete deposit" test, most obviously) gets back
- * exactly what the backend sent, unsuppressed. `pages/AccountPage.tsx` is the only real caller that
- * ever passes a name (read from the session store) — see resolveReceiverName's own comment.
- *
  * Absent money fields default to "0" rather than blank: a technician with nothing collected yet
  * should read "₹0.00", not a blank space that could be mistaken for a broken screen.
  */
-export function toCashPosition(
-  raw: MyCashOutputBody,
-  technicianName?: string | null,
-): CashPosition {
+export function toCashPosition(raw: MyCashOutputBody): CashPosition {
   return {
     outstandingLabel: formatRupeeString(raw.outstanding ?? "0"),
     collectedLabel: formatRupeeString(raw.collected ?? "0"),
     depositedLabel: formatRupeeString(raw.deposited ?? "0"),
     deposits: (raw.recent_deposits ?? [])
-      .map((deposit) => toCashDeposit(deposit, technicianName))
+      .map((deposit) => toCashDeposit(deposit))
       .filter((deposit): deposit is CashDeposit => deposit !== null),
   };
 }

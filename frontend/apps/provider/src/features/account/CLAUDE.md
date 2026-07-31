@@ -13,11 +13,11 @@ language I'm actually comfortable in".
 
 | File                       | Responsibility                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------ |
-| `account.types.ts`          | Post-mapper shapes (`CashPosition`, `CashDeposit`) and `AccountStanding`         |
+| `account.types.ts`          | Post-mapper shapes (`CashPosition`, `CashDeposit`) — the standing type lives in `../../lib/technicianStanding.ts` now, see below |
 | `account.constants.ts`      | The cash query key; `LANGUAGE_NAMES`/`LANGUAGE_OPTIONS` (duplicated from `apps/customer`, see its own comment) |
 | `account.api.ts`            | **The only data boundary.** `fetchCashPosition` — GET /me/cash only              |
-| `account.api.map.ts`        | Pure mappers — `toCashPosition`, `resolveReceiverName`                          |
-| `account.api.map.test.ts`   | Every mapping rule, including the self-deposit suppression                     |
+| `account.api.map.ts`        | Pure mappers — `toCashPosition`, `resolveReceiverName` (now just an empty-string-to-null narrow; the self-deposit suppression itself is server-side, see below) |
+| `account.api.map.test.ts`   | Every mapping rule, including the pinned "an empty received_by_name renders no receiver" case |
 | `account.fixtures.ts`       | Post-mapper fixtures, **imported by stories only**                              |
 | `useAccount.ts`             | The cash read. Does NOT own `standing`/`online` — see below                     |
 | `useLanguage.ts`            | Binds the stored language preference to i18n, in both directions (duplicated from `apps/customer`) |
@@ -55,27 +55,28 @@ same reason `today.api.map.ts` drops a job with no `booking_id`: no stable ident
 
 ### Self-deposit suppression — the receiver's name is hidden when it is the technician's own
 
-`GET /me/cash`'s `recent_deposits[].received_by_name` can legitimately be the SIGNED-IN
-TECHNICIAN'S OWN NAME: a self-deposit sets the acting party to the technician, so the backend
-honestly reports the technician as the receiver of their own deposit. Rendered verbatim, that reads
-as nonsense in a log whose entire question is "who has my money now" — worse, it actively misreports
-the technician's own outstanding liability by implying someone else took custody when nobody did.
+`GET /me/cash`'s `recent_deposits[].received_by_name` used to be able to legitimately be the
+SIGNED-IN TECHNICIAN'S OWN NAME: a self-deposit sets the acting party to the technician, so the
+backend used to honestly report the technician as the receiver of their own deposit. Rendered
+verbatim, that reads as nonsense in a log whose entire question is "who has my money now" — worse,
+it actively misreports the technician's own outstanding liability by implying someone else took
+custody when nobody did.
 
-`account.api.map.ts`'s `resolveReceiverName(receivedByName, technicianName)` suppresses (returns
-`null`) whenever the two names match after trimming whitespace, and passes the name through
-unchanged otherwise — including when there is no `technicianName` to compare against at all (this
-function's own unit tests, most obviously). The comparison is a plain, case-SENSITIVE, trimmed
-string equality: both names come from the same source of truth (`identity.Service`), so a real
-self-deposit matches exactly, and loosening the comparison further (case-folding, partial match)
-risks the one failure this suppression must never cause — hiding a real second party who happens to
-share a similar-looking name.
+**This is now suppressed server-side, not here.** `ListTechnicianDeposits`
+(`backend/db/queries/ledger.sql`, backend commit `dd65916`) blanks `received_by_name` to an empty
+string whenever `actor_user_id = technician_id` — comparing IDS, not names — alongside the
+pre-existing NULL-actor case. This feature used to re-derive the same suppression client-side by
+comparing `received_by_name` against the signed-in technician's own `name` (from
+`features/auth/session.store.ts`, threaded through `pages/AccountPage.tsx` →
+`useAccount`/`fetchCashPosition`/`toCashPosition`), which was fragile in exactly the way a name
+comparison always is: it could misfire for an admin who genuinely shares a technician's name, and it
+required the session to carry a name at all just for this one comparison.
 
-**Compared against the SESSION's `name`, not a technician id** — `features/auth/session.store.ts`'s
-`TechnicianSession` deliberately carries no id (see that store's file comment: "nothing anywhere
-reads it"). `name` is the one technician identity this app still holds client-side, so it is the
-only honest thing to compare against. `pages/AccountPage.tsx` is what reads
-`useSession((state) => state.name)` and threads it into `useAccount`/`fetchCashPosition` — this
-feature never imports `features/auth/` directly (see "Why this composes in `pages/`" below).
+`account.api.map.ts`'s `resolveReceiverName(receivedByName)` now does nothing more than narrow a
+falsy `received_by_name` (missing OR the empty string the backend now sends for a self-deposit or a
+NULL actor) to `null` — see that function's own comment. **Do not reintroduce a name comparison
+here**: the server's id-based comparison is strictly more correct than anything this feature could
+do with only a name to go on.
 
 ### Standing: the state and "contact support" — never a reason
 
@@ -83,19 +84,21 @@ feature never imports `features/auth/` directly (see "Why this composes in `page
 SAME copy the availability switch already shows for the same two states
 (`availability.suspendedStanding`/`availability.blockedStanding`) rather than near-duplicate strings.
 `GET /me/profile` sends the enum alone — deliberately no reason code and no ops note (see
-`features/availability/availability.api.ts`'s `ProviderStanding` comment) — because echoing either
-would tip off a technician under investigation. Inventing a reason here would be a guess this screen
-has no basis for making.
+`../../lib/technicianStanding.ts`'s `TechnicianStanding` comment) — because echoing either would tip
+off a technician under investigation. Inventing a reason here would be a guess this screen has no
+basis for making.
 
 ## Why this composes in `pages/`, not here
 
 There is no `AccountScreen.tsx` in this folder. Composing this feature's cash data with
 `features/availability/useAvailability.ts`'s `standing` (Task 10 already owns that query — see
-`useAccount.ts`'s own comment on why this feature does not add a second one) and
-`features/auth/session.store.ts`'s `name` (for the self-deposit comparison above) would require this
-feature to import two sibling features directly, which ENGINEERING-STANDARDS Part 1.3 forbids.
-`pages/AccountPage.tsx` is where all three meet — mirroring exactly how `pages/TodayPage.tsx`
-composes `features/today/` + `features/availability/` + `features/push/`. See `pages/CLAUDE.md`.
+`useAccount.ts`'s own comment on why this feature does not add a second one) would require this
+feature to import a sibling feature directly, which ENGINEERING-STANDARDS Part 1.3 forbids.
+`pages/AccountPage.tsx` is where the two meet — mirroring exactly how `pages/TodayPage.tsx` composes
+`features/today/` + `features/availability/` + `features/push/`. See `pages/CLAUDE.md`. (The
+self-deposit suppression above no longer needs this feature to reach into `features/auth/` either —
+it moved server-side, and `pages/AccountPage.tsx` no longer reads the session at all for this
+feature's sake.)
 
 ## Sign out
 
@@ -119,13 +122,16 @@ either.
 `account.api.map.ts`'s file comment), `@sethu/core` (`usePreferences`, via `useLanguage.ts`),
 `@sethu/i18n` (`provider` namespace, `account.*` keys; `supportedLanguages`, `isSupportedLanguage`,
 `loadLanguage`), `@sethu/ui-web` (`Button`, `Sheet`, `Skeleton`, `cn`), `@tanstack/react-query`,
-lucide-react.
+lucide-react, `../../lib/technicianStanding` (`TechnicianStanding` — the app-layer promotion
+`AccountBody.tsx` reads `standing`'s type from; see that file's own comment on why it lives at the
+app layer rather than being duplicated here or imported from `features/availability/` directly).
 
 ## Boundaries
 
 - **No sibling-feature imports, full stop.** Nothing in this folder imports `features/availability/`
-  or `features/auth/` — `standing` and `technicianName` arrive as plain arguments/props (mirrors
-  `AvailabilitySwitch`'s `isPushBlocked` prop in `features/availability/`).
+  or `features/auth/` — `standing` arrives as a plain argument/prop (mirrors `AvailabilitySwitch`'s
+  `isPushBlocked` prop in `features/availability/`), typed via `../../lib/technicianStanding.ts`
+  rather than a locally-duplicated union.
 - `AccountBody`/`CashCard`/`ClearingLog` stay props-only — Storybook drives every state from args, no
   transport, no store.
 - `resolveReceiverName` and `toCashPosition` are exported specifically so the suppression rule is
@@ -136,8 +142,10 @@ lucide-react.
 
 ## Impacted modules
 
-`pages/AccountPage.tsx` (the route target — composes this feature with `features/availability/` and
-reads `features/auth/session.store.ts` for the technician's name); `App.tsx`'s `account` route (now
-resolves to the real page, replacing the placeholder); `src/lib/signOut.ts` (its own comment noted
-this feature as the eventual caller — it now is); the `provider` i18n namespace's new `account.*`
-keys.
+`pages/AccountPage.tsx` (the route target — composes this feature with `features/availability/`;
+no longer reads `features/auth/session.store.ts` at all, now that the self-deposit suppression is
+server-side); `App.tsx`'s `account` route (now resolves to the real page, replacing the
+placeholder); `src/lib/signOut.ts` (its own comment noted this feature as the eventual caller — it
+now is); `src/lib/technicianStanding.ts` (the app-layer promotion this feature and
+`features/availability/` both consume for `standing`'s type); the `provider` i18n namespace's new
+`account.*` keys.
