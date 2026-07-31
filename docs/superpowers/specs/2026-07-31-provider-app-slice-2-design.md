@@ -315,16 +315,38 @@ Slice 1 shipped the customer app with no tests by decision. This slice does not 
 
 ## 9. Deployment
 
-Firebase Hosting for the three SPAs, Firebase App Hosting for the landing page, Cloud Run for the Go
-API, Cloud SQL for PostgreSQL with PostGIS, and FCM for push. Firebase alone cannot host this — there is
-no relational store behind it, and the dispatch ranking is a PostGIS query.
+**One cloud: GCP, `asia-south1` (Mumbai).** Firebase Hosting for the three SPAs and the landing page,
+Cloud Run for the Go API, Cloud SQL for PostgreSQL with PostGIS, and FCM for push.
+
+Firebase alone cannot host this — there is no relational store behind it, and the dispatch ranking is a
+PostGIS query. Cloud SQL is GCP rather than Firebase, so "entirely Firebase" is not on the table.
+
+**Why GCP over AWS.** FCM is Google, and push is now how a technician learns work exists — running
+compute elsewhere puts the credential and the sender in different clouds, with a second IAM model and a
+second place to look when a notification does not arrive. Cloud Run also fits a Go monolith with no
+cluster, load balancer or task definitions to maintain. AWS `ap-south-1` is the stronger Indian region
+in absolute terms, and would be the right call for multi-region or managed Kafka; for one city and one
+binary that edge does not cash out. Azure is ruled out absent an existing Microsoft relationship.
+
+**No frontend/backend split.** Three of the four frontends are static Vite builds, so there is no
+hosting decision for them at all. The landing page is the only candidate for a second vendor, and only
+if it needs SSR — if it can be statically exported it joins the others on Firebase Hosting and the
+question disappears. Adding a vendor buys a second deploy pipeline and a second DNS surface; it must
+earn that.
 
 **The dispatch worker must run exactly once, and Cloud Run autoscales.** Deploy the same image as two
 services: the API autoscaling with `SETHU_DISPATCH_ENABLED=false`, and a worker pinned at
 min = max = 1 with it true. The flag exists from slice 1, so this costs deploy configuration and no code.
 
+**Pin the API at `min-instances=1` as well.** Scale-to-zero means the first request after an idle period
+pays a cold start, and it lands on a customer opening the app. Go starts fast enough that this is
+sub-second rather than severe, but there is no reason to spend it.
+
 Firebase Hosting rewrites also resolve the `/j/*` SPA fallback that slice 1 recorded as an open
 deployment risk.
+
+Budget roughly **$55–80/month** before traffic — Cloud SQL is the bulk, plus the two pinned Cloud Run
+instances. Hosting and FCM are effectively free at this scale. Verify against current pricing.
 
 ## 10. Exit criteria
 
