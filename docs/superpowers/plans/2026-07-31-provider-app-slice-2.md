@@ -2000,9 +2000,27 @@ cd frontend && pnpm --filter @sethu/ui-web test && \
 
 Expected: PASS throughout.
 
+- [ ] **Step 8b: Make the bottom chrome platform-adaptive**
+
+The shell is being rebuilt here, so the platform work lands with it rather than touching it twice.
+
+`stampPlatform()` from `@sethu/core` already writes a platform marker; the shell reads it to pick its bottom treatment. Two behaviours, one component:
+
+- **iOS** — the bottom bar sits above the home indicator via `--safe-bottom`, with a translucent
+  surface so content scrolling under it reads as depth rather than as a gap.
+- **Android** — edge-to-edge, with the bar clearing the **gesture area**. This app already got this
+  wrong once: commit `79ab116` fixed it in the admin console. That fix must become shell behaviour
+  here rather than staying app-local, or the next app repeats it.
+
+The `--safe-*` custom properties stay the single mechanism — no `env(safe-area-inset-*)` scattered
+through components, and no bare `header`/`nav` element rules, which was the trap `apps/customer`
+recorded in its rule 2.
+
+Add a Storybook story per platform so the difference is reviewable without a device.
+
 - [ ] **Step 9: Update the CLAUDE.md files**
 
-`packages/ui-web/CLAUDE.md` — add the three components. `apps/customer/CLAUDE.md` — amend rule 4 to say the shell now lives in `@sethu/ui-web` and `TabBar` stays local because it reads the app's route table; note that `MobileShell` takes it as a slot.
+`packages/ui-web/CLAUDE.md` — add the three components and the platform-adaptive bottom rule. `apps/customer/CLAUDE.md` — amend rule 4 to say the shell now lives in `@sethu/ui-web` and `TabBar` stays local because it reads the app's route table; note that `MobileShell` takes it as a slot.
 
 - [ ] **Step 10: Commit**
 
@@ -2658,6 +2676,128 @@ Required, and unobtainable without them:
 **This cannot be done on a simulator.** iOS simulators do not receive remote push, so a physical device is required.
 
 Walk the exit criteria end to end: install → sign in → grant permission → go online → have dispatch assign a job → **receive the push** → tap it and land on the right job → depart, arrive, photos, OTP, complete → see the cash and the clearing log → go offline. Then confirm a technician who **denies** permission cannot go online and is told why.
+
+---
+
+## Task 15: Native platform behaviour
+
+**Executes after Task 13 and before Task 14** — these behaviours attach to screens, so the screens must exist. Numbered last; sequenced here.
+
+**Files:**
+- Create: `packages/core/src/native/{useBackButton.ts,haptics.ts,statusBar.ts,keyboard.ts}`, `packages/core/src/native/CLAUDE.md`
+- Modify: `apps/provider/src/main.tsx`, `apps/customer/src/main.tsx`, `packages/ui-web/src/components/Sheet.tsx`
+- Test: `packages/core/src/native/useBackButton.test.ts`
+
+**Interfaces:**
+- Consumes: Task 7's shell, Task 8's routes.
+- Produces: `useBackButton(handler: () => boolean)` (return `true` if handled, `false` to let the app exit), `tapFeedback(kind: "light" | "success" | "warning")`, `syncStatusBar(theme: "light" | "dark")`.
+
+- [ ] **Step 1: Write the failing test for the back-button stack**
+
+```ts
+import { describe, expect, it } from "vitest";
+
+import { createBackHandlerStack } from "./useBackButton";
+
+describe("createBackHandlerStack", () => {
+  // Android's back button is the single most-noticed native behaviour. Unhandled, it exits the app
+  // from any screen - so a technician mid-job taps back to close a sheet and loses the whole app.
+  it("routes back to the most recently registered handler", () => {
+    const stack = createBackHandlerStack();
+    const calls: string[] = [];
+    stack.push(() => { calls.push("screen"); return true; });
+    stack.push(() => { calls.push("sheet"); return true; });
+
+    stack.handle();
+    expect(calls).toEqual(["sheet"]);
+  });
+
+  // A handler that declines (returns false) passes the press down, so a screen can opt out without
+  // knowing what is below it.
+  it("falls through to the next handler when one declines", () => {
+    const stack = createBackHandlerStack();
+    const calls: string[] = [];
+    stack.push(() => { calls.push("screen"); return true; });
+    stack.push(() => { calls.push("sheet"); return false; });
+
+    stack.handle();
+    expect(calls).toEqual(["sheet", "screen"]);
+  });
+
+  // Unregistering must not disturb handlers registered after it - unmount order is not registration
+  // order in React.
+  it("removes a handler without shifting the others", () => {
+    const stack = createBackHandlerStack();
+    const calls: string[] = [];
+    const remove = stack.push(() => { calls.push("first"); return true; });
+    stack.push(() => { calls.push("second"); return true; });
+    remove();
+
+    stack.handle();
+    expect(calls).toEqual(["second"]);
+  });
+
+  // With nothing registered the press is NOT swallowed, so the OS default (exit) still applies on
+  // the root screen. Swallowing it there traps the user in the app.
+  it("reports unhandled when the stack is empty", () => {
+    expect(createBackHandlerStack().handle()).toBe(false);
+  });
+});
+```
+
+- [ ] **Step 2: Run to verify failure**
+
+```bash
+cd frontend && pnpm --filter @sethu/core test
+```
+
+- [ ] **Step 3: Add the plugins**
+
+```bash
+cd frontend && pnpm --filter @sethu/core add @capacitor/haptics @capacitor/keyboard @capacitor/status-bar
+```
+
+`@capacitor/app` is already a dependency (the resume listener uses it).
+
+- [ ] **Step 4: Implement the back-button stack**
+
+A last-in-first-out stack, because that is the order a user perceives: a sheet opened over a screen must consume back before the screen does. Wire it to `App.addListener("backButton", …)` on Android only — iOS has no hardware back, and registering there is dead code that reads as support.
+
+- [ ] **Step 5: Haptics on the three moments that earn them**
+
+OTP accepted, going online, and completing a job. **Not** on every tap: haptics on ordinary navigation is the thing that makes an app feel cheap rather than native, and Android users disable system haptics precisely because apps overuse them.
+
+- [ ] **Step 6: Keyboard handling**
+
+`resize: "native"` in `capacitor.config.ts` for both apps, so the OTP and phone fields are not covered by the keyboard — currently they are, on a small Android handset.
+
+- [ ] **Step 7: Status bar**
+
+Tint matched to the app bar, with light icons on dark and dark on light. Re-applied on resume, since the OS resets it.
+
+- [ ] **Step 8: Make `Sheet` feel native**
+
+Drag-to-dismiss on both platforms, honouring `prefers-reduced-motion`. The `OtpSheet` in the provider app is the one a technician touches on every job, so it is the one this is for.
+
+- [ ] **Step 9: Test, gate, CLAUDE.md, commit**
+
+```bash
+cd frontend && pnpm --filter @sethu/core test && \
+  pnpm turbo build && pnpm turbo typecheck && pnpm lint && pnpm format:check && pnpm i18n:check
+git add frontend
+git commit -m "feat(core): add native platform behaviour across the apps
+
+Android's back button was unhandled, so a back press exited the app from any
+screen - a technician tapping back to close a sheet lost the whole app. It now
+routes through a last-in-first-out handler stack, which is the order a user
+perceives: a sheet consumes back before the screen under it. With nothing
+registered the press falls through to the OS, so the root screen still exits.
+
+Also: haptics on the three moments that earn them (OTP accepted, going online,
+job completed) and nowhere else, keyboard resize so the OTP field is not covered
+on a small handset, status-bar tint matched to the app bar and re-applied on
+resume, and drag-to-dismiss sheets."
+```
 
 ---
 
