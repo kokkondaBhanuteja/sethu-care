@@ -193,6 +193,37 @@ func TestDemoAccountBypassesOTP(t *testing.T) {
 	}
 }
 
+// The demo bypass must stay gated by the SAME audience rule as an ordinary login: if the reserved
+// review phone has not been pre-provisioned as a technician, a technician-audience verify must be
+// refused and must create NO user row — exactly like any other unprovisioned phone. Before the
+// demo path was routed through resolveUser, it called findOrCreateCustomer directly and would have
+// silently self-registered this phone as a CUSTOMER instead.
+func TestDemoAccountBypassStillRefusesUnprovisionedTechnician(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	const demoPhone = "+919000000098"
+	const demoCode = "000000"
+	service := identity.NewService(pool, identity.WithDemoAccount(demoPhone, demoCode))
+	ctx := context.Background()
+
+	// Deliberately NOT pre-provisioned — the demo phone has no users row at all.
+
+	if _, err := service.RequestOTP(ctx, demoPhone); err != nil {
+		t.Fatalf("RequestOTP demo: %v", err)
+	}
+
+	if _, err := service.VerifyOTP(ctx, demoPhone, demoCode, identity.AudienceTechnician); !errors.Is(err, identity.ErrOtpInvalid) {
+		t.Fatalf("demo verify with AudienceTechnician and no technician row = %v, want ErrOtpInvalid", err)
+	}
+
+	var userCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE phone = $1`, demoPhone).Scan(&userCount); err != nil {
+		t.Fatalf("counting users: %v", err)
+	}
+	if userCount != 0 {
+		t.Fatalf("users rows for unprovisioned demo technician phone = %d, want 0", userCount)
+	}
+}
+
 // ---------------------------------------------------------------------------
 
 func newService(t *testing.T) (*identity.Service, *pgxpool.Pool) {
