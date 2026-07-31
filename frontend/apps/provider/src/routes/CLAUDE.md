@@ -25,7 +25,25 @@ Contents:
   `usePushPermission().isBlocking` is true. Mounted INSIDE `RequireSession` for `today`/`jobPattern`/
   `account` only — never around `notificationsRequired` itself (that would redirect the destination
   into itself) and never around `signIn`/`jobLink` (neither carries a session, so neither is wrapped
-  in `RequireSession` either, and this guard never runs without it).
+  in `RequireSession` either, and this guard never runs without it). **Checks
+  `status === "loading"` FIRST and renders nothing (waits) rather than redirecting** — mirrors
+  `RequireSession`'s own `"loading"` handling. This is a CRITICAL fix: native's permission check is
+  asynchronous, so `status` starts `"loading"` on every fresh mount; reading `isBlocking` alone (which
+  folds "not yet known" into "blocking") used to redirect a technician who had ALREADY granted
+  permission before the real check ever resolved, with nothing left to bring them back. See
+  `features/push/CLAUDE.md`'s "`"loading"` and the shared store" section for the full story.
+
+Business logic: none beyond the two redirect decisions above.
+
+Dependencies: `../features/auth/session.store` (`useSession`), `../features/push/usePushPermission`,
+`react-router`.
+
+- `RequirePushPermission.test.tsx` — the guard's redirect wiring with `usePushPermission` MOCKED
+  (drives `isBlocking` directly).
+- `RequirePushPermission.native-resolution.test.tsx` — the CRITICAL regression test, with
+  `usePushPermission` NOT mocked: mocks the Capacitor plugins underneath it instead, so the real
+  async `"loading"` → `"granted"` resolution is exercised. Fails against the pre-fix guard (see the
+  file's own comment for the verified failure mode).
 
 Business logic: none beyond the two redirect decisions above.
 
@@ -34,9 +52,9 @@ Dependencies: `../features/auth/session.store` (`useSession`), `../features/push
 
 Boundaries: `RequireSession` reads only `status` from the session store — it does not touch `token`
 directly, so a screen's own data fetching is what actually needs it, not the guard.
-`RequirePushPermission` reads only `isBlocking` — the same value Task 10's availability switch reads,
-so the two can never disagree about what "blocked" means. This folder never imports a feature's UI,
-only its guard-relevant state.
+`RequirePushPermission` reads `status` (to wait on `"loading"`) and `isBlocking` — the latter is the
+same value Task 10's availability switch reads, so the two can never disagree about what "blocked"
+means. This folder never imports a feature's UI, only its guard-relevant state.
 
 Impacted modules: every route in `App.tsx` except `/sign-in` and `/j/:token` wraps in
 `RequireSession`; `today`/`jobPattern`/`account` additionally wrap in `RequirePushPermission`. Tasks

@@ -1,20 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { create } from "zustand";
 import { App } from "@capacitor/app";
 import { PushNotifications } from "@capacitor/push-notifications";
 import type { PermissionState } from "@capacitor/core";
 import { currentPlatform } from "@sethu/core";
 
-export type PushPermissionStatus = "granted" | "denied" | "prompt";
+export type PushPermissionStatus = "loading" | "granted" | "denied" | "prompt";
 
 /**
  * Push is the ONLY routine channel by which work arrives — the per-job SMS was retired. A
  * technician who declined the OS prompt is invisible to dispatch with no symptom: they sit online
  * all day wondering why the phone is quiet, and nothing in the app tells them why. So the app blocks
- * rather than degrading — anything short of "granted" blocks, including "never asked", because a
- * technician who has not yet decided is exactly as unreachable as one who said no.
+ * rather than degrading — anything short of "granted" blocks, including "never asked" and the
+ * transient "loading" state (native's `checkPermissions()` is async — see below), because a
+ * technician whose real status is not yet known must not be treated as reachable.
  *
  * Pure and exported on its own so Task 10's availability switch can reuse the exact same rule the
  * blocking screen uses, rather than re-deriving "is this bad" from `status` a second way.
+ *
+ * NOTE: this governs the availability switch's "is this bad" question, NOT whether a route guard
+ * should redirect. `RequirePushPermission` deliberately treats `"loading"` as a THIRD condition (wait,
+ * neither render the guarded screen nor redirect) — see that file's comment for why folding "loading"
+ * into "blocking" there caused CRITICAL-1.
  */
 export function isBlockingPermission(status: PushPermissionStatus): boolean {
   return status !== "granted";
@@ -34,6 +41,10 @@ export function isBlockingPermission(status: PushPermissionStatus): boolean {
  * `status`/`isBlocking`, exactly as documented.
  */
 const DEV_PUSH_BYPASS = import.meta.env.DEV && import.meta.env.VITE_PUSH_DEV_BYPASS === "true";
+
+function isNativePlatform(): boolean {
+  return currentPlatform() !== "web";
+}
 
 // Capacitor reports a fourth value, "prompt-with-rationale" (Android, after one refusal but before
 // "don't ask again") — it still has not been decided either way, so it folds into "prompt" rather
@@ -58,15 +69,86 @@ function mapWebPermission(permission: NotificationPermission): PushPermissionSta
  * (lines 20-27): a missing `Notification` API (an older embedded WebView, or a non-secure origin)
  * is indistinguishable from a refusal as far as a technician is concerned, so it is treated as one
  * rather than assumed to be fine. Unlike that hook's two-bucket vocabulary (ok/permissionDenied),
- * this maps onto THIS hook's three states, so "never asked" (`Notification.permission ===
+ * this maps onto THIS hook's vocabulary, so "never asked" (`Notification.permission ===
  * "default"`) reaches `isBlockingPermission` as `"prompt"` and blocks exactly like native's "never
  * asked" does — the whole reason this reads the real signal instead of assuming "granted" (see the
- * hook's own doc comment below).
+ * hook's own doc comment below). Web's check is synchronous, so web never sees `"loading"` at all.
  */
 function readWebPermissionStatus(): PushPermissionStatus {
   if (typeof Notification === "undefined") return "denied";
   return mapWebPermission(Notification.permission);
 }
+
+interface PushPermissionStoreState {
+  status: PushPermissionStatus;
+  refresh: () => Promise<void>;
+  request: () => Promise<void>;
+}
+
+/**
+ * THE SHARED STORE — CRITICAL FIX, read before touching this.
+ *
+ * This used to be a plain `useState` inside the hook, so `RequirePushPermission` and
+ * `PushRequiredScreen` (and `TodayPage`) each held their OWN independent copy of "what is the
+ * permission status right now". On native, `PushNotifications.checkPermissions()` is asynchronous,
+ * so a fresh hook instance starts at some seed value and only learns the real answer after a round
+ * trip. `RequirePushPermission` used to seed to `"prompt"` and read it on the FIRST render — before
+ * that round trip resolved — and `<Navigate replace>` away, unmounting itself. `PushRequiredScreen`
+ * then mounted ITS OWN hook instance, which resolved correctly to `"granted"`, but nothing was left
+ * that would ever navigate the technician back: a technician who had genuinely granted permission
+ * relaunching the app could never reach today's jobs again.
+ *
+ * A module-level zustand store fixes this by construction: every mounted hook instance reads and
+ * writes the SAME `status`, so whichever instance's `checkPermissions()` resolves first updates the
+ * value every other mounted consumer observes too — there is no second copy left to disagree.
+ */
+const usePushPermissionStore = create<PushPermissionStoreState>((set, get) => ({
+  status: DEV_PUSH_BYPASS ? "granted" : isNativePlatform() ? "loading" : readWebPermissionStatus(),
+
+  refresh: async () => {
+    if (DEV_PUSH_BYPASS) return;
+    if (isNativePlatform()) {
+      const result = await PushNotifications.checkPermissions();
+      const nextStatus = toPushPermissionStatus(result.receive);
+      set({ status: nextStatus });
+      // IMPORTANT 2's fix: register() must run on EVERY check that resolves to "granted", not only
+      // the moment `request()` itself flips the OS prompt to granted. Without this, a technician who
+      // signs out (deleting their server-side device row) and signs back in already has OS-level
+      // permission, so `request()` never runs again — no device row is ever recreated, and the
+      // technician goes online invisibly. This also recovers a rotated iOS APNs token on the next
+      // launch/resume, and repopulates `push.api.ts`'s module-level `lastKnownDeviceToken` (reset to
+      // null on every fresh launch) so sign-out can actually unregister THIS technician's token
+      // rather than leaving it live for whoever holds the handset next.
+      //
+      // Safe to call unconditionally: `PushNotifications.register()` only asks the OS/FCM for a
+      // token and fires the `registration` event `usePushNotificationListeners.ts` already listens
+      // for app-lifetime; that listener's POST is idempotent server-side (upsert keyed on token), so
+      // calling this on every launch and every resume is cheap, not wasteful.
+      if (nextStatus === "granted") await PushNotifications.register();
+      return;
+    }
+    set({ status: readWebPermissionStatus() });
+  },
+
+  request: async () => {
+    const currentStatus = get().status;
+    if (DEV_PUSH_BYPASS || currentStatus === "denied") return;
+
+    if (isNativePlatform()) {
+      const result = await PushNotifications.requestPermissions();
+      const nextStatus = toPushPermissionStatus(result.receive);
+      set({ status: nextStatus });
+      // register() is what actually asks the OS for a token and fires the 'registration' listener
+      // (usePushNotificationListeners.ts) that POSTs it — requesting permission alone gets none.
+      if (nextStatus === "granted") await PushNotifications.register();
+      return;
+    }
+
+    if (typeof Notification === "undefined") return;
+    const permission = await Notification.requestPermission();
+    set({ status: mapWebPermission(permission) });
+  },
+}));
 
 export interface UsePushPermissionResult {
   status: PushPermissionStatus;
@@ -94,23 +176,16 @@ export interface UsePushPermissionResult {
  * granted browser notifications is not re-blocked for no reason, but the default ("never asked")
  * still blocks, same as native. `DEV_PUSH_BYPASS` (above) is the one explicit, non-default,
  * non-production escape hatch for local development.
+ *
+ * ON NATIVE, `status` starts `"loading"` — `checkPermissions()` is async, and this hook has no
+ * synchronous answer to give on first render. Consumers that redirect on a blocking permission
+ * (`RequirePushPermission`) MUST treat `"loading"` as "wait", not as "blocking" — see that file.
  */
 export function usePushPermission(): UsePushPermissionResult {
-  const isNative = currentPlatform() !== "web";
-  const [status, setStatus] = useState<PushPermissionStatus>(() => {
-    if (DEV_PUSH_BYPASS) return "granted";
-    return isNative ? "prompt" : readWebPermissionStatus();
-  });
-
-  const refresh = useCallback(async () => {
-    if (DEV_PUSH_BYPASS) return;
-    if (isNative) {
-      const result = await PushNotifications.checkPermissions();
-      setStatus(toPushPermissionStatus(result.receive));
-      return;
-    }
-    setStatus(readWebPermissionStatus());
-  }, [isNative]);
+  const isNative = isNativePlatform();
+  const status = usePushPermissionStore((state) => state.status);
+  const refresh = usePushPermissionStore((state) => state.refresh);
+  const request = usePushPermissionStore((state) => state.request);
 
   // Checked on mount, and re-checked below on every resume (native) / focus (web) — permission can
   // change OUTSIDE this app (Settings, or the browser's own site-permissions panel) while it is
@@ -147,23 +222,7 @@ export function usePushPermission(): UsePushPermissionResult {
     return () => window.removeEventListener("focus", onFocus);
   }, [isNative, refresh]);
 
-  const request = useCallback(async () => {
-    if (DEV_PUSH_BYPASS || status === "denied") return;
+  const boundRequest = useCallback(() => request(), [request]);
 
-    if (isNative) {
-      const result = await PushNotifications.requestPermissions();
-      const nextStatus = toPushPermissionStatus(result.receive);
-      setStatus(nextStatus);
-      // register() is what actually asks the OS for a token and fires the 'registration' listener
-      // (usePushNotificationListeners.ts) that POSTs it — requesting permission alone gets none.
-      if (nextStatus === "granted") await PushNotifications.register();
-      return;
-    }
-
-    if (typeof Notification === "undefined") return;
-    const permission = await Notification.requestPermission();
-    setStatus(mapWebPermission(permission));
-  }, [isNative, status]);
-
-  return { status, request, isBlocking: isBlockingPermission(status) };
+  return { status, request: boundRequest, isBlocking: isBlockingPermission(status) };
 }

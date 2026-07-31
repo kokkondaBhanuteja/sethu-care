@@ -14,8 +14,9 @@ until permission is resolved, and re-checks whenever it might have changed.
 
 | File                                | Responsibility                                                              |
 | ------------------------------------ | ----------------------------------------------------------------------------- |
-| `usePushPermission.ts`               | `PushPermissionStatus`, `isBlockingPermission` (pure, tested), `DEV_PUSH_BYPASS`, and the hook: `{status, request, isBlocking}`. Owns the resume (native) / focus (web) re-check listeners. |
-| `usePushPermission.test.ts`          | `isBlockingPermission`'s three branches. |
+| `usePushPermission.ts`               | `PushPermissionStatus` (now four values — see "loading" below), `isBlockingPermission` (pure, tested), `DEV_PUSH_BYPASS`, a module-level zustand store (`usePushPermissionStore`, not exported) holding the ONE shared `status`, and the hook: `{status, request, isBlocking}`. Owns the resume (native) / focus (web) re-check listeners. |
+| `usePushPermission.test.ts`          | `isBlockingPermission`'s branches. |
+| `usePushPermission.registration.test.tsx` | Drives the real Capacitor mocks (not a mocked hook) to prove `PushNotifications.register()` fires on a launch where permission is ALREADY granted, not only inside `request()`'s own grant transition. |
 | `usePushNotificationListeners.ts`    | The app-LIFETIME native wiring — `registration` (POSTs the token) and `pushNotificationActionPerformed` (navigates to the tapped job), plus `readBookingId` (exported, tested). Mounted once, in `App.tsx`, never per-route. |
 | `usePushNotificationListeners.test.ts` | `readBookingId`'s narrowing — a malformed payload must fail closed, never navigate. |
 | `push.api.ts`                        | The only data boundary: `registerDeviceToken`, `unregisterDeviceToken`, and `getLastKnownDeviceToken` (the module-level cache `src/lib/signOut.ts` reads at sign-out). |
@@ -47,6 +48,18 @@ until permission is resolved, and re-checks whenever it might have changed.
 - **Registration is keyed on the TOKEN server-side and idempotent.** `usePushNotificationListeners`
   re-POSTs on every `registration` event without checking whether this is the first one — tokens
   rotate, and re-registering a still-valid token is a no-op on the backend.
+- **`PushNotifications.register()` is called on EVERY resolution that lands on `"granted"`** — inside
+  the shared store's `refresh()`, not only inside `request()`'s own grant transition. Before this fix
+  it was called ONLY from `request()`, so a technician who already had OS-level permission (every
+  relaunch after the first grant, and always the case right after signing back in following a
+  sign-out) never triggered a fresh registration: no device row is recreated after
+  `DELETE /me/devices/{token}` runs at sign-out, an iOS token rotation is never re-POSTed (FCM returns
+  UNREGISTERED and `internal/push/push.go` deletes the row, with no recovery), and `push.api.ts`'s
+  module-level `lastKnownDeviceToken` — reset to `null` on every fresh launch — never gets
+  repopulated, so a later sign-out silently unregisters nothing (a handset handover leaves the
+  previous technician's row live, and THEIR job notifications land on the next person's phone). Safe
+  to call unconditionally: registration is idempotent server-side, so calling it on every launch
+  (and every resume/focus recheck) is cheap, not wasteful.
 - **`data.booking_id` is the tap-to-open contract**, verified against
   `backend/internal/push/fcm.go`'s `FCMSender.Send` — the FCM `data` block carries exactly that key.
   `notification.data` arrives typed `any` off the native bridge; `readBookingId` in
@@ -90,6 +103,37 @@ simply never fire on the web platform's plugin implementation, so it stays inert
 construction, not by an explicit web branch — there is nothing to POST a token for or navigate on a
 tap of, on web, regardless of `status`.
 
+## `"loading"` and the shared store — CRITICAL FIX, read before touching `usePushPermission.ts`
+
+`status` used to be a plain per-hook-instance `useState`, seeded on native to `"prompt"` because
+there was no fourth state to seed it to while `PushNotifications.checkPermissions()`'s async result
+was still in flight. `RequirePushPermission` (routes) read that seeded, not-yet-real value on its
+FIRST render and redirected to `notificationsRequired` before the real check ever resolved — a
+technician who had genuinely granted permission was bounced there on every relaunch, and
+`PushRequiredScreen`, mounted in response, held its OWN independent hook instance that resolved
+correctly to `"granted"` but had nothing wired to navigate anywhere. The guard was one-way: nothing
+ever brought that technician back.
+
+The fix has two parts:
+
+1. **A fourth status, `"loading"`**, native's honest starting value (web's check is synchronous, so
+   web never sees it). `isBlockingPermission("loading")` is still `true` (a technician whose real
+   status is not yet known must not be treated as reachable — this is what Task 10's availability
+   switch and `TodayPage`'s `isPushBlocked` still want), but `RequirePushPermission` checks
+   `status === "loading"` BEFORE checking `isBlocking`, and renders nothing (waits) rather than
+   redirecting — mirrors `RequireSession`'s own `"loading"` handling exactly.
+2. **One shared module-level zustand store**, not a `useState` per hook instance. Every mounted
+   `usePushPermission()` call reads and writes the SAME `status`, so `RequirePushPermission` (which
+   stays mounted while waiting, per point 1) observes the real answer the moment ANY instance's
+   `checkPermissions()` resolves — there is no second, disagreeing copy left for a screen to be
+   stranded behind.
+
+`PushRequiredScreen` ALSO navigates back to `PROVIDER_ROUTES.today` itself once `status === "granted"`
+(a `useEffect` keyed on `status`) — belt-and-braces for the case where a technician grants permission
+FROM that exact screen (tapping "Enable", or resolving it in OS Settings and returning to the app):
+that route is deliberately NOT wrapped in `RequirePushPermission` (see `routes/CLAUDE.md`), so nothing
+else in the tree will ever navigate a technician away from it once they grant.
+
 ## Why the listener split (two hook files, not one)
 
 `usePushPermission` is read from `RequirePushPermission` (routes) and `PushRequiredScreen` — both
@@ -125,4 +169,5 @@ react-router (`useNavigate`, for the tap-to-open listener).
 `notificationsRequired` itself is deliberately NOT gated by it); `src/lib/signOut.ts` (reads
 `getLastKnownDeviceToken`); `main.tsx`'s `onUnauthorized`; the `provider` i18n namespace's new
 `pushRequired.*` keys; Task 10's availability switch, which is the reason `isBlockingPermission` is
-exported as its own pure function rather than inlined.
+exported as its own pure function rather than inlined; `routes/RequirePushPermission.tsx` (now reads
+`status` as well as `isBlocking`, to wait on `"loading"` — see `routes/CLAUDE.md`).
