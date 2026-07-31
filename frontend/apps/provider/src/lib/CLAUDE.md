@@ -51,6 +51,12 @@ Contents:
   catch — reversing it means the next technician to hold this handset receives the previous one's
   job notifications. Also covers: no device token to unregister, and the unregister call failing
   (both still clear the session — best-effort).
+- `useIsOnline.ts` — `useIsOnline()`, `navigator.onLine` via `useSyncExternalStore`. Mirrors
+  `apps/admin/src/features/auth/useIsOnline.ts` exactly (Task 14, the a11y/polish pass). Consumed
+  today only by `features/auth/SignInScreen.tsx` — sign-in is the one screen with no query or
+  mutation already in flight to fail informatively, unlike every other screen, which already
+  degrades through `errorCopy.ts`'s `network`/`timeout` entries (reads) or the app-wide
+  `MutationCache` toast (writes). Promote out of `lib/` if a second screen needs it.
 - `technicianStanding.ts` — `TechnicianStanding`, the technician's admin standing
   (`ACTIVE`/`SUSPENDED`/`BLOCKED`, mirrors `GET /me/profile`'s `standing` field). A second Part 3.2
   promotion alongside `signOut.ts`, same shape: `features/availability/` and `features/account/`

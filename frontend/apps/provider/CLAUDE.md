@@ -167,6 +167,46 @@ Apache and S3+CloudFront forms.
   (`pushRequired.deniedExplainerWeb`) instead of a button that visibly does nothing on a mandatory,
   unskippable screen.
 
+## Native configuration and the device pass (Task 14)
+
+`cap sync` was finally run on a machine with Xcode (the previous task could only add
+`@capacitor/haptics`/`keyboard`/`status-bar`/`push-notifications` to `package.json` — it had no
+native toolchain to sync them into `ios/`/`android/`). The resulting diff is small and mechanical:
+`ios/App/Podfile`(`.lock`) gained the four new pods, `android/app/capacitor.build.gradle` +
+`android/capacitor.settings.gradle` gained the four new Gradle modules. An `xcodebuild -sdk
+iphonesimulator` build of the synced project succeeds. Android has no SDK on this machine, so only
+the file-level sync (not a Gradle build) was verified — see the Task 14 report.
+
+**Two native permission declarations `cap sync` does NOT add**, needed because
+`@capacitor/geolocation` and `@capacitor/push-notifications` ship with empty/near-empty manifests of
+their own (the consuming app must ask):
+- `ios/App/App/Info.plist`: `NSLocationWhenInUseUsageDescription` — without it, requesting location
+  permission (`features/availability/useOnlineLocation.ts`) crashes the app on a real device rather
+  than showing the OS prompt.
+- `android/app/src/main/AndroidManifest.xml`: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`
+  (geolocation) and `POST_NOTIFICATIONS` (push — a runtime permission since Android 13/API 33; this
+  app's `targetSdkVersion` is 35, so without the manifest declaration
+  `PushNotifications.requestPermissions()` has nothing to request and the OS prompt never appears).
+
+Neither addition needs the Firebase project or Apple Push key that Steps 5–6 are blocked on — they
+are plain native config, not credentials.
+
+**Accessibility/polish sweep**: `AvailabilitySwitch`'s hit area grew to 44px (`size-11`) around its
+visually-smaller pill, plus an `aria-live="polite"` region that speaks the online/offline state on
+ANY change, not only a press the same screen reader made (ops forcing this technician offline while
+backgrounded is the case a `role="switch"`'s own `aria-checked` announcement does not cover) — see
+`features/availability/CLAUDE.md`. The job screen's `tel:` link gained the same focus ring every
+button already has. `lib/useIsOnline.ts` (new, mirrors `apps/admin`'s own) blocks sending/resending
+an OTP with no network and says so, rather than failing after a round trip — see
+`features/auth/CLAUDE.md`. `vite.config.ts` gained the same vendor-chunk split (`react`/`router`/
+`query`) `apps/customer` and `apps/admin` already had — this app was shipping its entire bundle
+(react, router, query, every feature) as one chunk with no vendor split at all, which is most of why
+first paint (`index` chunk + CSS) measured above `docs/admin-console-status.md`'s 146 KB gzip
+precedent even though this is the smaller app. The split does not shrink the total (no route in this
+app is `React.lazy`-loaded, so nothing is deferred past first paint) but puts the rarely-changing
+vendor code in its own cacheable chunk, same as the other two apps. See the Task 14 report for actual
+gzip numbers before/after.
+
 ## Dependencies
 
 `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand

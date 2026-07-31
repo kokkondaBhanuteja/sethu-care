@@ -27,6 +27,7 @@ const meta = {
     error: null,
     resendIn: 0,
     onResend: () => {},
+    isOnline: true,
   },
 } satisfies Meta<typeof SignInBody>;
 
@@ -54,6 +55,19 @@ export const PhoneInvalid: Story = {
   render: (args) => (
     <Framed>
       <SignInBody {...args} phone="1234567890" />
+    </Framed>
+  ),
+};
+
+/**
+ * No network. Sending a code needs a round trip that cannot succeed offline, so the button is
+ * disabled and this says so up front rather than failing after the fact — mirrors
+ * apps/admin/src/features/auth/LoginScreen.tsx's offline treatment of its own login form.
+ */
+export const PhoneOffline: Story = {
+  render: (args) => (
+    <Framed>
+      <SignInBody {...args} phone="9876543210" isOnline={false} />
     </Framed>
   ),
 };

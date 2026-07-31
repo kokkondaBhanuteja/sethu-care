@@ -64,13 +64,23 @@ has no such field; the refusal happens at verify, when the phone is actually loo
   — `@sethu/core`), AFTER `signIn(session)` persists but before the navigation away — one of exactly
   three moments across this app that earn one; see `packages/core/src/native/haptics.ts`'s own
   comment before adding a fourth.
+- **Offline blocks sending/resending a code, on the phone step only** (Task 14). `SignInScreen.tsx`
+  calls `../../lib/useIsOnline.ts`'s `useIsOnline()` and passes it down as `SignInBodyProps.isOnline`;
+  `PhoneStep.tsx` folds it into `canSubmit` and shows the shared `common:offline.banner` copy instead
+  of the generic `ErrorState` (there is no failed request yet for that to describe — offline is known
+  before the round trip is attempted, same reasoning as
+  `apps/admin/src/features/auth/LoginScreen.tsx`'s login-form treatment). `CodeStep.tsx` is
+  deliberately NOT gated the same way: `OtpInput`'s `onComplete` auto-submits on the sixth digit, and
+  fighting that with a hard block would need more surgery than a network hint is worth — a verify
+  attempted offline still fails informatively through the existing `ErrorState` path.
 
 ## Dependencies
 
 `@sethu/ui-web` (`OtpInput`, `Button`, `Input`, `Label`, `AppBar`, `MobileShell`), `@sethu/core`
 (`loadPreference`/`savePreference` — NOT `useSession`, which is the customer/admin session; this
 feature owns its own store because the shape differs, see `session.store.ts`; also `tapFeedback`,
-Task 15), `@sethu/api-client`, `../../components/states/ErrorState`, `../../routes/routes.constants`.
+Task 15), `@sethu/api-client`, `../../components/states/ErrorState`, `../../routes/routes.constants`,
+`../../lib/useIsOnline` (Task 14, `SignInScreen.tsx` only).
 
 The `provider` i18n namespace ships English placeholders for hi/te (recorded exception, same shape
 as the `live` namespace) — see `packages/i18n/CLAUDE.md`.

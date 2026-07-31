@@ -22,7 +22,9 @@
     "switchLabel": "Available for jobs",
     "pushBlocked": "Turn on notifications to go online",
     "suspendedStanding": "Your account is suspended. Contact support.",
-    "blockedStanding": "Your account is blocked. Contact support."
+    "blockedStanding": "Your account is blocked. Contact support.",
+    "announceOnline": "You are online. Jobs may be assigned to you.",
+    "announceOffline": "You are offline. You will not receive new jobs."
   },
   "pushRequired": {
     "title": "Turn on notifications",

@@ -67,7 +67,10 @@ export function JobBody({
         {job.customerPhone ? (
           <a
             href={`tel:${job.customerPhone}`}
-            className="flex min-h-11 items-center gap-3 text-base text-link"
+            className={cn(
+              "flex min-h-11 items-center gap-3 text-base text-link",
+              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            )}
           >
             <Phone className="size-5 shrink-0" aria-hidden="true" />
             {job.customerPhone}

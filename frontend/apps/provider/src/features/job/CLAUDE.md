@@ -104,7 +104,10 @@ must stay usable from both without knowing which chrome wraps it.
   otherwise a retry after a failed upload silently does nothing.
 - **The customer's phone is a real `tel:` link.** Someone locked outside a building should not have to
   copy a number into their dialler. Only rendered when the wire actually sent one (see the fixed
-  regression above — this is now true in both modes, not only break-glass).
+  regression above — this is now true in both modes, not only break-glass). Carries the same
+  `focus-visible:ring-2` treatment as every button in this app (Task 14 — it was the one interactive
+  element in this feature relying on the browser's own default focus outline instead of this app's
+  themed ring).
 - **A job with no actions still renders.** A technician scrolling ten SMS threads for today's job must not
   meet an error screen.
 - **One message for every auth failure on the break-glass route**, matching the backend: unknown,

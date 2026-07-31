@@ -7,6 +7,7 @@ import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { PROVIDER_ROUTES } from "../../routes/routes.constants";
+import { useIsOnline } from "../../lib/useIsOnline";
 import { SignInBody, type SignInStep } from "./SignInBody";
 import { sendLoginCode, verifyLoginCode } from "./auth.api";
 import { OTP_LENGTH } from "./auth.phone";
@@ -28,6 +29,7 @@ export function SignInScreen() {
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = useSession((state) => state.signIn);
+  const isOnline = useIsOnline();
 
   const [step, setStep] = useState<SignInStep>("phone");
   const [phone, setPhone] = useState("");
@@ -119,6 +121,7 @@ export function SignInScreen() {
         devCode={devCode}
         resendIn={resendIn}
         onResend={() => request.mutate()}
+        isOnline={isOnline}
       />
     </MobileShell>
   );

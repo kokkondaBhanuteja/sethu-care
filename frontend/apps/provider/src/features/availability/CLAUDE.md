@@ -110,6 +110,20 @@ dev/Storybook/preview tab for its real location, which drains attention for zero
 laptop's or CI runner's coordinates are not a technician's). This also keeps the whole feature inert
 under Vitest's `node` environment with no DOM/geolocation shims required.
 
+### Accessibility (Task 14)
+
+`AvailabilitySwitch`'s hit area is now `size-11` (44px, the WCAG 2.5.5 / iOS HIG floor) around the
+visually-smaller pill — padding grows the tappable area without changing how the control looks. A
+second, visually-hidden `aria-live="polite"` span (separate from the `role="switch"`'s own
+`aria-checked`/`aria-label`) speaks `availability.announceOnline`/`availability.announceOffline`
+whenever `online` changes for ANY reason, not only a press the same screen-reader user made: `online`
+can flip with no tap in the room — an optimistic toggle rolling back on failure, or `/me/profile`
+refetching a change ops made while the app was backgrounded (see `pages/AuthenticatedLayout.tsx`'s
+resume-refetch). A `role="switch"`'s `aria-checked` change is announced automatically only for the
+press that caused it; this live region covers the other case. Both the switch's colour transition and
+its knob's position transition also carry `motion-reduce:transition-none` now, matching
+`OtpSheet`'s drag-dismiss treatment (Task 15).
+
 ## Boundaries
 
 - **No sibling-feature imports, full stop.** Nothing in this folder imports `features/today/` or

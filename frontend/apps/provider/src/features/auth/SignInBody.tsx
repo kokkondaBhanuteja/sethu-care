@@ -22,6 +22,10 @@ export interface SignInBodyProps {
   /** Seconds until resend is allowed; 0 means it is available now. */
   resendIn: number;
   onResend: () => void;
+  /** `navigator.onLine`, via `lib/useIsOnline.ts`. Blocks sending/resending a code — there is
+   *  nothing an OTP round trip can do with no network, and failing after the fact is worse than
+   *  saying so up front. */
+  isOnline: boolean;
 }
 
 /**

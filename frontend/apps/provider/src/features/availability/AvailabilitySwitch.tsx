@@ -76,6 +76,14 @@ export function AvailabilitySwitch({
     ? `${t("availability.switchLabel")} — ${reasonLabel}`
     : t("availability.switchLabel");
 
+  // A visually-hidden live region, separate from `aria-label`. `aria-checked` changes ARE announced
+  // automatically when a screen-reader user presses the switch themselves — but `online` can also
+  // change with no press in the room: an optimistic toggle that rolls back on failure, or ops forcing
+  // this technician offline, land on a refetch while focus is elsewhere (or the app is backgrounded and
+  // this re-renders on resume). `aria-live="polite"` speaks the new state either way, not only the
+  // press-driven case a role="switch" element already covers.
+  const announcement = t(online ? "availability.announceOnline" : "availability.announceOffline");
+
   function handleClick() {
     if (busy) return;
     if (action === "requireNotifications") {
@@ -87,29 +95,44 @@ export function AvailabilitySwitch({
   }
 
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={online}
-      aria-label={accessibleLabel}
-      aria-disabled={isBlocked || busy}
-      disabled={busy}
-      title={reasonLabel ?? undefined}
-      onClick={handleClick}
-      className={cn(
-        "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        online ? "border-success-border bg-success-bg" : "border-border bg-inset",
-        (isBlocked || busy) && "opacity-50",
-      )}
-    >
-      <span
-        aria-hidden="true"
+    <>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={online}
+        aria-label={accessibleLabel}
+        aria-disabled={isBlocked || busy}
+        disabled={busy}
+        title={reasonLabel ?? undefined}
+        onClick={handleClick}
         className={cn(
-          "inline-block size-5 translate-x-1 rounded-full bg-surface shadow-lifted transition-transform",
-          online && "translate-x-6",
+          // 44px minimum touch target (WCAG 2.5.5 / iOS HIG), even though the visible pill is
+          // smaller — the padding grows the hit area without growing the control's appearance.
+          "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          (isBlocked || busy) && "opacity-50",
         )}
-      />
-    </button>
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "relative inline-flex h-7 w-12 items-center rounded-full border transition-colors",
+            "motion-reduce:transition-none",
+            online ? "border-success-border bg-success-bg" : "border-border bg-inset",
+          )}
+        >
+          <span
+            className={cn(
+              "inline-block size-5 translate-x-1 rounded-full bg-surface shadow-lifted transition-transform",
+              "motion-reduce:transition-none",
+              online && "translate-x-6",
+            )}
+          />
+        </span>
+      </button>
+      <span aria-live="polite" className="sr-only">
+        {announcement}
+      </span>
+    </>
   );
 }

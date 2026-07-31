@@ -6,9 +6,17 @@ import type { SignInBodyProps } from "./SignInBody";
 import { PHONE_LENGTH, isValidPhone } from "./auth.phone";
 
 /** The phone-entry step of sign-in. See SignInBody.tsx for why this is a separate file. */
-export function PhoneStep({ phone, onPhoneChange, onSendCode, isBusy, error }: SignInBodyProps) {
+export function PhoneStep({
+  phone,
+  onPhoneChange,
+  onSendCode,
+  isBusy,
+  error,
+  isOnline,
+}: SignInBodyProps) {
   const { t } = useTranslation("provider");
-  const canSubmit = isValidPhone(phone) && !isBusy;
+  const { t: tCommon } = useTranslation("common");
+  const canSubmit = isValidPhone(phone) && !isBusy && isOnline;
   // Only complain once they have typed a full number. Validating on the first keystroke marks the
   // field red while someone is still typing it, which reads as being told off.
   const showInvalid = phone.length >= PHONE_LENGTH && !isValidPhone(phone);
@@ -49,7 +57,15 @@ export function PhoneStep({ phone, onPhoneChange, onSendCode, isBusy, error }: S
         {showInvalid ? <p className="text-sm text-danger-fg">{t("signIn.invalidPhone")}</p> : null}
       </div>
 
-      {error ? <ErrorState error={error} /> : null}
+      {/* Checked before the generic error path: there is no request in flight yet to have failed,
+          so ErrorState's network copy would never apply here without this. */}
+      {!isOnline ? (
+        <p role="status" className="text-sm text-danger-fg">
+          {tCommon("offline.banner")}
+        </p>
+      ) : error ? (
+        <ErrorState error={error} />
+      ) : null}
 
       <Button type="submit" className="h-12 w-full" disabled={!canSubmit}>
         {t("signIn.sendOtp")}
