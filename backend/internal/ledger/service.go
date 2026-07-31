@@ -311,9 +311,13 @@ func (service *Service) PositionForTechnician(ctx context.Context, technicianID 
 }
 
 // CashDeposit is one clearing: money that left the technician's custody, when, and who received
-// it. ReceivedByName is empty when actor_user_id is NULL — a deposit recorded before the actor
-// column existed, or (should it ever happen) a row nothing wrote an actor for. Empty means "not
-// recorded", never "system" or "admin": inventing a name here would be worse than leaving it blank.
+// it. ReceivedByName is empty in TWO cases, both enforced in the query (ListTechnicianDeposits),
+// not by the caller comparing names: (1) actor_user_id is NULL — a deposit recorded before the
+// actor column existed, or (should it ever happen) a row nothing wrote an actor for; never
+// substitute "system" or "admin" for it. (2) actor_user_id equals the depositing technician's own
+// id — a self-deposit. A technician handing cash to themselves is not a third party confirming
+// receipt, so naming them here would assert an accountability check that never happened. Do not
+// "restore" the name for case (2): that is the exact bug this comment exists to prevent.
 type CashDeposit struct {
 	BookingID      uuid.UUID
 	AmountPaise    money.Money

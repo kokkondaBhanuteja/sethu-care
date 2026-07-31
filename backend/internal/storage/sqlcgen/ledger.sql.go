@@ -327,7 +327,9 @@ func (q *Queries) ListCashReconciliation(ctx context.Context) ([]ListCashReconci
 
 const listTechnicianDeposits = `-- name: ListTechnicianDeposits :many
 SELECT deposit.booking_id, deposit.amount_paise, deposit.created_at,
-       COALESCE(receiver.name, '') AS received_by_name
+       (CASE WHEN deposit.actor_user_id = deposit.technician_id THEN ''
+             ELSE COALESCE(receiver.name, '')
+        END)::text AS received_by_name
 FROM ledger_entries deposit
 LEFT JOIN users receiver ON receiver.id = deposit.actor_user_id
 WHERE deposit.kind = 'CASH_DEPOSIT'
@@ -349,10 +351,13 @@ type ListTechnicianDepositsRow struct {
 }
 
 // The technician's own clearing log. Ordered newest-first and capped by the caller: this is
-// "what have I handed over recently", not an accounting export. received_by_name is the LEFT
-// JOINed actor's name — empty for a NULL actor_user_id (a deposit recorded before this column
-// existed, or any row nothing ever wrote an actor for). Never substitute "system" or "admin"
-// for a NULL actor: it means "not recorded", not "recorded as the system".
+// "what have I handed over recently", not an accounting export. received_by_name is empty in
+// TWO cases: a NULL actor_user_id (a deposit recorded before this column existed, or any row
+// nothing ever wrote an actor for — never substitute "system" or "admin" for it), AND a
+// self-deposit, where actor_user_id = technician_id — the technician handed cash to themselves,
+// so naming them as "received by" would imply a third-party confirmation that never happened.
+// The self-deposit case is suppressed HERE, by id comparison, rather than by the caller comparing
+// names: names collide, ids don't.
 func (q *Queries) ListTechnicianDeposits(ctx context.Context, arg ListTechnicianDepositsParams) ([]ListTechnicianDepositsRow, error) {
 	rows, err := q.db.Query(ctx, listTechnicianDeposits, arg.TechnicianID, arg.RowLimit)
 	if err != nil {

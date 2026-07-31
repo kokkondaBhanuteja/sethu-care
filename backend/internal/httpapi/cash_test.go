@@ -117,12 +117,19 @@ func TestMyCashListsRecentDeposits(t *testing.T) {
 	}
 }
 
-// GET /me/cash must show WHO cleared a deposit when the schema actually knows — an admin who
-// accepted cash at the counter — and must show nothing invented when it does not. Reverting the
-// received_by_name plumbing (the JOIN, the CashDeposit field, or the handler wiring) leaves this
-// field always empty, so the admin-cleared assertion fails on a revert; substituting "system" or
-// "admin" for a NULL actor instead of an empty string would fail the second assertion.
-func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
+// GET /me/cash must show WHO cleared a deposit when the schema actually knows THIRD-PARTY
+// confirmation happened — an admin who accepted cash at the counter — and must show nothing for
+// the two cases where it does not: no actor recorded at all, and a SELF-deposit, where the
+// technician is the actor but confirmed nothing to anyone. Reverting the received_by_name
+// plumbing (the JOIN, the CashDeposit field, or the handler wiring) leaves the field always
+// empty, failing the admin-cleared assertion; substituting "system"/"admin" for a NULL actor
+// fails the second; and REMOVING the self-deposit suppression (the
+// `actor_user_id = technician_id` CASE in ListTechnicianDeposits) would make a technician's own
+// deposit show their own name — failing the third assertion specifically, since without the
+// suppression the query would fall through to the COALESCE(receiver.name, empty-string) branch
+// and return the technician's own name (not empty), because self-deposit DOES populate
+// actor_user_id.
+func TestMyCashShowsReceivedByNameOnlyForAThirdPartyActor(t *testing.T) {
 	env := newServer(t)
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	adminID := adminIDFromToken(t, env, adminToken)
@@ -130,7 +137,7 @@ func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
 
 	technicianID, technicianToken := env.technicianWithToken(t)
 
-	// Booking A: an admin accepts the cash at the counter — a real actor is recorded.
+	// Booking A: an admin accepts the cash at the counter — a real THIRD-PARTY actor is recorded.
 	adminClearedBooking := env.completedCashBooking(t, technicianID)
 	if resp := env.do(t, http.MethodPost, "/ops/bookings/"+adminClearedBooking+"/cash-deposit", "", adminToken); resp.code != http.StatusOK {
 		t.Fatalf("deposit-on-behalf = %d: %s", resp.code, resp.body)
@@ -143,6 +150,14 @@ func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
 	env.exec(t, `INSERT INTO ledger_entries (kind, amount_paise, booking_id, technician_id, method, memo)
 		VALUES ('CASH_DEPOSIT', 80000, $1, $2, 'CASH', 'legacy deposit, no actor recorded')`,
 		uuid.MustParse(noActorBooking), technicianID)
+
+	// Booking C: the technician deposits their OWN cash — actor_user_id IS populated (equals the
+	// technician), but there is no second party to have confirmed receipt.
+	selfDepositBooking := env.completedCashBooking(t, technicianID)
+	if resp := env.do(t, http.MethodPost, "/me/cash/deposit",
+		fmt.Sprintf(`{"booking_id":%q}`, selfDepositBooking), technicianToken); resp.code != http.StatusCreated {
+		t.Fatalf("self-deposit = %d: %s", resp.code, resp.body)
+	}
 
 	response := env.do(t, http.MethodGet, "/me/cash", "", technicianToken)
 	if response.code != http.StatusOK {
@@ -157,8 +172,8 @@ func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
 	if err := json.Unmarshal([]byte(response.body), &body); err != nil {
 		t.Fatalf("decoding cash: %v", err)
 	}
-	if len(body.RecentDeposits) != 2 {
-		t.Fatalf("recent_deposits length = %d, want 2", len(body.RecentDeposits))
+	if len(body.RecentDeposits) != 3 {
+		t.Fatalf("recent_deposits length = %d, want 3", len(body.RecentDeposits))
 	}
 
 	receivedByBooking := map[string]string{}
@@ -170,6 +185,9 @@ func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
 	}
 	if name := receivedByBooking[noActorBooking]; name != "" {
 		t.Errorf("received_by_name for the NULL-actor deposit = %q, want empty (never invented)", name)
+	}
+	if name := receivedByBooking[selfDepositBooking]; name != "" {
+		t.Errorf("received_by_name for the self-deposit = %q, want empty (no third party confirmed receipt)", name)
 	}
 }
 
