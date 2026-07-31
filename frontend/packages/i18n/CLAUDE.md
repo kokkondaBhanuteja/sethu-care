@@ -20,6 +20,11 @@ PLACEHOLDERS behind a recorded Part 15 exception — real copy lands in one data
 demand test. Trilingual is a feature of this product, not a nicety: the placeholder must not survive
 to launch, and `pnpm i18n:check` cannot catch it because it compares key sets, not languages.
 
+`provider` (the technician's session sign-in and its not-yet-built placeholder screens, slice 2 of
+`apps/provider`) is the other new namespace, under the same recorded exception as `live`: hi/te are
+English placeholders, not real translations, until a follow-up data-only change replaces them. `jobs`
+(slice 1's namespace, also used by `apps/provider`) is unaffected and keeps its real hi/te copy.
+
 ## Rules
 
 Business logic: none — text and wiring only.

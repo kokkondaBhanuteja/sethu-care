@@ -1,45 +1,64 @@
 # apps/provider
 
-Scope: The provider (technician) surface. **In slice 1 this app is ONE PAGE**: the job opened from an SMS
-link. The full tabbed provider app — availability, live location, earnings, cash settlement — is slice 2,
-and this tree is where it lands.
+Scope: The provider (technician) surface. **Slice 1 was ONE PAGE**: the job opened from an SMS link,
+the token in the URL the entire credential. **Slice 2 lands the real app** starting with this
+change: phone+OTP session sign-in, the route table, the session guard, and Storybook — the skeleton
+Tasks 9–13 build the rest of the tabbed app (today's jobs, account, live location, earnings, cash
+settlement) on top of.
 
-Purpose (slice 1): let an assigned technician drive one job — depart, arrive, photograph the work, mark it
-done, or escalate when it cannot be done. Flows: `docs/workflows/provider-workflow.md`.
+Purpose: let a technician sign in once and run their whole day from this app — see today's jobs,
+open one, depart/arrive/photograph/complete/escalate it, manage their account — rather than holding
+a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 
-Purpose (slice 2): the rest of the above.
+## Slice 2 skeleton (session sign-in, routes, guard)
 
-## Slice 1 shape
+| Path                                    | What it is                                                                 |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `src/routes/routes.constants.ts`         | `PROVIDER_ROUTES` — the only place a provider URL is written. No `TABS`: see its own comment. |
+| `src/routes/RequireSession.tsx`          | The guard: redirects to `PROVIDER_ROUTES.signIn` with `state.from` unless a session is `"authenticated"`. |
+| `src/features/auth/`                     | Phone → OTP → session. Sends `audience: "technician"` (Task 1's find-only gate). See its own `CLAUDE.md`. |
+| `src/features/auth/session.store.ts`     | The ONE credential for the routine flow — zustand + the `@sethu/core` storage adapter, under `sethu.provider.session` (a provider-specific key; see the file's comment). |
+| `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`.                  |
+| `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
+| `src/App.tsx`                            | The route table: sign-in, four `RequireSession`-gated routes (today/job/account/notifications-required — placeholder bodies, Tasks 9–13 replace them), the `/j/:token` break-glass route, and the invalid-link catch-all. |
+
+## Slice 1 shape (still current for the job screen itself)
 
 | Path                          | What it is                                                      |
 | ----------------------------- | --------------------------------------------------------------- |
-| `src/lib/jobToken.ts`         | Reads the credential out of the URL. Persists **nothing**.       |
+| `src/lib/jobToken.ts`         | Reads the `/j/:token` break-glass credential. Persists **nothing**. |
 | `src/features/job/job.api.ts` | The only data boundary: fetch, transition, photo upload          |
 | `src/features/job/downscale.ts` | Canvas resize before upload                                    |
 | `src/features/job/JobBody.tsx` | The page — props only                                           |
 | `src/features/job/JobScreen.tsx` | Data owner: the query, the mutations, the camera input        |
-| `src/App.tsx`                 | Two routes: `/j/:token` and an invalid-link catch-all            |
 
-**WEB-ONLY BUILD in slice 1.** `ios/` and `android/` are untouched and no `cap sync` is run — the SMS link
-opens in whatever browser the technician has. The native projects stay committed for slice 2.
+Task 13 rewires the job screen onto the session-authenticated `/jobs/:bookingId` route; until then
+`features/job/` is untouched and still only reachable via `/j/:token`.
+
+## ONE CREDENTIAL — no path-sniffing, anywhere
+
+Slice 1's `getToken()` read the job token from `location.pathname`, because the SMS link WAS the
+credential. That is gone for the routine flow: `main.tsx`'s `getToken` reads
+`useSession.getState().token` from the session store, full stop.
+
+This is not a simplification for its own sake. `configureApiClient` installs a **module-level**
+interceptor, and TanStack Query does not cancel background refetches on navigation — a request
+dispatched just before a route change can have its token resolved *after* it. A `getToken()` that
+inspected the path could attach a job token to `/me/jobs`, 401 it, and sign the technician out
+through an unrelated navigation. Reading one value from one store closes that off by construction.
+
+The one deliberate exception is `/j/:token` (`PROVIDER_ROUTES.jobLink`), retained as an ops
+break-glass for a broken handset — see `src/lib/jobToken.ts`'s comment for why it is still safe: it
+is a separate route with its own credential, never the thing `getToken` reads for the rest of the
+app.
 
 ## Why this is a separate app, not a route in apps/customer
 
-`configureApiClient` installs a **module-level** request interceptor. A job page inside the customer bundle
-would have to reassign that shared global to swap a session token for a URL token — which is exactly the
-shape that attaches the wrong bearer to the wrong request and leaks one customer's booking to another's
-technician. A separate bundle gets its own module instance and the question never arises.
-
-## The token is read from the URL and NEVER stored
-
-This link arrives by SMS and is opened on whatever phone is to hand — often shared or borrowed. Persisting
-it would leave a live credential for a customer's booking on a device that is not the technician's, long
-after the job. Reading it per request from the path means closing the tab genuinely ends the session.
-
-A malformed link fails as a MISSING token (clean "this link is not valid") rather than as a 401, which
-would read like the job had been reassigned. Every real failure — unknown, revoked, expired, reassigned —
-shows one identical message, matching the backend's own choice: telling an unauthenticated caller which
-check failed lets them probe for live tokens.
+`configureApiClient` installs a **module-level** request interceptor. A job page inside the customer
+bundle would have to reassign that shared global to swap a session token for a URL token — which is
+exactly the shape that attaches the wrong bearer to the wrong request and leaks one customer's
+booking to another's technician. A separate bundle gets its own module instance and the question
+never arises.
 
 ## RECORDED EXCEPTION: one raw `fetch`
 
@@ -71,8 +90,9 @@ at a photo that does not exist — worse than no photo, because the manual-compl
 
 `/j/*` needs an **SPA fallback** on whatever serves this build. Without it every SMS link 404s on first
 load — the link arrives by SMS and is opened cold, so the host's first sight of that path is a full page
-load, not a client-side route. That is the entire product for the technician, and nothing in this repo
-will catch it: the build succeeds, the tests pass, and it fails only in production.
+load, not a client-side route. With the session routes now live, the same fallback covers them too (a
+technician re-opening `/account` from a home-screen bookmark is the same cold-load shape) — nothing in
+this repo will catch a missing one: the build succeeds, the tests pass, and it fails only in production.
 
 `public/_redirects` covers Netlify and Cloudflare Pages and is inert elsewhere, so it costs nothing to
 keep. **If you deploy anywhere else, configure the equivalent** — the file lists nginx, Caddy, Vercel,
@@ -80,11 +100,15 @@ Apache and S3+CloudFront forms.
 
 ## Dependencies
 
-`@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, lucide-react.
-`@capacitor/*` stays for slice 2.
+`@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand
+(the session store), lucide-react. `@capacitor/*` stays for slice 2's native builds.
 
 Boundaries: never import other apps; **no raw fetch except the recorded Cloudinary upload above**; no
-hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline.
+hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;
+**no path-sniffing** to choose a credential (see above) — the session store is the only source of
+`getToken`'s value for every route except `/j/:token`.
 
-Impacted modules: the technician's entire slice-1 experience, and the `jobs` i18n namespace (which has real
-hi/te translations, unlike `live`).
+Impacted modules: the technician's whole slice-2 experience; the `jobs` i18n namespace (real hi/te
+translations) for the job screen, and the new `provider` namespace (sign-in + placeholder copy,
+English placeholders for hi/te behind the same recorded exception as `live` — see
+`packages/i18n/CLAUDE.md`).

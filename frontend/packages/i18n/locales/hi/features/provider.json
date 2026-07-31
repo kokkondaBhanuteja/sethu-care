@@ -1,0 +1,25 @@
+{
+  "signIn": {
+    "title": "Sign in",
+    "subtitle": "Enter your phone number to continue",
+    "phoneLabel": "Phone number",
+    "sendOtp": "Send code",
+    "invalidPhone": "Enter a valid 10-digit mobile number",
+    "sendFailed": "Couldn't send the code. Check the number and try again.",
+    "rateLimited": "Too many attempts. Try again in a few minutes."
+  },
+  "otp": {
+    "title": "Enter the code",
+    "subtitle": "We sent a 6-digit code to {{phone}}",
+    "resend": "Resend code",
+    "resendIn": "Resend in {{seconds}}s",
+    "changeNumber": "Change number"
+  },
+  "placeholder": {
+    "subtitle": "This screen isn't built yet.",
+    "today": "Today's jobs",
+    "job": "Job details",
+    "account": "Account",
+    "notificationsRequired": "Enable notifications"
+  }
+}

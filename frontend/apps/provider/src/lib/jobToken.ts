@@ -1,15 +1,25 @@
-// The technician's credential, read from the URL and NEVER stored.
+// The break-glass credential for the `/j/:token` link, read from the URL and NEVER stored.
 //
-// WHY NOTHING IS PERSISTED. This link arrives by SMS and is opened on whatever phone is to hand — often
-// a shared or borrowed one. Writing the token to localStorage would leave a live credential for a
-// customer's booking on a device that is not the technician's, surviving long after the job. Reading it
-// from the path on every request means closing the tab is genuinely the end of the session.
+// SLICE 2 UPDATE: this used to be the app's ONLY credential. It now serves exclusively the
+// `/j/:token` ops route (`PROVIDER_ROUTES.jobLink`) — an SMS link a dispatcher can hand a technician
+// whose handset cannot sign in (broken app, no account yet, borrowed phone). The routine flow is
+// phone + OTP session sign-in (`features/auth/`), read from the session store. NOTHING sniffs
+// `location.pathname` to choose between the two: `configureApiClient`'s `getToken` in `main.tsx`
+// reads the session store, full stop. A getToken() that inspected the path raced with in-flight
+// requests — the interceptor is module-level and TanStack Query does not cancel background refetches
+// on navigation, so a request dispatched just before a route change could have its token resolved
+// after it, attaching this route's job token to an unrelated session-authenticated call.
+//
+// WHY NOTHING IS PERSISTED (for this route). The break-glass link arrives by SMS and is opened on
+// whatever phone is to hand — often a shared or borrowed one. Writing the token to localStorage would
+// leave a live credential for a customer's booking on a device that is not the technician's,
+// surviving long after the job. Reading it from the path on every request to THIS route means closing
+// the tab is genuinely the end of that one job's access.
 //
 // WHY THIS APP IS SEPARATE FROM apps/customer. configureApiClient installs a MODULE-LEVEL request
-// interceptor. A job page living inside the customer app would have to mutate that shared interceptor to
-// swap a session token for a URL token — and a global that one route reassigns is exactly the shape that
-// attaches the wrong bearer to the wrong request. A separate bundle gets its own module instance and the
-// question never arises.
+// interceptor; a job page living inside the customer app would have to mutate that shared interceptor
+// to swap tokens per route, which is exactly the shape that attaches the wrong bearer to the wrong
+// request. A separate bundle gets its own module instance and the question never arises.
 
 /** The route prefix the SMS links to. */
 export const JOB_PATH_PREFIX = "/j/";

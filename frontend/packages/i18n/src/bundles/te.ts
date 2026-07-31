@@ -9,6 +9,7 @@ import catalog from "../../locales/te/features/catalog.json";
 import address from "../../locales/te/features/address.json";
 import account from "../../locales/te/features/account.json";
 import live from "../../locales/te/features/live.json";
+import provider from "../../locales/te/features/provider.json";
 import adminShell from "../../locales/te/features/admin-shell.json";
 import adminAuth from "../../locales/te/features/admin-auth.json";
 import adminDashboard from "../../locales/te/features/admin-dashboard.json";
@@ -32,6 +33,7 @@ export const te = {
   address,
   account,
   live,
+  provider,
   adminShell,
   adminAuth,
   adminDashboard,

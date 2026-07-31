@@ -10,6 +10,7 @@ import catalog from "../../locales/en/features/catalog.json";
 import address from "../../locales/en/features/address.json";
 import account from "../../locales/en/features/account.json";
 import live from "../../locales/en/features/live.json";
+import provider from "../../locales/en/features/provider.json";
 import adminShell from "../../locales/en/features/admin-shell.json";
 import adminAuth from "../../locales/en/features/admin-auth.json";
 import adminDashboard from "../../locales/en/features/admin-dashboard.json";
@@ -33,6 +34,7 @@ export const en = {
   address,
   account,
   live,
+  provider,
   adminShell,
   adminAuth,
   adminDashboard,

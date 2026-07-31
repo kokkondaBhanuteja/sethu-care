@@ -1,54 +1,45 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { configureApiClient } from "@sethu/api-client";
 import { stampPlatform } from "@sethu/core";
 import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 
 import App from "./App";
-import { currentJobToken } from "./lib/jobToken";
+import { createProviderQueryClient } from "./lib/queryClient";
+import { useSession } from "./features/auth/session.store";
 import "./index.css";
 
 stampPlatform();
 
-// THE TOKEN COMES FROM THE URL, not from the session store.
+// ONE CREDENTIAL. Slice 1 read the token from the URL because the SMS link was the entire
+// credential; phone+OTP sign-in replaced that as the routine flow, so there is now exactly one
+// credential for it — the session store's token — and no path-sniffing anywhere. (The `/j/:token`
+// break-glass route is the one deliberate exception, and it carries no session to protect — see
+// src/lib/jobToken.ts.)
 //
-// Slice 1's technician has no account and no login: the SMS link is the entire credential. `getToken` is
-// read per request from the current path, so nothing is persisted and closing the tab genuinely ends the
-// session — which matters because this link is routinely opened on a borrowed phone.
-//
-// This is also why the job page is its own app rather than a route in apps/customer. configureApiClient
-// installs a MODULE-LEVEL interceptor; a job route inside the customer bundle would have to reassign that
-// shared global to swap a session token for a URL token, which is precisely the shape that attaches the
-// wrong bearer to the wrong request.
+// That is not a simplification for its own sake. A getToken() that inspected location.pathname
+// raced with in-flight requests: this interceptor is MODULE-LEVEL and TanStack Query does not
+// cancel background refetches on navigation, so a request dispatched just before a route change
+// could have its token resolved after it — attaching a job token to /me/jobs, 401ing, and signing
+// the technician out through an unrelated navigation.
 configureApiClient({
   baseUrl: import.meta.env.VITE_API_URL ?? "http://localhost:8090",
-  getToken: () => currentJobToken(),
+  getToken: () => useSession.getState().token,
+  // A 401 clears the session and RequireSession lands the technician on sign-in. It does NOT clear
+  // anything for the break-glass job link, which carries no session to clear.
+  onUnauthorized: () => void useSession.getState().signOut(),
 });
 
 initI18n(detectBrowserLanguage());
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // A job link does not expire under the technician mid-visit; a 401 here means the job was
-      // reassigned. Retrying that repeatedly only delays telling them.
-      retry: 1,
-      // The technician backgrounds this constantly — to call the customer, to read the SMS again. Coming
-      // back is exactly when the job state is worth re-reading.
-      refetchOnWindowFocus: true,
-    },
-    mutations: { retry: false },
-  },
-});
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("index.html is missing the #root mount point.");
 
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={createProviderQueryClient()}>
       <BrowserRouter>
         <App />
       </BrowserRouter>

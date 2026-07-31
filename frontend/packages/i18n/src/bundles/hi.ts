@@ -9,6 +9,7 @@ import catalog from "../../locales/hi/features/catalog.json";
 import address from "../../locales/hi/features/address.json";
 import account from "../../locales/hi/features/account.json";
 import live from "../../locales/hi/features/live.json";
+import provider from "../../locales/hi/features/provider.json";
 import adminShell from "../../locales/hi/features/admin-shell.json";
 import adminAuth from "../../locales/hi/features/admin-auth.json";
 import adminDashboard from "../../locales/hi/features/admin-dashboard.json";
@@ -32,6 +33,7 @@ export const hi = {
   address,
   account,
   live,
+  provider,
   adminShell,
   adminAuth,
   adminDashboard,
