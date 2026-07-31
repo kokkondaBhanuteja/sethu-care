@@ -270,6 +270,49 @@ func (service *Service) PositionForTechnician(ctx context.Context, technicianID 
 	}, nil
 }
 
+// CashDeposit is one clearing: money that left the technician's custody and when.
+//
+// ReceivedByName rides along for the day the schema gains a receiving-admin actor; today
+// ledger_entries records only the depositing technician (RecordDeposit/DepositOnBehalf both
+// write TechnicianID as the person handing the cash in, never who accepted it at the counter),
+// so this is always empty rather than invented from a column that does not exist.
+type CashDeposit struct {
+	BookingID      uuid.UUID
+	AmountPaise    money.Money
+	DepositedAt    time.Time
+	ReceivedByName string
+}
+
+// depositHistoryLimit caps the technician's clearing log. Ten covers "did this morning's handover
+// land" — the question the screen exists to answer — without turning a phone screen into a ledger.
+const depositHistoryLimit = 10
+
+// DepositHistoryForTechnician lists recent clearings so an outstanding balance is auditable rather
+// than merely asserted.
+func (service *Service) DepositHistoryForTechnician(ctx context.Context, technicianID uuid.UUID) ([]CashDeposit, error) {
+	queries := sqlcgen.New(service.pool)
+	rows, err := queries.ListTechnicianDeposits(ctx, sqlcgen.ListTechnicianDepositsParams{
+		TechnicianID: &technicianID,
+		RowLimit:     depositHistoryLimit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading deposit history: %w", err)
+	}
+	deposits := make([]CashDeposit, len(rows))
+	for index, row := range rows {
+		var bookingID uuid.UUID
+		if row.BookingID != nil {
+			bookingID = *row.BookingID
+		}
+		deposits[index] = CashDeposit{
+			BookingID:   bookingID,
+			AmountPaise: row.AmountPaise,
+			DepositedAt: row.CreatedAt.Time,
+		}
+	}
+	return deposits, nil
+}
+
 func timePointer(timestamp pgtype.Timestamptz) *time.Time {
 	if !timestamp.Valid {
 		return nil

@@ -42,11 +42,21 @@ func (handler *CashHandler) RegisterHuma(api huma.API) {
 	}, handler.myCash)
 }
 
+type cashDepositResponse struct {
+	BookingID      string    `json:"booking_id"`
+	Amount         string    `json:"amount"`
+	DepositedAt    time.Time `json:"deposited_at"`
+	ReceivedByName string    `json:"received_by_name,omitempty"`
+}
+
 type myCashOutput struct {
 	Body struct {
 		Collected   string `json:"collected"`
 		Deposited   string `json:"deposited"`
 		Outstanding string `json:"outstanding"`
+		// RecentDeposits makes the outstanding figure auditable. Without it a technician cannot
+		// distinguish "my handover has not been recorded yet" from "it was never recorded".
+		RecentDeposits []cashDepositResponse `json:"recent_deposits"`
 	}
 }
 
@@ -65,6 +75,20 @@ func (handler *CashHandler) myCash(ctx context.Context, _ *struct{}) (*myCashOut
 	out.Body.Collected = position.CollectedPaise.Rupees()
 	out.Body.Deposited = position.DepositedPaise.Rupees()
 	out.Body.Outstanding = position.OutstandingPaise.Rupees()
+
+	deposits, err := handler.ledger.DepositHistoryForTechnician(ctx, caller.ID)
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+	out.Body.RecentDeposits = make([]cashDepositResponse, len(deposits))
+	for index, deposit := range deposits {
+		out.Body.RecentDeposits[index] = cashDepositResponse{
+			BookingID:      deposit.BookingID.String(),
+			Amount:         deposit.AmountPaise.Rupees(),
+			DepositedAt:    deposit.DepositedAt,
+			ReceivedByName: deposit.ReceivedByName,
+		}
+	}
 	return out, nil
 }
 

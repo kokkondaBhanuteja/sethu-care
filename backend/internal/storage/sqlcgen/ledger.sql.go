@@ -321,3 +321,47 @@ func (q *Queries) ListCashReconciliation(ctx context.Context) ([]ListCashReconci
 	}
 	return items, nil
 }
+
+const listTechnicianDeposits = `-- name: ListTechnicianDeposits :many
+SELECT booking_id, amount_paise, created_at
+FROM ledger_entries
+WHERE kind = 'CASH_DEPOSIT'
+  AND technician_id = $1
+ORDER BY created_at DESC
+LIMIT $2::int
+`
+
+type ListTechnicianDepositsParams struct {
+	TechnicianID *uuid.UUID
+	RowLimit     int32
+}
+
+type ListTechnicianDepositsRow struct {
+	BookingID   *uuid.UUID
+	AmountPaise money.Money
+	CreatedAt   pgtype.Timestamptz
+}
+
+// The technician's own clearing log. Ordered newest-first and capped by the caller: this is
+// "what have I handed over recently", not an accounting export. There is no column recording
+// who accepted the cash (RecordDeposit/DepositOnBehalf both write TechnicianID as the DEPOSITING
+// technician, never a receiving admin's id) — so this reads only what the schema actually has.
+func (q *Queries) ListTechnicianDeposits(ctx context.Context, arg ListTechnicianDepositsParams) ([]ListTechnicianDepositsRow, error) {
+	rows, err := q.db.Query(ctx, listTechnicianDeposits, arg.TechnicianID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTechnicianDepositsRow{}
+	for rows.Next() {
+		var i ListTechnicianDepositsRow
+		if err := rows.Scan(&i.BookingID, &i.AmountPaise, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

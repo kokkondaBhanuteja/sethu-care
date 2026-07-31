@@ -53,6 +53,18 @@ SELECT EXISTS (
       OR (booking_id = @booking_id AND kind = 'CASH_CUSTODY')
 ) AS exists;
 
+-- name: ListTechnicianDeposits :many
+-- The technician's own clearing log. Ordered newest-first and capped by the caller: this is
+-- "what have I handed over recently", not an accounting export. There is no column recording
+-- who accepted the cash (RecordDeposit/DepositOnBehalf both write TechnicianID as the DEPOSITING
+-- technician, never a receiving admin's id) — so this reads only what the schema actually has.
+SELECT booking_id, amount_paise, created_at
+FROM ledger_entries
+WHERE kind = 'CASH_DEPOSIT'
+  AND technician_id = @technician_id
+ORDER BY created_at DESC
+LIMIT @row_limit::int;
+
 -- name: GetRevenueEntryForOrder :one
 -- The REVENUE row for an order — the money-moved record behind the console's payment panel.
 -- In P1 an order has exactly one booking, so one REVENUE row is the whole story.

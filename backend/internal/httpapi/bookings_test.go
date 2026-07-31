@@ -514,6 +514,24 @@ func (env *testEnv) suspendTechnician(t *testing.T, technicianID uuid.UUID, reas
 		technicianID, reasonCode, note)
 }
 
+// completedCashBooking seeds a COMPLETED booking with a CASH_CUSTODY entry already recorded for
+// the given technician, so a test can drive /me/cash/deposit without wiring the whole booking
+// lifecycle through its transitions. Mirrors what TestCashDepositAndReconciliation sets up by
+// hand.
+func (env *testEnv) completedCashBooking(t *testing.T, technicianID uuid.UUID) string {
+	t.Helper()
+	customer, address := env.seedCustomerAndAddress(t)
+	orderID := uuid.New()
+	env.exec(t, "INSERT INTO orders (id, customer_id) VALUES ($1, $2)", orderID, uuid.MustParse(customer))
+	bookingID := uuid.New()
+	env.exec(t, `INSERT INTO bookings (id, order_id, customer_id, address_id, state, quoted_total_paise)
+		VALUES ($1, $2, $3, $4, 'COMPLETED', 80000)`,
+		bookingID, orderID, uuid.MustParse(customer), uuid.MustParse(address))
+	env.exec(t, `INSERT INTO ledger_entries (kind, amount_paise, booking_id, technician_id, method, memo)
+		VALUES ('CASH_CUSTODY', 80000, $1, $2, 'CASH', 'collected')`, bookingID, technicianID)
+	return bookingID.String()
+}
+
 // A booking read is a private read. The route declares no role metadata, so any valid session
 // reaches the handler — GetFor is the only thing standing between a guessed UUID and another
 // customer's address, phone and assigned technician. This test exists because the endpoint

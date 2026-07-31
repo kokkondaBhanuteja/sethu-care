@@ -2302,6 +2302,19 @@ components:
         provider_ref:
           type: string
       type: object
+    CashDepositResponse:
+      additionalProperties: false
+      properties:
+        amount:
+          type: string
+        booking_id:
+          type: string
+        deposited_at:
+          format: date-time
+          type: string
+        received_by_name:
+          type: string
+      type: object
     CashPositionResponse:
       additionalProperties: false
       properties:
@@ -3450,6 +3463,12 @@ components:
           type: string
         outstanding:
           type: string
+        recent_deposits:
+          items:
+            $ref: "#/components/schemas/CashDepositResponse"
+          type:
+            - array
+            - "null"
       type: object
     MyJobsOutputBody:
       additionalProperties: false

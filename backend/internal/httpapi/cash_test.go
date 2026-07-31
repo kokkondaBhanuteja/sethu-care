@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"testing"
@@ -73,6 +74,46 @@ func TestCashDepositAndReconciliation(t *testing.T) {
 		noCustody, otherOrderID, uuid.MustParse(customer), uuid.MustParse(address))
 	if r := env.do(t, http.MethodPost, "/me/cash/deposit", fmt.Sprintf(`{"booking_id":%q}`, noCustody), technicianToken); r.code != http.StatusUnprocessableEntity {
 		t.Errorf("deposit with no custody = %d, want 422", r.code)
+	}
+}
+
+// A balance with no history is not accountable. A technician hands over cash, the number does not
+// move until an admin gets to it, and they cannot tell "not yet recorded" from "not recorded at
+// all" - nor prove tomorrow what they already paid. That is the dispute the cash-custody exit
+// criterion exists to prevent, reproduced inside the app.
+func TestMyCashListsRecentDeposits(t *testing.T) {
+	env := newServer(t)
+	technicianID, technicianToken := env.technicianWithToken(t)
+	bookingID := env.completedCashBooking(t, technicianID)
+
+	if response := env.do(t, http.MethodPost, "/me/cash/deposit",
+		fmt.Sprintf(`{"booking_id":%q}`, bookingID), technicianToken); response.code != http.StatusCreated {
+		t.Fatalf("deposit = %d, want 201", response.code)
+	}
+
+	response := env.do(t, http.MethodGet, "/me/cash", "", technicianToken)
+	if response.code != http.StatusOK {
+		t.Fatalf("GET /me/cash = %d, want 200", response.code)
+	}
+	var body struct {
+		Outstanding    string `json:"outstanding"`
+		RecentDeposits []struct {
+			BookingID   string `json:"booking_id"`
+			Amount      string `json:"amount"`
+			DepositedAt string `json:"deposited_at"`
+		} `json:"recent_deposits"`
+	}
+	if err := json.Unmarshal([]byte(response.body), &body); err != nil {
+		t.Fatalf("decoding cash: %v", err)
+	}
+	if len(body.RecentDeposits) != 1 {
+		t.Fatalf("recent_deposits length = %d, want 1", len(body.RecentDeposits))
+	}
+	if body.RecentDeposits[0].BookingID != bookingID {
+		t.Errorf("deposit booking = %q, want %q", body.RecentDeposits[0].BookingID, bookingID)
+	}
+	if body.RecentDeposits[0].DepositedAt == "" {
+		t.Error("deposited_at is empty; a clearing with no timestamp proves nothing")
 	}
 }
 
