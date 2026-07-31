@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
@@ -165,16 +166,20 @@ type CashPosition struct {
 	OldestCollectionAt *time.Time
 }
 
-// DepositOnBehalf records a cash deposit an ADMIN accepted at the office counter.
+// DepositOnBehalf records a cash deposit an ADMIN accepted at the office counter, on behalf of
+// the technician who was holding it. adminID is the operator who accepted the envelope — it is
+// recorded as the ledger row's actor AND written to the audit trail in the same transaction as
+// the deposit, mirroring RecordAdminCredit: the money row and its accountability record commit
+// together or not at all.
 //
 // It resolves the technician from the CUSTODY record rather than taking one from the caller. That is
 // the whole point: an admin handed an envelope should not also have to say whose cash it was, and
 // letting them name a technician would let a mistyped id credit the wrong person's outstanding
 // balance — the exact figure the reconciliation view exists to keep honest.
 //
-// Everything else — the no-custody, already-deposited and amount rules — is RecordDeposit's, unchanged.
+// Everything else — the no-custody, already-deposited and amount rules — is recordDeposit's, unchanged.
 // This is a different DOOR to the same action, not a second version of it.
-func (service *Service) DepositOnBehalf(ctx context.Context, bookingID uuid.UUID) error {
+func (service *Service) DepositOnBehalf(ctx context.Context, bookingID, adminID uuid.UUID) error {
 	custody, err := sqlcgen.New(service.pool).GetBookingCashCustody(ctx, &bookingID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNoCustody
@@ -186,12 +191,26 @@ func (service *Service) DepositOnBehalf(ctx context.Context, bookingID uuid.UUID
 		// Cash is outstanding but nobody is on the hook for it. Refuse rather than invent a holder.
 		return ErrNoCustody
 	}
-	return service.RecordDeposit(ctx, bookingID, *custody.TechnicianID)
+	return service.recordDeposit(ctx, bookingID, *custody.TechnicianID, adminID, &adminID)
 }
 
 // RecordDeposit records that a technician handed in the cash they were holding for a booking —
 // a CASH_DEPOSIT that offsets the CASH_CUSTODY, closing the loop the reconciliation view tracks.
-func (service *Service) RecordDeposit(ctx context.Context, bookingID, technicianID uuid.UUID) error {
+// actorUserID is who the ledger row names as having performed the deposit; for a self-deposit the
+// caller passes their own id — nobody else is party to it, so there is no separate accountability
+// trail to write.
+func (service *Service) RecordDeposit(ctx context.Context, bookingID, technicianID, actorUserID uuid.UUID) error {
+	return service.recordDeposit(ctx, bookingID, technicianID, actorUserID, nil)
+}
+
+// recordDeposit is the shared core RecordDeposit and DepositOnBehalf both call: the no-custody,
+// already-deposited and amount rules live here exactly once. actorUserID is who the ledger row
+// names as having performed the deposit (the technician themselves, or the admin who accepted it
+// on their behalf). auditActorID, only set for DepositOnBehalf, additionally writes an audit_logs
+// entry naming the admin — the accountability record the technician-self-deposit path does not
+// need. The ledger insert and the audit insert happen inside ONE transaction: if the audit write
+// fails, the deposit must not be left standing either.
+func (service *Service) recordDeposit(ctx context.Context, bookingID, technicianID, actorUserID uuid.UUID, auditActorID *uuid.UUID) error {
 	queries := sqlcgen.New(service.pool)
 
 	custody, err := queries.GetBookingCashCustody(ctx, &bookingID)
@@ -213,18 +232,39 @@ func (service *Service) RecordDeposit(ctx context.Context, bookingID, technician
 		return ErrAlreadyDeposited
 	}
 
-	method := string(PaymentCash)
-	if err := queries.InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
-		Kind:         string(EntryCashDeposit),
-		AmountPaise:  custody.AmountPaise,
-		BookingID:    &bookingID,
-		TechnicianID: &technicianID,
-		Method:       &method,
-		Memo:         "cash deposited",
-	}); err != nil {
-		return fmt.Errorf("recording deposit: %w", err)
-	}
-	return nil
+	return storage.InTx(ctx, service.pool, func(tx pgx.Tx) error {
+		inTx := sqlcgen.New(tx)
+		method := string(PaymentCash)
+		actor := actorUserID
+		if err := inTx.InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
+			Kind:         string(EntryCashDeposit),
+			AmountPaise:  custody.AmountPaise,
+			BookingID:    &bookingID,
+			TechnicianID: &technicianID,
+			Method:       &method,
+			Memo:         "cash deposited",
+			ActorUserID:  &actor,
+		}); err != nil {
+			return fmt.Errorf("recording deposit: %w", err)
+		}
+
+		if auditActorID != nil {
+			admin := *auditActorID
+			if err := audit.Record(ctx, tx, audit.Entry{
+				ActorUserID: &admin,
+				Action:      "CASH_DEPOSIT_ON_BEHALF",
+				EntityType:  "booking",
+				EntityID:    bookingID,
+				After: map[string]string{
+					"technician_id": technicianID.String(),
+					"amount_paise":  custody.AmountPaise.String(),
+				},
+			}); err != nil {
+				return fmt.Errorf("writing audit trail: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // Reconciliation returns every technician who still owes a cash deposit, oldest first.
@@ -270,17 +310,15 @@ func (service *Service) PositionForTechnician(ctx context.Context, technicianID 
 	}, nil
 }
 
-// CashDeposit is one clearing: money that left the technician's custody and when.
-//
-// There is no ReceivedByName field: ledger_entries records no actor at all — RecordDeposit and
-// DepositOnBehalf both write TechnicianID as the person handing the cash in, never who accepted
-// it at the counter. A field nothing writes would ship as always-blank, worse than absent,
-// because the next person renders a receiver row that never changes. Add it back only once the
-// schema has a real column to read it from.
+// CashDeposit is one clearing: money that left the technician's custody, when, and who received
+// it. ReceivedByName is empty when actor_user_id is NULL — a deposit recorded before the actor
+// column existed, or (should it ever happen) a row nothing wrote an actor for. Empty means "not
+// recorded", never "system" or "admin": inventing a name here would be worse than leaving it blank.
 type CashDeposit struct {
-	BookingID   uuid.UUID
-	AmountPaise money.Money
-	DepositedAt time.Time
+	BookingID      uuid.UUID
+	AmountPaise    money.Money
+	DepositedAt    time.Time
+	ReceivedByName string
 }
 
 // depositHistoryLimit caps the technician's clearing log. Ten covers "did this morning's handover
@@ -305,9 +343,10 @@ func (service *Service) DepositHistoryForTechnician(ctx context.Context, technic
 			bookingID = *row.BookingID
 		}
 		deposits[index] = CashDeposit{
-			BookingID:   bookingID,
-			AmountPaise: row.AmountPaise,
-			DepositedAt: row.CreatedAt.Time,
+			BookingID:      bookingID,
+			AmountPaise:    row.AmountPaise,
+			DepositedAt:    row.CreatedAt.Time,
+			ReceivedByName: row.ReceivedByName,
 		}
 	}
 	return deposits, nil

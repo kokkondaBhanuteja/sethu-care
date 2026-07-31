@@ -242,8 +242,8 @@ func (q *Queries) InsertCreditReversal(ctx context.Context, arg InsertCreditReve
 }
 
 const insertLedgerEntry = `-- name: InsertLedgerEntry :exec
-INSERT INTO ledger_entries (kind, amount_paise, order_id, booking_id, customer_id, technician_id, method, memo)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO ledger_entries (kind, amount_paise, order_id, booking_id, customer_id, technician_id, method, memo, actor_user_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertLedgerEntryParams struct {
@@ -255,11 +255,13 @@ type InsertLedgerEntryParams struct {
 	TechnicianID *uuid.UUID
 	Method       *string
 	Memo         string
+	ActorUserID  *uuid.UUID
 }
 
 // One append-only row. The database CHECK enforces the attach rules (REVENUE -> order,
 // CASH_CUSTODY -> booking + technician + method=CASH), so a malformed entry is rejected here,
-// not discovered later.
+// not discovered later. actor_user_id is who performed the action that wrote this row (nil for
+// system/webhook-driven kinds — REVENUE, CASH_CUSTODY, CREDIT_ISSUED — which nobody names).
 func (q *Queries) InsertLedgerEntry(ctx context.Context, arg InsertLedgerEntryParams) error {
 	_, err := q.db.Exec(ctx, insertLedgerEntry,
 		arg.Kind,
@@ -270,6 +272,7 @@ func (q *Queries) InsertLedgerEntry(ctx context.Context, arg InsertLedgerEntryPa
 		arg.TechnicianID,
 		arg.Method,
 		arg.Memo,
+		arg.ActorUserID,
 	)
 	return err
 }
@@ -323,11 +326,13 @@ func (q *Queries) ListCashReconciliation(ctx context.Context) ([]ListCashReconci
 }
 
 const listTechnicianDeposits = `-- name: ListTechnicianDeposits :many
-SELECT booking_id, amount_paise, created_at
-FROM ledger_entries
-WHERE kind = 'CASH_DEPOSIT'
-  AND technician_id = $1
-ORDER BY created_at DESC
+SELECT deposit.booking_id, deposit.amount_paise, deposit.created_at,
+       COALESCE(receiver.name, '') AS received_by_name
+FROM ledger_entries deposit
+LEFT JOIN users receiver ON receiver.id = deposit.actor_user_id
+WHERE deposit.kind = 'CASH_DEPOSIT'
+  AND deposit.technician_id = $1
+ORDER BY deposit.created_at DESC
 LIMIT $2::int
 `
 
@@ -337,15 +342,17 @@ type ListTechnicianDepositsParams struct {
 }
 
 type ListTechnicianDepositsRow struct {
-	BookingID   *uuid.UUID
-	AmountPaise money.Money
-	CreatedAt   pgtype.Timestamptz
+	BookingID      *uuid.UUID
+	AmountPaise    money.Money
+	CreatedAt      pgtype.Timestamptz
+	ReceivedByName string
 }
 
 // The technician's own clearing log. Ordered newest-first and capped by the caller: this is
-// "what have I handed over recently", not an accounting export. There is no column recording
-// who accepted the cash (RecordDeposit/DepositOnBehalf both write TechnicianID as the DEPOSITING
-// technician, never a receiving admin's id) — so this reads only what the schema actually has.
+// "what have I handed over recently", not an accounting export. received_by_name is the LEFT
+// JOINed actor's name — empty for a NULL actor_user_id (a deposit recorded before this column
+// existed, or any row nothing ever wrote an actor for). Never substitute "system" or "admin"
+// for a NULL actor: it means "not recorded", not "recorded as the system".
 func (q *Queries) ListTechnicianDeposits(ctx context.Context, arg ListTechnicianDepositsParams) ([]ListTechnicianDepositsRow, error) {
 	rows, err := q.db.Query(ctx, listTechnicianDeposits, arg.TechnicianID, arg.RowLimit)
 	if err != nil {
@@ -355,7 +362,12 @@ func (q *Queries) ListTechnicianDeposits(ctx context.Context, arg ListTechnician
 	items := []ListTechnicianDepositsRow{}
 	for rows.Next() {
 		var i ListTechnicianDepositsRow
-		if err := rows.Scan(&i.BookingID, &i.AmountPaise, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.BookingID,
+			&i.AmountPaise,
+			&i.CreatedAt,
+			&i.ReceivedByName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

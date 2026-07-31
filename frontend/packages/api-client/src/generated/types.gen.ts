@@ -1076,6 +1076,7 @@ export type CashDepositResponse = {
     amount?: string;
     booking_id?: string;
     deposited_at?: string;
+    received_by_name?: string;
 };
 
 export type CashPositionResponse = {

@@ -422,6 +422,47 @@ func TestAdminRefundOverHTTP(t *testing.T) {
 	}
 }
 
+// Depositing cash on behalf of a technician over HTTP must name the accepting admin: the ledger
+// row's actor_user_id is the admin who called the endpoint (never the technician who held the
+// cash), and an audit_logs entry records the same admin against the booking. Before this task
+// neither was true — the ledger row carried no actor at all and depositCashOnBehalf never called
+// audit.Record — so both assertions below fail against that reverted behaviour.
+func TestAdminDepositCashOnBehalfOverHTTP(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+	adminID := adminIDFromToken(t, env, adminToken)
+
+	technicianID, _ := env.technicianWithToken(t)
+	bookingID := env.completedCashBooking(t, technicianID)
+
+	resp := env.do(t, http.MethodPost, "/ops/bookings/"+bookingID+"/cash-deposit", "", adminToken)
+	if resp.code != http.StatusOK || resp.json["deposited"] != true {
+		t.Fatalf("deposit-on-behalf = %d %v, want 200 deposited=true", resp.code, resp.json)
+	}
+
+	var actor uuid.UUID
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT actor_user_id FROM ledger_entries WHERE booking_id=$1 AND kind='CASH_DEPOSIT'", uuid.MustParse(bookingID)).
+		Scan(&actor); err != nil {
+		t.Fatalf("reading ledger actor: %v", err)
+	}
+	if actor != adminID {
+		t.Errorf("ledger actor_user_id = %s, want %s (the accepting admin, not technician %s)", actor, adminID, technicianID)
+	}
+
+	var auditCount int
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM audit_logs
+		 WHERE entity_type='booking' AND entity_id=$1 AND action='CASH_DEPOSIT_ON_BEHALF' AND actor_user_id=$2`,
+		uuid.MustParse(bookingID), adminID).
+		Scan(&auditCount); err != nil {
+		t.Fatalf("reading audit trail: %v", err)
+	}
+	if auditCount != 1 {
+		t.Fatalf("audit_logs rows naming admin %s for CASH_DEPOSIT_ON_BEHALF = %d, want 1", adminID, auditCount)
+	}
+}
+
 // adminIDFromToken resolves the seeded staff admin's id (staffToken provisions the user).
 func adminIDFromToken(t *testing.T, env *testEnv, _ string) uuid.UUID {
 	t.Helper()

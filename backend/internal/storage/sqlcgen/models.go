@@ -254,6 +254,7 @@ type LedgerEntry struct {
 	Memo            string
 	ReversesEntryID *uuid.UUID
 	CreatedAt       pgtype.Timestamptz
+	ActorUserID     *uuid.UUID
 }
 
 type NotificationLog struct {

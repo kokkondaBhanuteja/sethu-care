@@ -117,6 +117,62 @@ func TestMyCashListsRecentDeposits(t *testing.T) {
 	}
 }
 
+// GET /me/cash must show WHO cleared a deposit when the schema actually knows — an admin who
+// accepted cash at the counter — and must show nothing invented when it does not. Reverting the
+// received_by_name plumbing (the JOIN, the CashDeposit field, or the handler wiring) leaves this
+// field always empty, so the admin-cleared assertion fails on a revert; substituting "system" or
+// "admin" for a NULL actor instead of an empty string would fail the second assertion.
+func TestMyCashShowsReceivedByNameOnlyWhenAnActorIsRecorded(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+	adminID := adminIDFromToken(t, env, adminToken)
+	env.exec(t, "UPDATE users SET name = 'Priya Admin' WHERE id = $1", adminID)
+
+	technicianID, technicianToken := env.technicianWithToken(t)
+
+	// Booking A: an admin accepts the cash at the counter — a real actor is recorded.
+	adminClearedBooking := env.completedCashBooking(t, technicianID)
+	if resp := env.do(t, http.MethodPost, "/ops/bookings/"+adminClearedBooking+"/cash-deposit", "", adminToken); resp.code != http.StatusOK {
+		t.Fatalf("deposit-on-behalf = %d: %s", resp.code, resp.body)
+	}
+
+	// Booking B: a CASH_DEPOSIT row with no actor at all — legacy data from before this column
+	// existed, or any row nothing ever wrote an actor for. Written directly, since RecordDeposit
+	// and DepositOnBehalf both always populate the column now.
+	noActorBooking := env.completedCashBooking(t, technicianID)
+	env.exec(t, `INSERT INTO ledger_entries (kind, amount_paise, booking_id, technician_id, method, memo)
+		VALUES ('CASH_DEPOSIT', 80000, $1, $2, 'CASH', 'legacy deposit, no actor recorded')`,
+		uuid.MustParse(noActorBooking), technicianID)
+
+	response := env.do(t, http.MethodGet, "/me/cash", "", technicianToken)
+	if response.code != http.StatusOK {
+		t.Fatalf("GET /me/cash = %d, want 200", response.code)
+	}
+	var body struct {
+		RecentDeposits []struct {
+			BookingID      string `json:"booking_id"`
+			ReceivedByName string `json:"received_by_name"`
+		} `json:"recent_deposits"`
+	}
+	if err := json.Unmarshal([]byte(response.body), &body); err != nil {
+		t.Fatalf("decoding cash: %v", err)
+	}
+	if len(body.RecentDeposits) != 2 {
+		t.Fatalf("recent_deposits length = %d, want 2", len(body.RecentDeposits))
+	}
+
+	receivedByBooking := map[string]string{}
+	for _, deposit := range body.RecentDeposits {
+		receivedByBooking[deposit.BookingID] = deposit.ReceivedByName
+	}
+	if name := receivedByBooking[adminClearedBooking]; name != "Priya Admin" {
+		t.Errorf("received_by_name for the admin-cleared deposit = %q, want %q", name, "Priya Admin")
+	}
+	if name := receivedByBooking[noActorBooking]; name != "" {
+		t.Errorf("received_by_name for the NULL-actor deposit = %q, want empty (never invented)", name)
+	}
+}
+
 // outstandingFor returns the outstanding amount for a technician in the reconciliation list,
 // or "" if they are not present (debt cleared).
 func outstandingFor(t *testing.T, resp result, technicianID string) string {

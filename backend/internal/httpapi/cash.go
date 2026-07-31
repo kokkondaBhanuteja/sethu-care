@@ -46,6 +46,9 @@ type cashDepositResponse struct {
 	BookingID   string    `json:"booking_id"`
 	Amount      string    `json:"amount"`
 	DepositedAt time.Time `json:"deposited_at"`
+	// ReceivedByName is who accepted this cash — empty when the row has no recorded actor (a
+	// NULL actor_user_id means "not recorded", never "system" or "admin").
+	ReceivedByName string `json:"received_by_name"`
 }
 
 type myCashOutput struct {
@@ -82,9 +85,10 @@ func (handler *CashHandler) myCash(ctx context.Context, _ *struct{}) (*myCashOut
 	out.Body.RecentDeposits = make([]cashDepositResponse, len(deposits))
 	for index, deposit := range deposits {
 		out.Body.RecentDeposits[index] = cashDepositResponse{
-			BookingID:   deposit.BookingID.String(),
-			Amount:      deposit.AmountPaise.Rupees(),
-			DepositedAt: deposit.DepositedAt,
+			BookingID:      deposit.BookingID.String(),
+			Amount:         deposit.AmountPaise.Rupees(),
+			DepositedAt:    deposit.DepositedAt,
+			ReceivedByName: deposit.ReceivedByName,
 		}
 	}
 	return out, nil
@@ -109,7 +113,7 @@ func (handler *CashHandler) deposit(ctx context.Context, input *depositInput) (*
 	if !ok {
 		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
 	}
-	if err := handler.ledger.RecordDeposit(ctx, input.Body.BookingID, caller.ID); err != nil {
+	if err := handler.ledger.RecordDeposit(ctx, input.Body.BookingID, caller.ID, caller.ID); err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
 	out := &depositOutput{}

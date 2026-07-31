@@ -1088,12 +1088,20 @@ type depositCashOutput struct {
 // The technician is resolved from the CUSTODY record inside the ledger, never taken from the request:
 // an admin holding an envelope should not have to say whose cash it was, and a mistyped id would credit
 // the wrong person's outstanding balance.
+//
+// The accepting admin is resolved from the SESSION, never from the body — same reasoning as
+// logCallAttempt: a deposit is only accountable if it names who actually took the envelope, and
+// letting the caller name the operator would let anyone claim the credit (or the blame).
 func (handler *AdminHandler) depositCashOnBehalf(ctx context.Context, input *opsDepositCashInput) (*depositCashOutput, error) {
 	bookingID, err := parseUUID(input.ID, "id")
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
-	if err := handler.ledger.DepositOnBehalf(ctx, bookingID); err != nil {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
+	if err := handler.ledger.DepositOnBehalf(ctx, bookingID, caller.ID); err != nil {
 		return nil, adminActionError(handler.log, err)
 	}
 

@@ -1,9 +1,10 @@
 -- name: InsertLedgerEntry :exec
 -- One append-only row. The database CHECK enforces the attach rules (REVENUE -> order,
 -- CASH_CUSTODY -> booking + technician + method=CASH), so a malformed entry is rejected here,
--- not discovered later.
-INSERT INTO ledger_entries (kind, amount_paise, order_id, booking_id, customer_id, technician_id, method, memo)
-VALUES (@kind, @amount_paise, @order_id, @booking_id, @customer_id, @technician_id, @method, @memo);
+-- not discovered later. actor_user_id is who performed the action that wrote this row (nil for
+-- system/webhook-driven kinds — REVENUE, CASH_CUSTODY, CREDIT_ISSUED — which nobody names).
+INSERT INTO ledger_entries (kind, amount_paise, order_id, booking_id, customer_id, technician_id, method, memo, actor_user_id)
+VALUES (@kind, @amount_paise, @order_id, @booking_id, @customer_id, @technician_id, @method, @memo, @actor_user_id);
 
 -- name: GetBookingCashCustody :one
 -- The cash a technician is holding for a booking (the CASH_CUSTODY row), so a deposit can
@@ -55,14 +56,17 @@ SELECT EXISTS (
 
 -- name: ListTechnicianDeposits :many
 -- The technician's own clearing log. Ordered newest-first and capped by the caller: this is
--- "what have I handed over recently", not an accounting export. There is no column recording
--- who accepted the cash (RecordDeposit/DepositOnBehalf both write TechnicianID as the DEPOSITING
--- technician, never a receiving admin's id) — so this reads only what the schema actually has.
-SELECT booking_id, amount_paise, created_at
-FROM ledger_entries
-WHERE kind = 'CASH_DEPOSIT'
-  AND technician_id = @technician_id
-ORDER BY created_at DESC
+-- "what have I handed over recently", not an accounting export. received_by_name is the LEFT
+-- JOINed actor's name — empty for a NULL actor_user_id (a deposit recorded before this column
+-- existed, or any row nothing ever wrote an actor for). Never substitute "system" or "admin"
+-- for a NULL actor: it means "not recorded", not "recorded as the system".
+SELECT deposit.booking_id, deposit.amount_paise, deposit.created_at,
+       COALESCE(receiver.name, '') AS received_by_name
+FROM ledger_entries deposit
+LEFT JOIN users receiver ON receiver.id = deposit.actor_user_id
+WHERE deposit.kind = 'CASH_DEPOSIT'
+  AND deposit.technician_id = @technician_id
+ORDER BY deposit.created_at DESC
 LIMIT @row_limit::int;
 
 -- name: GetRevenueEntryForOrder :one
