@@ -79,3 +79,23 @@ export function initI18n(language: SupportedLanguage = "en"): typeof i18n {
   if (language !== "en") void loadLanguage(language);
   return i18n;
 }
+
+/**
+ * Non-hook translation, for code that runs outside a component and therefore cannot call
+ * `useTranslation()` — e.g. a TanStack Query `MutationCache.onError` hook, built at module scope in
+ * `main.tsx`. Safe to call from there: the hook only ever RUNS once a mutation actually fails, which
+ * is well after `initI18n()` has resolved during boot, so the active locale is already loaded.
+ *
+ * Defaults to the `common` namespace because every current caller (toast copy keyed off an
+ * `ApiErrorCode`) lives there; pass `namespace` for anything else.
+ */
+// i18next's typed `t()` overloads (from the CustomTypeOptions augmentation in i18next.d.ts) resolve
+// against a literal union of every key in every namespace, which a dynamically-looked-up `key:
+// string` can never satisfy. Every caller here already holds a plain `string` (the same shape
+// `ErrorCopyKeys.title` has always been — see apps/*/src/lib/errorCopy.ts), so this narrows the
+// function signature deliberately rather than fighting the overload resolution with `key as never`.
+type UntypedTranslate = (key: string, options?: { ns?: string }) => string;
+
+export function translate(key: string, namespace: string = defaultNS): string {
+  return (i18n.t as UntypedTranslate)(key, { ns: namespace });
+}

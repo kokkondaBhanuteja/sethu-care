@@ -15,7 +15,7 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 import App from "./App";
 import { env } from "./lib/env";
 import { createQueryClient } from "./lib/query/queryClient";
-import { showToast } from "./lib/toast/toastStore";
+import { showToast } from "./lib/toast";
 import "./index.css";
 
 // Stamp <html data-platform> before first paint so each platform gets its native chrome on the very
@@ -56,7 +56,7 @@ const queryClient = createQueryClient({
     // and taps it again.
     //
     // The CODE, never the message: normalizeError fills message from the server's statusText when there
-    // is one, and this app ships in three languages. The toast translates the code itself.
+    // is one, and this app ships in three languages. lib/toast.ts translates the code itself.
     showToast(error.code);
   },
 });

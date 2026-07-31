@@ -4,6 +4,7 @@ export {
   isSupportedLanguage,
   supportedLanguages,
   detectBrowserLanguage,
+  translate,
 } from "./config";
 export type { SupportedLanguage } from "./config";
 export { defaultNS, resources } from "./resources";

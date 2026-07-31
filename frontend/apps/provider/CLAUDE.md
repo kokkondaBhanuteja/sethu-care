@@ -17,8 +17,10 @@ a fresh per-job SMS link. Flows: `docs/workflows/provider-workflow.md`.
 
 Task 10 adds `src/features/availability/` (the online/offline switch + foreground location
 writes), `src/lib/toast/toastStore.ts` and `src/components/states/Toaster.tsx` (this app's first
-mutation needed a failure surface a `QueryBoundary` cannot provide), and adds a `MutationCache` to
-`src/lib/queryClient.ts`. Review of that same task added `src/pages/` — this app's first
+mutation needed a failure surface a `QueryBoundary` cannot provide — since promoted to
+`@sethu/ui-web`, Task 17, once apps/customer needed the identical thing: the queue is now
+`src/lib/toast.ts` + the package's `queueToast()`, see the table below), and adds a `MutationCache`
+to `src/lib/queryClient.ts`. Review of that same task added `src/pages/` — this app's first
 cross-feature composition layer, replacing a `TodayScreen.tsx` that had been importing
 `features/availability/` and `features/push/` directly from inside `features/today/` — and moved
 the location watch into `pages/AuthenticatedLayout.tsx` so it survives navigation between screens
@@ -32,7 +34,7 @@ instead of dying with whichever one used to hold it. See each folder's own `CLAU
 | `src/features/auth/session.store.ts`     | The ONE credential for the routine flow — zustand + the `@sethu/core` storage adapter, under `sethu.provider.session` (a provider-specific key; see the file's comment). |
 | `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`. Now also wires an optional `MutationCache.onError` hook (Task 10), so `main.tsx` can route every failed mutation in this app to a toast. |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
-| `src/lib/toast/toastStore.ts` / `src/components/states/Toaster.tsx` | This app's failed-WRITE surface (Task 10) — a failed READ already renders in place via `QueryBoundary`. Mirror the customer app's. |
+| `src/lib/toast.ts` / `src/components/states/Toaster.tsx` | This app's failed-WRITE surface (Task 10) — a failed READ already renders in place via `QueryBoundary`. The queue and the renderer are `@sethu/ui-web`'s promoted `queueToast()`/`<Toaster>` now (Task 17, once apps/customer carried the identical pair); `lib/toast.ts` only resolves an `ApiErrorCode` to translated text before calling `queueToast()`, and `Toaster.tsx` only supplies this app's `dismissLabel`/`bottomOffsetRem={1}`. |
 | `src/App.tsx`                            | The route table: sign-in, a NESTED route (`today`/`jobPattern`/`account` share one `RequireSession`+`RequirePushPermission`+`AuthenticatedLayout` parent — `/` resolves to `pages/TodayPage.tsx`, `account` to `pages/AccountPage.tsx` (Task 11), `jobPattern` to `pages/JobPage.tsx` (Task 13)), `notificationsRequired` (the real `PushRequiredScreen`, deliberately NOT wrapped in `RequirePushPermission`), the `/j/:token` break-glass route (Task 13's own `JobLinkRoute`, a bare `<main>` around `JobScreen`), and the invalid-link catch-all. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
 | `src/pages/TodayPage.tsx`                | (Task 10) Route target for `/` — composes `features/today/` + `features/availability/` + `features/push/`, and (Task 13) supplies `TodayBody`'s `onOpenJob` (navigates to `PROVIDER_ROUTES.job(id)`). See `src/pages/CLAUDE.md`. |
 | `src/pages/AccountPage.tsx`              | (Task 11) Route target for `/account` — composes `features/account/` (cash, clearing log, language, sign out, build stamp) + `features/availability/` (`standing`, reused, not a second query). No longer reads `features/auth/session.store.ts` — the self-deposit suppression that used to need its `name` is now server-side. See `src/pages/CLAUDE.md`. |
@@ -168,7 +170,8 @@ Apache and S3+CloudFront forms.
 ## Dependencies
 
 `@sethu/{api-client,core,domain,i18n,tokens,ui-web}`, react-router, @tanstack/react-query, zustand
-(the session store, and — Task 10 — `lib/toast/toastStore.ts`), lucide-react. `@capacitor/*` stays
+(the session store only, since Task 17 — the toast queue moved to `@sethu/ui-web`'s `toastQueue.ts`),
+lucide-react. `@capacitor/*` stays
 for slice 2's native builds, now including `@capacitor/push-notifications` (Task 12),
 `@capacitor/app` (resume detection + the Android Settings deep link, also Task 12; Task 10's
 `useOnlineLocation` reuses its `resume`/`pause` events — see `src/features/push/CLAUDE.md`),

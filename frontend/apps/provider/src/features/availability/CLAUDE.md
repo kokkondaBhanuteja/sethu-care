@@ -145,8 +145,10 @@ comment and `today/CLAUDE.md`); `pages/AccountPage.tsx` (Task 11 — calls `useA
 for `standing` alone, to show the "contact support" banner; TanStack Query dedupes the query key, so
 this is not a third subscription to the same read); `apps/provider/src/lib/queryClient.ts` (new `MutationCache` +
 `onMutationError` hook, so this feature's failed toggle gets a toast without owning one itself);
-`apps/provider/src/lib/toast/toastStore.ts` and `apps/provider/src/components/states/Toaster.tsx`
-(new — the app had no toast surface before this feature needed one for a failed write); `App.tsx`
+`apps/provider/src/lib/toast.ts` and `apps/provider/src/components/states/Toaster.tsx`
+(new at the time — the app had no toast surface before this feature needed one for a failed write;
+both later thinned down to app-local wrappers when the queue and renderer were promoted to
+`@sethu/ui-web`, Task 17); `App.tsx`
 (mounts `<Toaster />`, and its nested-route restructure — see `pages/CLAUDE.md`);
 `apps/provider/package.json` (`@capacitor/geolocation` dependency); the `provider` i18n namespace's
 new `availability.*` keys; `src/lib/technicianStanding.ts` (the app-layer `TechnicianStanding`

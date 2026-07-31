@@ -8,9 +8,30 @@ surfaces, icon chips, tinted status pills, airy tables, lucide icons) shipped on
 app. Closes the standards' "shared UI package" seam.
 Contents: `src/styles/tokens.css` (GENERATED from `@sethu/tokens` — `pnpm --filter @sethu/tokens
 run generate:css`; never hand-edit), `src/lib/cn.ts` (clsx + tailwind-merge), `src/lib/useOtpCells.ts`
-/ `src/lib/useSheetDragDismiss.ts` (interaction logic extracted from a component so it is testable
-without a render — see those files' own comments), `src/components/*` (component + `*.stories.tsx` +
-`*.test.tsx` triplets), `src/index.ts` (barrel), `.storybook/`.
+/ `src/lib/useSheetDragDismiss.ts` / `src/lib/toastQueue.ts` (interaction/state logic extracted from
+a component so it is testable without a render — see those files' own comments), `src/components/*`
+(component + `*.stories.tsx` + `*.test.tsx` triplets), `src/index.ts` (barrel), `.storybook/`.
+
+## Two toast primitives, on purpose
+
+`Toast.tsx` (`ToastProvider`/`useToast`/`ToastViewport`) is React-context-backed: something already
+mounted inside `<ToastProvider>` calls `useToast().showToast(...)` to raise one. `toastQueue.ts` +
+`Toaster.tsx` (Task 17) is a SECOND, zustand-backed mechanism, promoted from apps/customer and
+apps/provider, which each carried an identical `lib/toast/toastStore.ts` + `components/states/
+Toaster.tsx` before this. It exists because both apps build their TanStack Query client at module
+scope (`main.tsx`) and wire a `MutationCache.onError` hook there — that hook cannot call a hook, so
+it cannot reach a value that only exists inside `<ToastProvider>`. A zustand store can be written to
+from anywhere (`queueToast()`) and read by a component mounted in the tree (`<Toaster>`), which is
+the only shape that bridges the two. This is additive, not a fork of `Toast.tsx`'s visuals:
+`Toaster.tsx` reuses `Toast.tsx`'s exported `toastVariants` for tone colour rather than re-deriving
+it, so there is exactly one place tone-to-colour mapping lives.
+
+Both stay props-only for text, the same rule every component here follows: `Toaster`'s
+`dismissLabel` is a required prop, and `QueuedToast.title`/`description` are `ReactNode` — the
+calling app resolves an `ApiErrorCode` to translated text (via `@sethu/i18n`'s non-hook
+`translate()`) before calling `queueToast()`, since that resolution cannot happen inside this
+package. `bottomOffsetRem` is also a required prop, not a constant: apps/customer sits its action bar
+lower (`5`) than apps/provider (`1`), and that is a positioning concern each app owns, not this one.
 
 `Sheet`'s `SheetContent` takes an `enableDragDismiss` prop (native bottom-sheet gesture: drag a grab
 handle down past a threshold to dismiss, honouring `prefers-reduced-motion` via the `motion-reduce:`
@@ -81,7 +102,10 @@ device (see `MobileShell.stories.tsx`'s `IOSActionBar`/`AndroidTabBar`/`AndroidA
    test (behaviour + a11y contract), added to `src/index.ts`, in the same change.
 7. `.tsx` ≤ 150 lines; exemplars to copy: `Button`, `Card`, `StatusPill`, `IconChip`.
 
-Dependencies: radix primitives, CVA, clsx, tailwind-merge, lucide-react; react/react-dom peers.
+Dependencies: radix primitives, CVA, clsx, tailwind-merge, lucide-react, zustand (`toastQueue.ts`
+only — the callable-outside-React store, Task 17); react/react-dom peers.
 Boundaries: no app imports (this package is upstream of apps); no `@sethu/i18n` (components take
 text via props — apps localize); no data fetching; no raw visual values.
 Impacted modules: every web app's entire surface; Storybook is the review artifact for changes.
+apps/customer and apps/provider both consume `Toaster`/`queueToast` now — see their own `lib/toast.ts`
+and `components/states/Toaster.tsx`.

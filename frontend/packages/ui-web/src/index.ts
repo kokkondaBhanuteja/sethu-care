@@ -156,6 +156,14 @@ export {
   type ToastOptions,
   type ToastViewportProps,
 } from "./components/Toast";
+export { Toaster, type ToasterProps } from "./components/Toaster";
+export {
+  useToastQueue,
+  queueToast,
+  dismissQueuedToast,
+  type QueuedToast,
+  type ToastQueueOptions,
+} from "./lib/toastQueue";
 
 // Sidebar (global app frame)
 export {

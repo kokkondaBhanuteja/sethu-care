@@ -9,7 +9,7 @@ import { initI18n, detectBrowserLanguage } from "@sethu/i18n";
 import App from "./App";
 import { createProviderQueryClient } from "./lib/queryClient";
 import { signOutAndUnregisterDevice } from "./lib/signOut";
-import { showToast } from "./lib/toast/toastStore";
+import { showToast } from "./lib/toast";
 import { useSession } from "./features/auth/session.store";
 import "./index.css";
 

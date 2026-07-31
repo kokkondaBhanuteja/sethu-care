@@ -15,19 +15,20 @@ Contents:
   of `main.tsx` so it has a name Storybook and tests can import without the boot sequence. Now also
   takes an optional `onMutationError` hook wired into a `MutationCache`, added alongside
   `features/availability/` (its switch is the first mutation in this app) — `main.tsx` passes
-  `showToast` from `toast/toastStore.ts` so every mutation failure in this app gets a toast without
-  each feature owning one itself.
+  `showToast` from `toast.ts` so every mutation failure in this app gets a toast without each feature
+  owning one itself.
 - `errorCopy.ts` — the one map from an `ApiErrorCode` to a `common`-namespace translation key, so no
   screen ever renders `ApiError.message` (the server's raw English `statusText`). Mirrors
-  `apps/customer/src/lib/errorCopy.ts`. `toast/toastStore.ts` and
-  `../components/states/Toaster.tsx` both read from here too, now that a failed mutation needs the
-  same code-keyed copy a failed read already had.
-- `toast/toastStore.ts` — `showToast(code)`, a module-level zustand store for transient failure
-  toasts. Added alongside `features/availability/`: a failed WRITE (the availability switch) has
-  nowhere else to go, unlike a failed READ, which `QueryBoundary` already renders in place. A
-  module-level store, not `@sethu/ui-web`'s `useToast`, because `queryClient.ts`'s `MutationCache`
-  is built in `main.tsx` at module scope, outside React, and cannot call a hook. Mirrors
-  `apps/customer/src/lib/toast/toastStore.ts` exactly.
+  `apps/customer/src/lib/errorCopy.ts`. `toast.ts` reads from here too, now that a failed mutation
+  needs the same code-keyed copy a failed read already had.
+- `toast.ts` — `showToast(code, tone?)`. Added alongside `features/availability/`: a failed WRITE
+  (the availability switch) has nowhere else to go, unlike a failed READ, which `QueryBoundary`
+  already renders in place. Used to be a module-level zustand store, byte-for-byte identical to
+  `apps/customer/src/lib/toast/toastStore.ts` — that duplication was promoted to `@sethu/ui-web`'s
+  `queueToast()` (Task 17), leaving this file with exactly one job the package must not do itself:
+  resolve `code` to translated text, via `@sethu/i18n`'s non-hook `translate()` (not
+  `useTranslation()` — this runs from `queryClient.ts`'s `MutationCache.onError`, built at module
+  scope, which cannot call a hook), before calling `queueToast({ title, tone })`.
 - `signOut.ts` — `signOutAndUnregisterDevice()`, THE sign-out entry point for the whole app. It is
   the one deliberate exception to "no feature imports another feature's `.api.ts` through here": it
   composes `features/push/push.api.ts` (unregister the device token) and
@@ -60,21 +61,23 @@ Contents:
 
 Business logic: `signOut.ts`'s ordering above. Otherwise glue and lookup tables only.
 
-Dependencies: `@sethu/api-client` (`ApiErrorCode`, `ApiError`, `normalizeError`),
-`@tanstack/react-query` (`MutationCache`), zustand (`toast/toastStore.ts`),
-`../features/push/push.api`, `../features/auth/session.store` (both `signOut.ts` only).
+Dependencies: `@sethu/api-client` (`ApiErrorCode`, `ApiError`, `normalizeError`), `@sethu/i18n`
+(`translate`, `toast.ts` only), `@sethu/ui-web` (`queueToast`, `ToastTone`, `toast.ts` only),
+`@tanstack/react-query` (`MutationCache`), `../features/push/push.api`,
+`../features/auth/session.store` (both `signOut.ts` only).
 
 Boundaries: no feature imports another feature's `.api.ts` through here EXCEPT `signOut.ts`'s
 deliberate composition above — this folder otherwise holds only things genuinely shared across 2+
 features (Part 3.2), `technicianStanding.ts`'s type included. The session store's DATA is NOT here:
 it lives in `features/auth/session.store.ts` because only that feature writes to it, even though
 `main.tsx` reads it at the module level for `configureApiClient` and `signOut.ts` calls its
-`signOut` action. `toast/toastStore.ts` holds an error CODE, never a message — the same rule
-`errorCopy.ts` states.
+`signOut` action. `toast.ts` passes an error CODE to `queueToast`, never the raw message — the same
+rule `errorCopy.ts` states; the QUEUE itself (the zustand store, the three-toast cap, the auto-dismiss
+timer) no longer lives in this app at all — see `@sethu/ui-web`'s `toastQueue.ts`.
 
 Impacted modules: `main.tsx` (`queryClient.ts`'s `onMutationError` hook, `signOut.ts`'s
 `onUnauthorized` wiring), every screen that renders a failed request (`errorCopy.ts`), every mutation
-in this app (`toast/toastStore.ts`, via `queryClient.ts`'s `MutationCache`), `App.tsx` (mounts
+in this app (`toast.ts`, via `queryClient.ts`'s `MutationCache`), `App.tsx` (mounts
 `../components/states/Toaster.tsx`), `pages/AccountPage.tsx` (`signOut.ts`, `env.ts`'s `APP_BUILD`),
 `features/availability/` and `features/account/` (both now import `standing`'s type from
 `technicianStanding.ts` instead of declaring their own duplicate union).

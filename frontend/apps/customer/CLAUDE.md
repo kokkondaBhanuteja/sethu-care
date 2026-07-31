@@ -2,9 +2,9 @@
 
 Scope: The customer-facing SPA — web (customer website) and the Capacitor iOS/Android customer app from one responsive codebase. Nothing admin/provider-specific belongs here.
 Purpose: Book on-demand home services, track the job live, verify via dual OTP, pay, review. Flows: docs/workflows/customer-workflow.md (60s cancel window; history = Booked + Completed only).
-Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
+Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client, errorCopy, toast.ts — see rule 5), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary, Toaster — see rule 5), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
 
-## The four rules this shell is built on
+## The five rules this shell is built on
 
 1. **No `@theme` block.** The console has one; that is a recorded Part 15 exception for Ops Mode (px
    grid, 14px body, 56px rows) tuned for an operator scanning a desktop queue. Copying it here would
@@ -35,6 +35,15 @@ Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), s
    `@sethu/core`) through to `MobileShell`/`ActionBar` too, so the bottom chrome gets its iOS/Android
    treatment (`packages/ui-web/CLAUDE.md`) — omitted only on screens with neither, where it would be
    inert.
+5. **The toast queue and its renderer live in `@sethu/ui-web` now — `lib/toast.ts` is the one piece
+   that stays here.** `lib/toast/toastStore.ts` (the zustand store) and `components/states/
+   Toaster.tsx` (the renderer) were near-identical copies of apps/provider's own; both were promoted
+   to `@sethu/ui-web`'s `queueToast()`/`<Toaster>` (Task 17) once a second app carried the same code.
+   `lib/toast.ts` is what is left: it resolves an `ApiErrorCode` to translated text (via
+   `@sethu/i18n`'s non-hook `translate()`, since the package must never import `@sethu/i18n` itself)
+   and calls `queueToast({ title, tone })`. `components/states/Toaster.tsx` is now a thin wrapper
+   supplying `dismissLabel` (translated, from a hook — it renders inside the tree) and
+   `bottomOffsetRem={5}`, this app's own positioning value (see `packages/ui-web/CLAUDE.md`).
 
 ## Native platform behaviour (Task 15)
 

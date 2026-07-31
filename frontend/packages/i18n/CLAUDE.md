@@ -2,7 +2,14 @@
 
 Scope: i18next setup + type-safe resources for en/hi/te. All user-facing text in the product lives here.
 Purpose: One localization pipeline: initI18n(language), detectBrowserLanguage(), typed t() keys (wrong key = compile error), locales as namespace JSON per feature area.
-Contents: src/config.ts (init + language detection), src/resources.ts (namespace registry + type augmentation), src/bundles/{en,hi,te}.ts (one module per locale), src/index.ts (re-exports incl. useTranslation), locales/{en,hi,te}/.
+Contents: src/config.ts (init + language detection + `translate()`), src/resources.ts (namespace registry + type augmentation), src/bundles/{en,hi,te}.ts (one module per locale), src/index.ts (re-exports incl. useTranslation), locales/{en,hi,te}/.
+
+`translate(key, namespace = "common")` (Task 17) is the one non-hook accessor: for code that runs
+outside a component and so cannot call `useTranslation()` — apps/customer's and apps/provider's
+`lib/toast.ts` are the first callers, translating an `ApiErrorCode` to text before handing it to
+`@sethu/ui-web`'s promoted `queueToast()`, which must never import this package itself. Safe to call
+from a `MutationCache.onError` hook built at module scope: the hook only RUNS once a mutation
+actually fails, well after `initI18n()` has resolved during boot.
 
 ## Namespaces
 
