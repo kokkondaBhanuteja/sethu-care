@@ -37,6 +37,18 @@ behaviour is UNCHANGED — see `apps/provider/src/features/job/job.api.test.ts`'
 "onUnauthorized and the break-glass credential" suite, which pins both directions against the real
 interceptor.
 
+**`configureApiClient` is IDEMPOTENT — LATENT-BUG FIX, found in re-review of the WeakSet fix above.**
+It clears `client.interceptors.request`/`.response` at the top of the function, before registering
+anything. `.use()` stacks: without the clear, a SECOND call (a hot reload, a test harness calling it
+twice, a future multi-tenant boot — not reachable today, since every app calls it once at boot) left
+the FIRST call's request interceptor registered too. That is silently catastrophic combined with the
+WeakSet above: by the time the SECOND request interceptor runs, the FIRST has already attached the
+session `Authorization` header, so the second interceptor's `request.headers.has("Authorization")`
+check sees it and (mis)files the request as self-authenticating — which made the response
+interceptor skip `onUnauthorized` for a genuinely expired SESSION, not just a break-glass request.
+Worse than the bug the WeakSet fixed. See
+`apps/provider/src/features/job/job.api.test.ts`'s "configureApiClient is idempotent" suite.
+
 Contents: openapi-ts.config.ts (input: ../../../backend/api/openapi.yaml), src/index.ts (configureApiClient + public re-exports), src/apiError.ts (hand-written), src/generated/ (NEVER hand-edited).
 
 `apiError.ts` is the one error shape for every app: `normalizeError` narrows anything thrown at a

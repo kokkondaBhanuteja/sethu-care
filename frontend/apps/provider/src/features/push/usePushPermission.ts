@@ -108,8 +108,28 @@ const usePushPermissionStore = create<PushPermissionStoreState>((set, get) => ({
   refresh: async () => {
     if (DEV_PUSH_BYPASS) return;
     if (isNativePlatform()) {
-      const result = await PushNotifications.checkPermissions();
-      const nextStatus = toPushPermissionStatus(result.receive);
+      let nextStatus: PushPermissionStatus;
+      try {
+        const result = await PushNotifications.checkPermissions();
+        nextStatus = toPushPermissionStatus(result.receive);
+      } catch (error) {
+        // LATENT FIX: a REJECTED checkPermissions() (the push plugin is present but unconfigured —
+        // no GoogleService-Info.plist/google-services.json yet, which is exactly this app's current
+        // state) used to leave `status` stuck at "loading" forever, since nothing ever called
+        // `set()`. `RequirePushPermission` waits on "loading" (by design, for CRITICAL-1 above), so
+        // a rejection here used to hang the technician on a permanent blank screen — worse than the
+        // bug that fix corrected: pre-fix, a stuck check at least landed on the push-required
+        // screen, which has a button. Falling back to "prompt" instead routes there — the honest
+        // state ("we cannot confirm you have permission") — and leaves an action to take.
+        //
+        // Logged so a misconfigured push plugin is visible somewhere, but NEVER a device token — a
+        // rejected permission check carries no token to begin with, and nothing here reads one.
+        console.error(
+          'usePushPermission: checkPermissions() rejected; falling back to "prompt"',
+          error,
+        );
+        nextStatus = "prompt";
+      }
       set({ status: nextStatus });
       // IMPORTANT 2's fix: register() must run on EVERY check that resolves to "granted", not only
       // the moment `request()` itself flips the OS prompt to granted. Without this, a technician who
@@ -180,6 +200,12 @@ export interface UsePushPermissionResult {
  * ON NATIVE, `status` starts `"loading"` — `checkPermissions()` is async, and this hook has no
  * synchronous answer to give on first render. Consumers that redirect on a blocking permission
  * (`RequirePushPermission`) MUST treat `"loading"` as "wait", not as "blocking" — see that file.
+ *
+ * A REJECTED `checkPermissions()` falls back to `"prompt"`, never leaves `status` stuck at
+ * `"loading"` — see the shared store's `refresh()` below. An unconfigured push plugin (no
+ * GoogleService-Info.plist/google-services.json) is exactly the case that rejects rather than
+ * resolves, and a permanent `"loading"` would leave `RequirePushPermission` waiting forever: a
+ * blank screen with no affordance, worse than the CRITICAL-1 bug that fix corrected.
  */
 export function usePushPermission(): UsePushPermissionResult {
   const isNative = isNativePlatform();

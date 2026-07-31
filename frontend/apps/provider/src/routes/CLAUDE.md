@@ -32,18 +32,17 @@ Contents:
   folds "not yet known" into "blocking") used to redirect a technician who had ALREADY granted
   permission before the real check ever resolved, with nothing left to bring them back. See
   `features/push/CLAUDE.md`'s "`"loading"` and the shared store" section for the full story.
-
-Business logic: none beyond the two redirect decisions above.
-
-Dependencies: `../features/auth/session.store` (`useSession`), `../features/push/usePushPermission`,
-`react-router`.
-
 - `RequirePushPermission.test.tsx` — the guard's redirect wiring with `usePushPermission` MOCKED
   (drives `isBlocking` directly).
 - `RequirePushPermission.native-resolution.test.tsx` — the CRITICAL regression test, with
   `usePushPermission` NOT mocked: mocks the Capacitor plugins underneath it instead, so the real
   async `"loading"` → `"granted"` resolution is exercised. Fails against the pre-fix guard (see the
   file's own comment for the verified failure mode).
+- `RequirePushPermission.rejected-check.test.tsx` — a LATENT-BUG regression test: mocks
+  `checkPermissions()` to REJECT (an unconfigured push plugin — no Firebase config files supplied
+  yet — is exactly this shape) and asserts the guard still redirects to `notificationsRequired`
+  rather than rendering nothing forever. `usePushPermission.ts`'s `refresh()` now falls back to
+  `"prompt"` on rejection instead of leaving `status` stuck at `"loading"`.
 
 Business logic: none beyond the two redirect decisions above.
 

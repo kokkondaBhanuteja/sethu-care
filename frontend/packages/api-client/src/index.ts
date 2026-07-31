@@ -54,13 +54,31 @@ export interface ConfigureApiOptions {
 // regardless of who set it.
 const selfAuthenticatedRequests = new WeakSet<Request>();
 
-/** Point the generated client at the backend and attach the bearer token to every request.
- *  Called once at app start (and again if the base URL changes between environments). */
+/**
+ * Point the generated client at the backend and attach the bearer token to every request.
+ * Called once at app start (and again if the base URL changes between environments).
+ *
+ * IDEMPOTENT — LATENT-BUG FIX. `client.interceptors.{request,response}` are the generated client's
+ * own module-level singletons, and `.use()` STACKS: a second call used to leave the FIRST call's
+ * request interceptor registered too, so a request would pass through it twice. That is silently
+ * catastrophic for `selfAuthenticatedRequests` above: the first interceptor already set the session
+ * `Authorization` header, so the second interceptor's `request.headers.has("Authorization")` check
+ * sees it, and (mis)files the request as self-authenticating — which makes the response
+ * interceptor skip `onUnauthorized` for EVERY session request, not just break-glass ones. A
+ * technician with a genuinely expired session would never be signed out. Not reachable today (every
+ * app calls this once, at boot), but nothing stopped a second call — a test harness, a hot reload, a
+ * future multi-tenant boot — from hitting it. Clearing both interceptor lists first means each call
+ * registers exactly the interceptors ITS OWN options describe, never stacked on top of a previous
+ * call's.
+ */
 export function configureApiClient({
   baseUrl,
   getToken,
   onUnauthorized,
 }: ConfigureApiOptions): void {
+  client.interceptors.request.clear();
+  client.interceptors.response.clear();
+
   // `ngrok-skip-browser-warning` bypasses ngrok-free's interstitial when tunnelling a local backend
   // to a device for testing. Only send it when the base URL is actually an ngrok tunnel — in a
   // browser (the admin console) this custom header would otherwise force a CORS preflight the backend

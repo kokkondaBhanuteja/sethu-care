@@ -134,6 +134,19 @@ FROM that exact screen (tapping "Enable", or resolving it in OS Settings and ret
 that route is deliberately NOT wrapped in `RequirePushPermission` (see `routes/CLAUDE.md`), so nothing
 else in the tree will ever navigate a technician away from it once they grant.
 
+**A REJECTED `checkPermissions()` must fall back to `"prompt"`, never hang at `"loading"` — a latent
+bug found in re-review of the fix above.** Nothing originally caught a rejection, so `status` stayed
+`"loading"` forever and the guard (which correctly waits on `"loading"`) waited forever too — a
+permanent blank screen with no affordance, WORSE than the pre-CRITICAL-1 bug: that one at least
+landed on the push-required screen, which has a button. This is not hypothetical: the push plugin is
+present but this app's Firebase config files (`GoogleService-Info.plist`/`google-services.json`)
+have not been supplied yet, and an unconfigured push plugin is exactly the shape that rejects rather
+than resolves. `refresh()` now wraps `checkPermissions()` in try/catch and falls back to `"prompt"`
+on rejection — the honest state ("we cannot confirm you have permission"), which routes to the
+push-required screen and leaves an action to take. Logs the error (never a device token — a
+rejected permission check does not carry one). See
+`routes/RequirePushPermission.rejected-check.test.tsx`.
+
 ## Why the listener split (two hook files, not one)
 
 `usePushPermission` is read from `RequirePushPermission` (routes) and `PushRequiredScreen` — both

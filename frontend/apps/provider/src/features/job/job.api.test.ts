@@ -248,3 +248,58 @@ describe("onUnauthorized and the break-glass credential", () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * LATENT-BUG regression test (found in re-review of the fix above). `client.interceptors.*.use()`
+ * STACKS — a second `configureApiClient` call used to leave the FIRST call's request interceptor
+ * registered too. That is silently catastrophic combined with the WeakSet fix above: by the time a
+ * SECOND request interceptor runs, the FIRST one has already attached the session `Authorization`
+ * header, so the second interceptor's `request.headers.has("Authorization")` check sees it and
+ * (mis)files the request as self-authenticating — which makes the response interceptor skip
+ * `onUnauthorized` for a genuinely expired SESSION, not just a break-glass credential. Not reachable
+ * today (every app calls `configureApiClient` once, at boot), but nothing stopped a second call — a
+ * test harness, a hot reload, a future multi-tenant boot.
+ *
+ * FAILS AGAINST THE PRE-FIX CODE. Before `configureApiClient` cleared both interceptor lists first,
+ * calling it twice (same as this test) left two stacked request interceptors; a session call's 401
+ * was misclassified as self-authenticating and `onUnauthorized` was never called. Verified by
+ * temporarily reverting the two `.clear()` calls in `packages/api-client/src/index.ts` and
+ * re-running: `onUnauthorized` recorded zero calls below.
+ */
+describe("configureApiClient is idempotent", () => {
+  afterEach(() => {
+    client.interceptors.request.clear();
+    client.interceptors.response.clear();
+  });
+
+  it("still invokes onUnauthorized for a session 401 after being configured twice", async () => {
+    const onUnauthorized = vi.fn();
+    const options = {
+      baseUrl: "https://example.test",
+      getToken: () => SESSION_TOKEN,
+      onUnauthorized,
+    };
+
+    // The trap: a hot reload, a test harness, or a future multi-tenant boot calling this twice.
+    configureApiClient(options);
+    configureApiClient(options);
+
+    let capturedAuthorization: string | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        capturedAuthorization = request.headers.get("Authorization");
+        return new Response(JSON.stringify({ code: "unauthorized", message: "no" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    await fetchJobForSession("bk-1").catch(() => undefined);
+
+    // Exactly one Authorization header, not doubled up by two stacked request interceptors.
+    expect(capturedAuthorization).toBe(`Bearer ${SESSION_TOKEN}`);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+});
