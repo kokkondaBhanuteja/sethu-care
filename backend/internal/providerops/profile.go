@@ -464,3 +464,60 @@ func (service *Service) suggestedCandidate(ctx context.Context, bookingID, exclu
 	}
 	return ""
 }
+
+// ---------------------------------------------------------------------------
+// Self-state (GET /me/profile)
+
+// TechnicianSelfState is what a technician may know about their own standing.
+//
+// It carries the standing ENUM and nothing else. SuspendReason includes fraud_suspected and Note
+// is ops free-text; either one tells a technician under investigation that they are under
+// investigation, which hands them time to act and defeats the suspension. The app shows the state
+// and "contact ops".
+//
+// on_leave is deliberately absent: no code path writes it, so it would ship as a field that is
+// always false — worse than missing, because the next person builds a leave banner on a value that
+// never changes.
+type TechnicianSelfState struct {
+	Online         bool
+	Standing       Standing
+	SuspendedUntil *time.Time
+}
+
+// SelfState composes the technician's availability with their admin standing.
+//
+// TWO reads, because two packages own the halves: availability lives in `technicians`, which
+// identity owns and providerops reads, and standing lives in `provider_admin_states`, which this
+// package owns. A missing standing row is ACTIVE, exactly as standingForUpdate treats it.
+func (service *Service) SelfState(ctx context.Context, technicianID uuid.UUID) (TechnicianSelfState, error) {
+	queries := sqlcgen.New(service.pool)
+
+	online, err := queries.TechnicianIsOnline(ctx, technicianID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TechnicianSelfState{}, ErrProviderNotFound
+	}
+	if err != nil {
+		return TechnicianSelfState{}, fmt.Errorf("reading availability: %w", err)
+	}
+
+	state := TechnicianSelfState{Online: online, Standing: StandingActive}
+
+	row, err := queries.GetProviderStandingVersion(ctx, technicianID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		// Never acted on: ACTIVE.
+	case err != nil:
+		return TechnicianSelfState{}, fmt.Errorf("reading standing: %w", err)
+	default:
+		standing, parseErr := ParseStanding(row.Standing)
+		if parseErr != nil {
+			return TechnicianSelfState{}, parseErr
+		}
+		state.Standing = standing
+		if row.SuspendedUntil.Valid {
+			until := row.SuspendedUntil.Time
+			state.SuspendedUntil = &until
+		}
+	}
+	return state, nil
+}

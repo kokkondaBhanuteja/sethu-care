@@ -23,6 +23,10 @@ reads but also owns the admin-imposed provider state.
   bookings are ESCALATEd via `booking.Apply` (best-effort; already-moved is success).
 - `ForceOffline` — version bump + `identity.SetAvailabilityIn(tx, …, false)` + audit, one tx.
 - `Restore` — SUSPENDED/BLOCKED → ACTIVE (else `ErrNotRestricted` 422), audited.
+- `SelfState(id)` — the technician's OWN view: availability + standing enum. **Returns the standing
+  enum only** — never the reason code, never the note. `SuspendReason` includes `fraud_suspected`
+  and the note is ops free-text, so echoing either tips off a technician under investigation.
+  `on_leave` is absent because nothing writes it. Serves `GET /me/profile`.
 - Applications: `Applications` (oldest-first keyset queue), `Application` (review with
   SERVER-computed `ApprovalBlockers` + derived `AutoValidation` — only checks with real data:
   EXPIRY, OCR; never BLUR), `Approve` (blockers clear → `identity.ProvisionTechnician` in the

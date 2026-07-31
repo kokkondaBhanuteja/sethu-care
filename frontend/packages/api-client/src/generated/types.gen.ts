@@ -1620,6 +1620,12 @@ export type MyJobsOutputBody = {
     jobs?: Array<JobResponse> | null;
 };
 
+export type MyProfileOutputBody = {
+    online?: boolean;
+    standing?: 'ACTIVE' | 'SUSPENDED' | 'BLOCKED';
+    suspended_until?: string;
+};
+
 export type NotificationChannelSettings = {
     autoSuspensions: boolean;
     dailySummary: boolean;
@@ -3698,6 +3704,31 @@ export type UpdateLocationResponses = {
 };
 
 export type UpdateLocationResponse = UpdateLocationResponses[keyof UpdateLocationResponses];
+
+export type MyProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/profile';
+};
+
+export type MyProfileErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type MyProfileError = MyProfileErrors[keyof MyProfileErrors];
+
+export type MyProfileResponses = {
+    /**
+     * OK
+     */
+    200: MyProfileOutputBody;
+};
+
+export type MyProfileResponse = MyProfileResponses[keyof MyProfileResponses];
 
 export type OpsActivityFeedData = {
     body?: never;

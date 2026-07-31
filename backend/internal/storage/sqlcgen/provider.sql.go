@@ -1164,22 +1164,24 @@ func (q *Queries) EnsureApplicationDocumentRequested(ctx context.Context, arg En
 }
 
 const getProviderStandingVersion = `-- name: GetProviderStandingVersion :one
-SELECT standing, version
+SELECT standing, version, suspended_until
 FROM provider_admin_states
 WHERE technician_id = $1
 `
 
 type GetProviderStandingVersionRow struct {
-	Standing string
-	Version  int64
+	Standing       string
+	Version        int64
+	SuspendedUntil pgtype.Timestamptz
 }
 
-// The optimistic-concurrency read for standing writes. No row means ACTIVE at version 0
-// (the caller treats ErrNoRows that way).
+// The optimistic-concurrency read for standing writes, and the technician's own SelfState read.
+// No row means ACTIVE at version 0 (both callers treat ErrNoRows that way). suspended_until
+// rides along so SelfState needs no second query.
 func (q *Queries) GetProviderStandingVersion(ctx context.Context, technicianID uuid.UUID) (GetProviderStandingVersionRow, error) {
 	row := q.db.QueryRow(ctx, getProviderStandingVersion, technicianID)
 	var i GetProviderStandingVersionRow
-	err := row.Scan(&i.Standing, &i.Version)
+	err := row.Scan(&i.Standing, &i.Version, &i.SuspendedUntil)
 	return i, err
 }
 
@@ -1213,6 +1215,19 @@ func (q *Queries) MarkApplicationAwaitingDocuments(ctx context.Context, arg Mark
 	var i MarkApplicationAwaitingDocumentsRow
 	err := row.Scan(&i.Version, &i.DocumentsRequestedAt)
 	return i, err
+}
+
+const technicianIsOnline = `-- name: TechnicianIsOnline :one
+SELECT is_online FROM technicians WHERE user_id = $1
+`
+
+// The technician's own availability, for GET /me/profile — the read half of /me/availability,
+// which is write-only.
+func (q *Queries) TechnicianIsOnline(ctx context.Context, technicianID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, technicianIsOnline, technicianID)
+	var is_online bool
+	err := row.Scan(&is_online)
+	return is_online, err
 }
 
 const upsertProviderStanding = `-- name: UpsertProviderStanding :one

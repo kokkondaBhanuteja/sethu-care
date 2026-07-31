@@ -306,11 +306,17 @@ WHERE b.technician_id = @technician_id
 ORDER BY b.created_at, b.id;
 
 -- name: GetProviderStandingVersion :one
--- The optimistic-concurrency read for standing writes. No row means ACTIVE at version 0
--- (the caller treats ErrNoRows that way).
-SELECT standing, version
+-- The optimistic-concurrency read for standing writes, and the technician's own SelfState read.
+-- No row means ACTIVE at version 0 (both callers treat ErrNoRows that way). suspended_until
+-- rides along so SelfState needs no second query.
+SELECT standing, version, suspended_until
 FROM provider_admin_states
 WHERE technician_id = @technician_id;
+
+-- name: TechnicianIsOnline :one
+-- The technician's own availability, for GET /me/profile — the read half of /me/availability,
+-- which is write-only.
+SELECT is_online FROM technicians WHERE user_id = @technician_id;
 
 -- name: UpsertProviderStanding :one
 -- THE COMPARE-AND-SWAP for a standing change. A first-ever write inserts at version 1 (the

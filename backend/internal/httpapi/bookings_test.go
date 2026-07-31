@@ -480,6 +480,40 @@ func (env *testEnv) exec(t *testing.T, sql string, args ...any) {
 	}
 }
 
+// technicianWithToken provisions a fresh technician (a users row plus its technicians row) and
+// returns both the id and a session token, for tests that must act on the technician through a
+// direct-write path (e.g. suspending them) as well as call the API as them.
+func (env *testEnv) technicianWithToken(t *testing.T) (uuid.UUID, string) {
+	t.Helper()
+	technicianID := uuid.New()
+	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Technician', 'TECHNICIAN')",
+		technicianID, "+9193"+technicianID.String()[:8])
+	env.exec(t, "INSERT INTO technicians (user_id, city, is_online) VALUES ($1, 'Bengaluru', false)", technicianID)
+	return technicianID, env.token(t, technicianID.String(), identity.RoleTechnician)
+}
+
+// customerToken provisions a fresh customer and returns a session token for them.
+func (env *testEnv) customerToken(t *testing.T) string {
+	t.Helper()
+	customerID := uuid.New()
+	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Customer', 'CUSTOMER')",
+		customerID, "+9194"+customerID.String()[:8])
+	return env.token(t, customerID.String(), identity.RoleCustomer)
+}
+
+// suspendTechnician writes a standing directly, so the test does not depend on the admin HTTP
+// surface staying shaped as it is today.
+func (env *testEnv) suspendTechnician(t *testing.T, technicianID uuid.UUID, reasonCode, note string) {
+	t.Helper()
+	env.exec(t,
+		`INSERT INTO provider_admin_states (technician_id, standing, reason_code, note, suspended_until, version)
+		 VALUES ($1, 'SUSPENDED', $2, $3, now() + interval '7 days', 1)
+		 ON CONFLICT (technician_id) DO UPDATE
+		   SET standing = 'SUSPENDED', reason_code = $2, note = $3,
+		       suspended_until = now() + interval '7 days', version = provider_admin_states.version + 1`,
+		technicianID, reasonCode, note)
+}
+
 // A booking read is a private read. The route declares no role metadata, so any valid session
 // reaches the handler — GetFor is the only thing standing between a guessed UUID and another
 // customer's address, phone and assigned technician. This test exists because the endpoint

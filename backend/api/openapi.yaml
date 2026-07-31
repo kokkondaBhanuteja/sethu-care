@@ -3461,6 +3461,21 @@ components:
             - array
             - "null"
       type: object
+    MyProfileOutputBody:
+      additionalProperties: false
+      properties:
+        online:
+          type: boolean
+        standing:
+          enum:
+            - ACTIVE
+            - SUSPENDED
+            - BLOCKED
+          type: string
+        suspended_until:
+          format: date-time
+          type: string
+      type: object
     NotificationChannelSettings:
       additionalProperties: false
       properties:
@@ -6731,6 +6746,27 @@ paths:
       summary: Update my current location
       tags:
         - Location
+  /me/profile:
+    get:
+      operationId: myProfile
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyProfileOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: My availability and standing
+      tags:
+        - Auth
   /ops/activity:
     get:
       operationId: opsActivityFeed
