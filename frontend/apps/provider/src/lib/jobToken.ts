@@ -2,12 +2,18 @@
 // dispatcher can hand a technician whose handset cannot sign in (broken app, no account yet,
 // borrowed phone).
 //
-// IT IS PASSED EXPLICITLY, PER REQUEST — NEVER through the global interceptor. `JobScreen` reads it
-// via react-router's `useParams()` (the param for the route THIS screen is mounted on, resolved once
-// per render — not a global re-read at fetch time) and every `features/job/job.api.ts` call attaches
-// it as that one request's own `Authorization` header. `main.tsx`'s `getToken` never returns this
-// value and never inspects the URL — it only ever returns the session store's token (or null),
-// exactly as it does for every other route in this app.
+// IT IS PASSED EXPLICITLY, PER REQUEST — NEVER through the global interceptor. `App.tsx`'s route
+// element for `PROVIDER_ROUTES.jobLink` reads it via react-router's `useParams()` (the param for the
+// route THAT COMPONENT is mounted on, resolved once per render — not a global re-read at fetch time)
+// and passes it into `JobScreen` as an explicit `{ mode: "jobToken", token }` credential prop (see
+// `features/job/JobScreen.tsx`'s `JobScreenCredential`). Since Task 13 gave this app a second,
+// session-authenticated route (`/jobs/:bookingId`, read by `pages/JobPage.tsx`'s own `useParams()`
+// instead), `JobScreen` no longer reads a route param itself at all — it only ever acts on whichever
+// credential its caller decided on, explicitly, before it ever renders. Every
+// `features/job/job.api.ts` call for this mode still attaches the token as that one request's own
+// `Authorization` header. `main.tsx`'s `getToken` never returns this value and never inspects the
+// URL — it only ever returns the session store's token (or null), exactly as it does for every other
+// route in this app.
 //
 // Doing it any other way would resurrect the race this design replaced: a `getToken()` that read
 // `location.pathname` could resolve AFTER a route change, on a request dispatched moments before it,

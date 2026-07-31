@@ -52,10 +52,15 @@ export function JobBody({
       </header>
 
       <section className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
-        <div className="flex items-center gap-3">
-          <User className="size-5 shrink-0 text-muted" aria-hidden="true" />
-          <p className="min-w-0 flex-1 truncate text-base text-ink">{job.customerName}</p>
-        </div>
+        {/* Absent on the session route (`GET /bookings/{id}` carries no customer name for any
+            caller — see job.api.map.ts's toJobFromBooking) — guarded the same way the phone below
+            already was, rather than rendering an empty line. */}
+        {job.customerName ? (
+          <div className="flex items-center gap-3">
+            <User className="size-5 shrink-0 text-muted" aria-hidden="true" />
+            <p className="min-w-0 flex-1 truncate text-base text-ink">{job.customerName}</p>
+          </div>
+        ) : null}
 
         {/* A real tel: link. The technician is standing outside a building that will not open — making
             them copy a number into their dialler is the wrong thing to ask at that moment. */}

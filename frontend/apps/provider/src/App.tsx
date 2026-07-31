@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useParams } from "react-router";
 import { useTranslation } from "@sethu/i18n";
 
 import { Toaster } from "./components/states/Toaster";
@@ -10,6 +10,7 @@ import { PushRequiredScreen } from "./features/push/PushRequiredScreen";
 import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
 import { AccountPage } from "./pages/AccountPage";
 import { AuthenticatedLayout } from "./pages/AuthenticatedLayout";
+import { JobPage } from "./pages/JobPage";
 import { TodayPage } from "./pages/TodayPage";
 import { RequirePushPermission } from "./routes/RequirePushPermission";
 import { RequireSession } from "./routes/RequireSession";
@@ -49,9 +50,9 @@ export default function App() {
             resolved push permission. today/job/account are a NESTED route sharing one parent
             element, `AuthenticatedLayout` (pages/) — that is what makes the availability switch's
             location watch (mounted inside it) survive navigation between them, rather than dying
-            with whichever screen's own mount used to hold it. See pages/CLAUDE.md. today/ is
-            Task 9's real screen and account/ is Task 11's (both now `pages/`); job/ is still
-            Task 13's placeholder body. */}
+            with whichever screen's own mount used to hold it. See pages/CLAUDE.md. All three are
+            now real screens: today/ (Task 9), account/ (Task 11), job/ (Task 13, `pages/JobPage.tsx`
+            — the session-authenticated twin of the break-glass route below). */}
         <Route
           element={
             <RequireSession>
@@ -62,7 +63,7 @@ export default function App() {
           }
         >
           <Route path={PROVIDER_ROUTES.today} element={<TodayPage />} />
-          <Route path={PROVIDER_ROUTES.jobPattern} element={<JobPlaceholder />} />
+          <Route path={PROVIDER_ROUTES.jobPattern} element={<JobPage />} />
           <Route path={PROVIDER_ROUTES.account} element={<AccountPage />} />
         </Route>
         {/* NOT wrapped in RequirePushPermission — that would redirect this destination into itself. */}
@@ -76,8 +77,11 @@ export default function App() {
         />
 
         {/* Retained as an ops break-glass for a broken handset (src/lib/jobToken.ts). No session is
-            required, and nothing here sniffs the path to choose a credential. */}
-        <Route path={PROVIDER_ROUTES.jobLink} element={<JobScreen />} />
+            required, and nothing here sniffs the path to choose a credential: `JobLinkRoute` reads
+            `token` from its OWN `useParams()` (the param for the route it alone is mounted on) and
+            hands `JobScreen` an explicit `{ mode: "jobToken", token }` credential — the same
+            construction `pages/JobPage.tsx` does for its own route, with its own param. */}
+        <Route path={PROVIDER_ROUTES.jobLink} element={<JobLinkRoute />} />
 
         <Route path="*" element={<InvalidLink />} />
       </Routes>
@@ -86,18 +90,13 @@ export default function App() {
   );
 }
 
-function PlaceholderMessage({ title, subtitle }: { title: string; subtitle: string }) {
+function JobLinkRoute() {
+  const { token } = useParams<{ token: string }>();
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-canvas p-6 text-center">
-      <p className="text-base font-semibold text-ink">{title}</p>
-      <p className="max-w-xs text-sm text-muted">{subtitle}</p>
+    <main className="flex min-h-dvh flex-col bg-canvas">
+      <JobScreen credential={{ mode: "jobToken", token: token ?? "" }} />
     </main>
   );
-}
-
-function JobPlaceholder() {
-  const { t } = useTranslation("provider");
-  return <PlaceholderMessage title={t("placeholder.job")} subtitle={t("placeholder.subtitle")} />;
 }
 
 function InvalidLink() {

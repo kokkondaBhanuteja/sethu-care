@@ -1,28 +1,37 @@
-import { getJobByLink, transitionBooking, signPhotoUpload, recordPhoto } from "@sethu/api-client";
-import { parseBookingState, type BookingState } from "@sethu/domain";
+import {
+  getBooking,
+  getJobByLink,
+  recordPhoto,
+  signPhotoUpload,
+  transitionBooking,
+} from "@sethu/api-client";
 
-export interface TechnicianJob {
-  bookingId: string;
-  state: BookingState;
-  serviceName: string;
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  quotedTotal: string;
-  /** What the SERVER says this technician may do right now. The only source of buttons. */
-  allowedActions: string[];
-}
+import { toJobFromBooking, toJobFromLink } from "./job.api.map";
 
-// THE ONLY DATA BOUNDARY for the job page.
+export type { TechnicianJob } from "./job.api.map";
+
+// THE ONLY DATA BOUNDARY for the job page, in EITHER mode it can be mounted in.
 //
-// Every call here is authenticated by the break-glass job token, attached EXPLICITLY as that one
-// call's own `Authorization` header (see `jobAuthHeaders` below) — NEVER through the global
-// interceptor configured in main.tsx, which only ever attaches the SESSION token (or nothing, for a
-// technician with no session) and never inspects which route is calling it. See
-// `src/lib/jobToken.ts`'s file comment for why the credential has to be passed this way.
+// TWO CREDENTIALS, NEVER INFERRED. `/j/:token` (break-glass) has no session — every call below for
+// that route attaches the job-link token EXPLICITLY, as that one call's own `Authorization` header
+// (`jobAuthHeaders`), exactly as before this change. `/jobs/:bookingId` (session) has a real
+// technician session — its calls set NO header of their own at all, so `configureApiClient`'s global
+// interceptor (main.tsx) attaches the SESSION token, the same way every other route in this app
+// already works. Nothing in this file inspects a URL or a route to decide which of these two shapes
+// to use — the caller (`JobScreen`, given an explicit `credential` prop by whichever route mounted
+// it) always calls the function for the mode it already knows it is in. See
+// `packages/api-client/src/index.ts`'s interceptor comment and `../../lib/jobToken.ts` for why this
+// split exists at all — a `getToken()` that read `location.pathname` once broke `/j/:token` silently
+// (commit `dc91db0`), 401ing every request while still compiling, routing and typechecking.
+
 function jobAuthHeaders(jobToken: string): { Authorization: string } {
   return { Authorization: `Bearer ${jobToken}` };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Break-glass (`/j/:token`) — UNCHANGED signatures. `job.api.test.ts` pins these against the real
+// `configureApiClient` interceptor; do not rename or reshape without updating that test's intent.
+// ---------------------------------------------------------------------------------------------
 
 /**
  * The job this link is for.
@@ -31,22 +40,9 @@ function jobAuthHeaders(jobToken: string): { Authorization: string } {
  * keeps `getBooking`'s ownership rule free of any job-token special case, and it means this page cannot
  * be pointed at another booking by editing a URL.
  */
-export async function fetchJob(jobToken: string): Promise<TechnicianJob | null> {
+export async function fetchJob(jobToken: string) {
   const response = await getJobByLink({ headers: jobAuthHeaders(jobToken), throwOnError: true });
-  const raw = response.data;
-  const state = parseBookingState(raw?.state);
-  if (!raw?.booking_id || !state) return null;
-
-  return {
-    bookingId: raw.booking_id,
-    state,
-    serviceName: raw.service_name ?? "",
-    customerName: raw.customer_name ?? "",
-    customerPhone: raw.customer_phone ?? "",
-    address: [raw.line1, raw.city, raw.pincode].filter(Boolean).join(", "),
-    quotedTotal: raw.quoted_total ?? "",
-    allowedActions: raw.allowed_actions ?? [],
-  };
+  return toJobFromLink(response.data);
 }
 
 /**
@@ -70,6 +66,50 @@ export async function applyJobAction(
   });
 }
 
+/** Upload a work photo for the break-glass route — see `uploadPhoto` below for the shared flow. */
+export function uploadWorkPhoto(jobToken: string, bookingId: string, file: Blob): Promise<void> {
+  return uploadPhoto(bookingId, file, jobAuthHeaders(jobToken));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Session (`/jobs/:bookingId`) — no token parameter at all. There is nothing to pass: the session
+// token is not this file's to know, only `configureApiClient`'s interceptor's.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The booking this technician is assigned to, read via the session — `GET /bookings/{id}`, which the
+ * backend authorises for the assigned technician as well as the customer (`booking.Service.GetFor`/
+ * `DetailFor`). See `job.api.map.ts`'s `toJobFromBooking` for the real gap this endpoint has: it
+ * carries no customer name or phone for any caller.
+ */
+export async function fetchJobForSession(bookingId: string) {
+  const response = await getBooking({ path: { id: bookingId }, throwOnError: true });
+  return toJobFromBooking(response.data);
+}
+
+/** The session-route equivalent of `applyJobAction` — same transition, no job-link header. */
+export async function applySessionJobAction(
+  bookingId: string,
+  action: string,
+  code?: string,
+): Promise<void> {
+  await transitionBooking({
+    path: { id: bookingId },
+    body: { action, ...(code ? { code } : {}) },
+    throwOnError: true,
+  });
+}
+
+/** The session-route equivalent of `uploadWorkPhoto` — see `uploadPhoto` below for the shared flow. */
+export function uploadSessionWorkPhoto(bookingId: string, file: Blob): Promise<void> {
+  return uploadPhoto(bookingId, file);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared photo-upload flow. Identical for both modes except for whether a header is attached, so it
+// is factored once and each mode's exported function above supplies (or omits) that one argument.
+// ---------------------------------------------------------------------------------------------
+
 /** Cloudinary's unsigned-upload endpoint for a cloud. Built from cloud_name — the signature response
  *  carries the credentials, not a URL. */
 function uploadUrlFor(cloudName: string): string {
@@ -77,7 +117,9 @@ function uploadUrlFor(cloudName: string): string {
 }
 
 /**
- * Upload a work photo: sign → POST the bytes to Cloudinary → record.
+ * Sign → POST the bytes to Cloudinary → record. `headers` is the ONE thing that differs between the
+ * break-glass and session callers above; omitted entirely for the session route so
+ * `configureApiClient`'s interceptor is what attaches a bearer, never this function guessing one.
  *
  * THE RAW FETCH IS A DELIBERATE, RECORDED EXCEPTION to the generated-client-only rule. That client
  * describes our own API; it cannot describe Cloudinary's endpoint, which is a third party. Routing the
@@ -85,16 +127,16 @@ function uploadUrlFor(cloudName: string): string {
  * benefit — a signed direct upload exists precisely so they do not.
  *
  * The Cloudinary POST itself carries no bearer — it authenticates with the signature the backend
- * handed back, not with the job token.
+ * handed back, not with the job token or the session.
  */
-export async function uploadWorkPhoto(
-  jobToken: string,
+async function uploadPhoto(
   bookingId: string,
   file: Blob,
+  headers?: { Authorization: string },
 ): Promise<void> {
   const signed = await signPhotoUpload({
     path: { id: bookingId },
-    headers: jobAuthHeaders(jobToken),
+    headers,
     throwOnError: true,
   });
   const credentials = signed.data;
@@ -126,11 +168,12 @@ export async function uploadWorkPhoto(
   };
   if (!result.secure_url) throw new Error("The upload returned no URL.");
 
-  // Recorded only AFTER the bytes are stored. Recording first would leave the booking pointing at a photo
-  // that does not exist — worse than no photo, because the manual-completion evidence gate would count it.
+  // Recorded only AFTER the bytes are stored. Recording first would leave the booking pointing at a
+  // photo that does not exist — worse than no photo, because the manual-completion evidence gate
+  // would count it.
   await recordPhoto({
     path: { id: bookingId },
-    headers: jobAuthHeaders(jobToken),
+    headers,
     body: {
       secure_url: result.secure_url,
       public_id: result.public_id ?? "",

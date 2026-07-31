@@ -18,6 +18,7 @@ const meta = {
   args: {
     activeJobs: oneActiveJob,
     completedJobs: [],
+    onOpenJob: () => {},
   },
 } satisfies Meta<typeof TodayBody>;
 

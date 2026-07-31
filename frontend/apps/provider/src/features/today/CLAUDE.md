@@ -16,7 +16,7 @@ anything already handled?" — without making them guess whether the app is brok
 | `today.constants.ts`    | Query keys                                                              |
 | `today.fixtures.ts`     | Post-mapper fixtures, **imported by stories only**                      |
 | `useToday.ts`           | The read: jobs split into active/completed. No `isOnline` — see below   |
-| `TodayBody.tsx`         | The non-empty case — props only                                        |
+| `TodayBody.tsx`         | The non-empty case — props only. Each row is a real button, wired via `onOpenJob` |
 | `TodaySkeleton.tsx` · `TodayEmpty.tsx` | Standalone state components                             |
 
 There is no `TodayScreen.tsx` in this feature any more — see below. The route target is
@@ -105,14 +105,19 @@ emptiness is correct here.
 - **No sibling-feature imports anywhere in this folder**, full stop — not even the previous
   exception. `today.api.ts`/`useToday.ts` import only `@sethu/api-client`, `@sethu/domain` and
   TanStack Query; `TodayBody`/`TodaySkeleton`/`TodayEmpty` are props-only components with no
-  imports outside this folder and `@sethu/*`.
-- Task 13 links each row to `PROVIDER_ROUTES.job(id)` — this feature produces the id, it does not
-  wire the navigation itself.
+  imports outside this folder and `@sethu/*` — `TodayBody`'s `onOpenJob` prop is how Task 13 wires
+  each row to `PROVIDER_ROUTES.job(id)` WITHOUT this feature importing react-router itself:
+  `pages/TodayPage.tsx` is what calls `useNavigate()` and supplies the callback (see
+  `TodayBody.interaction.test.tsx` — renders the real row and clicks it, rather than merely asserting
+  a prop was threaded through).
+- Rows were deliberately NON-interactive from Task 9 until Task 13 (see that task's own note, now
+  resolved above) — deferring the link rather than routing to a placeholder that had nothing to show.
 
 ## Impacted modules
 
 `pages/TodayPage.tsx` (the route target `App.tsx`'s nested route now resolves `/` to, composing
-this feature with `features/availability/` and `features/push/`); `pages/AuthenticatedLayout.tsx`
-(the parent route — see above); the `provider` i18n namespace's new `today` keys;
-`apps/provider/src/components/states/QueryBoundary.tsx` (added alongside this feature, mirrors the
-customer app's).
+this feature with `features/availability/` and `features/push/`, and — Task 13 — supplying
+`TodayBody`'s `onOpenJob`); `pages/AuthenticatedLayout.tsx` (the parent route — see above);
+`pages/JobPage.tsx` (Task 13 — where a tapped row actually goes); the `provider` i18n namespace's
+new `today` keys; `apps/provider/src/components/states/QueryBoundary.tsx` (added alongside this
+feature, mirrors the customer app's).

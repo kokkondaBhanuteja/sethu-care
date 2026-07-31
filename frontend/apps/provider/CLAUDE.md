@@ -5,8 +5,9 @@ the token in the URL the entire credential. **Slice 2 lands the real app**: phon
 sign-in, the route table, the session guard, and Storybook (Task 8); today's jobs (Task 9); the push
 permission gate (Task 12, this change, ships BEFORE Task 10 on purpose — Task 10's availability
 switch consumes this task's hook); availability and location (Task 10); the account screen — cash
-standing (read-only), the clearing log, language, sign-out (Task 11) — Task 13 builds the rest (the
-real job screen) on top.
+standing (read-only), the clearing log, language, sign-out (Task 11); the real job screen, now
+reachable from a signed-in session at `/jobs/:bookingId` as well as the slice-1 `/j/:token` link
+(Task 13) — see "TWO CREDENTIALS" below.
 
 Purpose: let a technician sign in once and run their whole day from this app — see today's jobs,
 open one, depart/arrive/photograph/complete/escalate it, manage their account — rather than holding
@@ -32,11 +33,12 @@ instead of dying with whichever one used to hold it. See each folder's own `CLAU
 | `src/lib/queryClient.ts`                 | `createProviderQueryClient()` — factored out of `main.tsx`. Now also wires an optional `MutationCache.onError` hook (Task 10), so `main.tsx` can route every failed mutation in this app to a toast. |
 | `src/lib/errorCopy.ts` / `src/components/states/ErrorState.tsx` | Mirror the customer app's — never render `ApiError.message`. |
 | `src/lib/toast/toastStore.ts` / `src/components/states/Toaster.tsx` | This app's failed-WRITE surface (Task 10) — a failed READ already renders in place via `QueryBoundary`. Mirror the customer app's. |
-| `src/App.tsx`                            | The route table: sign-in, a NESTED route (`today`/`jobPattern`/`account` share one `RequireSession`+`RequirePushPermission`+`AuthenticatedLayout` parent — `/` resolves to `pages/TodayPage.tsx`, `account` to `pages/AccountPage.tsx` (Task 11); `job` is still Task 13's placeholder body), `notificationsRequired` (the real `PushRequiredScreen`, deliberately NOT wrapped in `RequirePushPermission`), the `/j/:token` break-glass route, and the invalid-link catch-all. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
-| `src/pages/TodayPage.tsx`                | (Task 10) Route target for `/` — composes `features/today/` + `features/availability/` + `features/push/`. See `src/pages/CLAUDE.md`. |
+| `src/App.tsx`                            | The route table: sign-in, a NESTED route (`today`/`jobPattern`/`account` share one `RequireSession`+`RequirePushPermission`+`AuthenticatedLayout` parent — `/` resolves to `pages/TodayPage.tsx`, `account` to `pages/AccountPage.tsx` (Task 11), `jobPattern` to `pages/JobPage.tsx` (Task 13)), `notificationsRequired` (the real `PushRequiredScreen`, deliberately NOT wrapped in `RequirePushPermission`), the `/j/:token` break-glass route (Task 13's own `JobLinkRoute`, a bare `<main>` around `JobScreen`), and the invalid-link catch-all. `usePushNotificationListeners()` is mounted here, unconditionally, alongside session hydration, and `<Toaster />` sits beside `<Routes>` (Task 10). |
+| `src/pages/TodayPage.tsx`                | (Task 10) Route target for `/` — composes `features/today/` + `features/availability/` + `features/push/`, and (Task 13) supplies `TodayBody`'s `onOpenJob` (navigates to `PROVIDER_ROUTES.job(id)`). See `src/pages/CLAUDE.md`. |
 | `src/pages/AccountPage.tsx`              | (Task 11) Route target for `/account` — composes `features/account/` (cash, clearing log, language, sign out, build stamp) + `features/availability/` (`standing`, reused, not a second query) + `features/auth/session.store.ts`'s `name` (the self-deposit suppression). See `src/pages/CLAUDE.md`. |
+| `src/pages/JobPage.tsx`                  | (Task 13) Route target for `/jobs/:bookingId` — reads `bookingId` from its own route param and renders `MobileShell`+`AppBar` (back to Today) around `features/job/JobScreen.tsx`, given an explicit `{ mode: "session", bookingId }` credential. See `src/pages/CLAUDE.md`. |
 | `src/pages/AuthenticatedLayout.tsx`      | (Task 10) The parent element for the today/job/account nested route. Renders only `<Outlet />`; exists so `useOnlineLocation` survives navigation between those three screens rather than dying with one screen's mount. See `src/pages/CLAUDE.md`. |
-| `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. No cross-feature imports (Task 10 moved its screen composition to `pages/TodayPage.tsx`). See its own `CLAUDE.md`. |
+| `src/features/today/`                    | The technician's first screen after signing in — today's jobs, split active/completed, with an empty state that tells offline apart from online-with-no-work. No cross-feature imports (Task 10 moved its screen composition to `pages/TodayPage.tsx`). Each row opens `PROVIDER_ROUTES.job(id)` via an `onOpenJob` prop (Task 13). See its own `CLAUDE.md`. |
 | `src/features/push/`                     | Whether this technician can receive a job at all: the permission gate, the blocking screen, and device-token registration. `usePushPermission()`'s `isBlocking` is the hook Task 10's availability switch also consumes (via `pages/TodayPage.tsx`). See its own `CLAUDE.md`. |
 | `src/features/availability/`             | (Task 10) The online/offline switch (`GET`/`POST /me/availability`) and foreground-only location writes (`POST /me/location`) that make going online mean something to dispatch. See its own `CLAUDE.md`. |
 | `src/features/account/`                  | (Task 11) The account screen's data: cash standing (`GET /me/cash`, read-only — no deposit action), the clearing log, and the self-deposit name suppression. Language switching and sign-out wiring live here too. See its own `CLAUDE.md`. |
@@ -44,20 +46,24 @@ instead of dying with whichever one used to hold it. See each folder's own `CLAU
 | `src/lib/signOut.ts`                     | `signOutAndUnregisterDevice()` — THE sign-out entry point. Unregisters this device's push token BEFORE clearing the session, so the next technician to hold the handset does not receive the previous one's job notifications. `main.tsx`'s `onUnauthorized` already routes through it. |
 | `src/components/states/QueryBoundary.tsx`| The four data states, added alongside `today/` (the first feature here that needs the full boundary). Mirrors the customer app's. |
 
-## Slice 1 shape (still current for the job screen itself)
+## The job screen: two routes, one screen (Task 13)
 
 | Path                          | What it is                                                      |
 | ----------------------------- | --------------------------------------------------------------- |
-| `src/lib/jobToken.ts`         | `isValidJobToken` — validates the `/j/:token` break-glass credential before it goes out. Persists **nothing**. |
-| `src/features/job/job.api.ts` | The only data boundary: fetch, transition, photo upload — each call takes the job token explicitly and attaches it as that call's own `Authorization` header |
-| `src/features/job/downscale.ts` | Canvas resize before upload                                    |
-| `src/features/job/JobBody.tsx` | The page — props only                                           |
-| `src/features/job/JobScreen.tsx` | Data owner: the query, the mutations, the camera input        |
+| `src/lib/jobToken.ts`         | `isValidJobToken` — validates the `/j/:token` break-glass credential before it goes out. Persists **nothing**. Read by `App.tsx`'s `JobLinkRoute`, not by `JobScreen` itself any more. |
+| `src/features/job/job.api.ts` | The only data boundary, in EITHER mode: break-glass functions (`fetchJob`, `applyJobAction`, `uploadWorkPhoto`) take the job token explicitly and attach it as that call's own `Authorization` header; session functions (`fetchJobForSession`, `applySessionJobAction`, `uploadSessionWorkPhoto`) take no token at all — the global interceptor attaches the session token. |
+| `src/features/job/job.api.map.ts` | Pure mappers — `toJobFromLink` (break-glass' `JobResponse`), `toJobFromBooking` (session's `BookingResponse` — which carries no customer name/phone for ANY caller, see that function's own comment). Both converge on one `TechnicianJob`. |
+| `src/features/job/downscale.ts` | Canvas resize before upload — identical in both modes                          |
+| `src/features/job/JobBody.tsx` | The page body — props only                                           |
+| `src/features/job/JobStates.tsx` | `JobSkeleton`/`JobInvalidLink` — content only, no outer shell        |
+| `src/features/job/JobScreen.tsx` | Data owner: the query, the mutations, the camera input. Takes an explicit `credential` prop (`JobScreenCredential`) — see below — and renders content only, no shell of its own. |
+| `src/pages/JobPage.tsx`       | The session route's composition point: reads `bookingId` from its own route param, wraps `JobScreen` in `MobileShell`+`AppBar`. |
 
-Task 13 rewires the job screen onto the session-authenticated `/jobs/:bookingId` route; until then
-`features/job/` is untouched and still only reachable via `/j/:token`.
+`JobScreen` is mounted in two places with two different shells, and neither reads a route param
+itself any more: `pages/JobPage.tsx` (`/jobs/:bookingId`) and `App.tsx`'s `JobLinkRoute`
+(`/j/:token`) each read their OWN route's param and hand `JobScreen` an explicit credential prop.
 
-## ONE CREDENTIAL — no path-sniffing, anywhere
+## ONE CREDENTIAL PER CALL — no path-sniffing, anywhere, in either direction
 
 Slice 1's `getToken()` read the job token from `location.pathname`, because the SMS link WAS the
 credential. That is gone for the routine flow: `main.tsx`'s `getToken` reads
@@ -69,14 +75,24 @@ dispatched just before a route change can have its token resolved *after* it. A 
 inspected the path could attach a job token to `/me/jobs`, 401 it, and sign the technician out
 through an unrelated navigation. Reading one value from one store closes that off by construction.
 
-The one deliberate exception is `/j/:token` (`PROVIDER_ROUTES.jobLink`), retained as an ops
-break-glass for a broken handset. `getToken` STILL never returns this value and never inspects the
-URL — `JobScreen` reads the token via react-router's `useParams()` (the param for the route it is
-mounted on) and `features/job/job.api.ts` attaches it as EACH call's own `Authorization` header,
-explicitly, via the generated client's per-request `headers` option. `@sethu/api-client`'s
-`configureApiClient` interceptor cooperates: it leaves an already-set `Authorization` header alone
-rather than overwriting it with the session token, so the explicit header wins even for a technician
-who also happens to have an active session. See `src/lib/jobToken.ts`'s file comment.
+**THE WORST DEFECT IN THIS PLAN CAME FROM GETTING THIS WRONG ONCE.** Removing path-sniffing from
+`getToken` without replacing it explicitly silently broke `/j/:token` — it compiled, routed,
+typechecked and passed six gates while returning 401 on every request, because nothing attached the
+job token any more (commit `dc91db0`). The fix made break-glass calls explicitly
+self-authenticating; Task 13's session route is the same rule applied in the OTHER direction — its
+calls set no header of their own, so only the global interceptor's session token can ever
+authenticate them.
+
+The one deliberate exception to `getToken` itself is `/j/:token` (`PROVIDER_ROUTES.jobLink`),
+retained as an ops break-glass for a broken handset. `getToken` STILL never returns this value and
+never inspects the URL — `App.tsx`'s `JobLinkRoute` reads the token via react-router's
+`useParams()` (the param for the route IT is mounted on) and passes it to `JobScreen` as an explicit
+`{ mode: "jobToken", token }` credential; `features/job/job.api.ts` attaches it as EACH call's own
+`Authorization` header, explicitly, via the generated client's per-request `headers` option.
+`@sethu/api-client`'s `configureApiClient` interceptor cooperates: it leaves an already-set
+`Authorization` header alone rather than overwriting it with the session token, so the explicit
+header wins even for a technician who also happens to have an active session. See
+`src/lib/jobToken.ts`'s file comment and `src/features/job/CLAUDE.md`.
 
 ## Why this is a separate app, not a route in apps/customer
 
@@ -138,13 +154,16 @@ Boundaries: never import other apps; **no raw fetch except the recorded Cloudina
 hardcoded text or visual values; camera and location integrations go through `src/lib/`, not inline;
 **no path-sniffing** to choose a credential (see above) — `getToken` only ever returns the session
 store's value, for every route including `/j/:token`; that route's own credential is attached
-explicitly, per call, in `job.api.ts`, never through `getToken`. **Never log a device token** — it is
-a bearer credential for a device.
+explicitly, per call, in `job.api.ts`, never through `getToken`. `JobScreen` itself takes its
+credential as a prop and never reads a route param or `location` to decide its own mode. **Never log
+a device token** — it is a bearer credential for a device.
 
-Impacted modules: the technician's whole slice-2 experience; the `jobs` i18n namespace (real hi/te
-translations) for the job screen, and the `provider` namespace (sign-in + today's-jobs + push-gate +
-account copy, English placeholders for hi/te behind the same recorded exception as `live` — see
+Impacted modules: the technician's whole slice-2 experience, now including the real job screen at
+`/jobs/:bookingId` (Task 13); the `jobs` i18n namespace (real hi/te translations) for the job screen,
+and the `provider` namespace (sign-in + today's-jobs + push-gate + account + job-title copy, English
+placeholders for hi/te behind the same recorded exception as `live` — see
 `packages/i18n/CLAUDE.md`). Task 10's availability switch is a direct downstream consumer of
 `features/push/usePushPermission.ts`'s `isBlocking`. Task 11 adds `src/lib/env.ts` (`APP_BUILD`) and
 `src/vite-env.d.ts`, mirroring `apps/customer`'s build-stamp plumbing — `vite.config.ts` and
-`.storybook/main.ts` both define `__APP_VERSION__` now, not just the latter.
+`.storybook/main.ts` both define `__APP_VERSION__` now, not just the latter. Task 13 adds
+`src/pages/JobPage.tsx` and wires `features/today/TodayBody.tsx`'s rows to it.

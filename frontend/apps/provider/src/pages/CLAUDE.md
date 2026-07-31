@@ -12,8 +12,9 @@ has to import another one to render a real screen.
 
 | File                       | Responsibility                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------- |
-| `TodayPage.tsx`             | Route target for `PROVIDER_ROUTES.today === "/"`. Composes `features/today/` (jobs), `features/availability/` (the switch), `features/push/` (`isPushBlocked`). |
+| `TodayPage.tsx`             | Route target for `PROVIDER_ROUTES.today === "/"`. Composes `features/today/` (jobs), `features/availability/` (the switch), `features/push/` (`isPushBlocked`) — and (Task 13) supplies `TodayBody`'s `onOpenJob`, navigating to `PROVIDER_ROUTES.job(id)`. |
 | `AccountPage.tsx`           | (Task 11) Route target for `PROVIDER_ROUTES.account`. Composes `features/account/` (cash, clearing log, language, sign out), `features/availability/` (`standing`, reused — not a second `/me/profile` query), and reads `features/auth/session.store.ts`'s `name` for the self-deposit suppression `features/account/account.api.map.ts`'s `resolveReceiverName` needs. |
+| `JobPage.tsx`               | (Task 13) Route target for `PROVIDER_ROUTES.jobPattern` (`/jobs/:bookingId`). Reads `bookingId` from its OWN `useParams()` and renders `MobileShell`+`AppBar` (a back button to Today) around `features/job/JobScreen.tsx`, passed an explicit `{ mode: "session", bookingId }` credential. |
 | `AuthenticatedLayout.tsx`   | The parent element for the nested route `today`/`jobPattern`/`account` share (see `App.tsx`). Renders only `<Outlet />`; its entire job is holding `useOnlineLocation` somewhere that survives navigation between those three screens. |
 
 ## Business logic
@@ -46,8 +47,13 @@ hold it.
 - Pages import features; features do not import pages, and (as of this change) do not import each
   other either.
 - `AuthenticatedLayout` renders NOTHING of its own besides `<Outlet />` — no chrome, no loading
-  state. It is not a shell; `MobileShell`/`AppBar` stay owned by each page (`TodayPage`, and
-  Tasks 11/13's real job/account pages once they exist).
+  state. It is not a shell; `MobileShell`/`AppBar` stay owned by each page (`TodayPage`,
+  `AccountPage`, `JobPage`).
+- `JobPage` is NOT the only place `features/job/JobScreen.tsx` is mounted — `App.tsx`'s own
+  `JobLinkRoute` mounts it directly for the break-glass route (`/j/:token`), with a bare `<main>`
+  instead of this folder's `MobileShell`. That route has no session and shares no chrome with the
+  three pages here, so it deliberately stays in `App.tsx` rather than gaining a fourth page in this
+  folder. See `features/job/CLAUDE.md`'s "Composed in `pages/`, and in `App.tsx`".
 - Keep pages thin: a page reads route params, composes feature hooks/components, and picks a
   variant if one exists (this app has none yet — no desktop/mobile split, unlike `apps/admin`). If a
   page starts accumulating its own business logic, that logic has drifted from the feature it
@@ -55,10 +61,11 @@ hold it.
 
 ## Dependencies
 
-`react-router` (`Outlet`, `useNavigate`, `useState` for the language sheet), `@sethu/i18n`,
-`@sethu/ui-web` (`AppBar`, `MobileShell`), `../features/today/*`, `../features/availability/*`,
-`../features/push/usePushPermission`, `../features/account/*`, `../features/auth/session.store`
-(`AccountPage.tsx` only — reads `name`, never `token`), `../lib/signOut`, `../lib/env`,
+`react-router` (`Outlet`, `useNavigate`, `useParams` — `JobPage.tsx` — `useState` for the language
+sheet), `@sethu/i18n`, `@sethu/ui-web` (`AppBar`, `MobileShell`), `../features/today/*`,
+`../features/availability/*`, `../features/push/usePushPermission`, `../features/account/*`,
+`../features/job/JobScreen` (`JobPage.tsx` only), `../features/auth/session.store` (`AccountPage.tsx`
+only — reads `name`, never `token`), `../lib/signOut`, `../lib/env`,
 `../components/states/QueryBoundary`, `../routes/routes.constants`.
 
 ## Impacted modules
@@ -66,7 +73,10 @@ hold it.
 `App.tsx` (nested route: `AuthenticatedLayout` is now the parent element for
 `today`/`jobPattern`/`account`, each still individually wrapped in `RequireSession` +
 `RequirePushPermission`; `TodayPage` replaces `features/today/TodayScreen.tsx` as the `today` route's
-element, `AccountPage` replaces the `account` placeholder as Task 11); `features/today/CLAUDE.md`,
+element, `AccountPage` replaces the `account` placeholder as Task 11, `JobPage` replaces the
+`jobPattern` placeholder as Task 13 — and `App.tsx` gained its own small `JobLinkRoute` for the
+break-glass route, which this folder does NOT own); `features/today/CLAUDE.md`,
 `features/availability/CLAUDE.md` (both updated to drop the "sibling-feature import" exception they
 used to document, now that this folder exists); `features/account/CLAUDE.md` (documents why it has no
-`AccountScreen.tsx` of its own — this file is that screen).
+`AccountScreen.tsx` of its own — this file is that screen); `features/job/CLAUDE.md` (documents the
+two mount points for `JobScreen` — this folder's `JobPage` and `App.tsx`'s `JobLinkRoute`).

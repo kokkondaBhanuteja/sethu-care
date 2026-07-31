@@ -5,10 +5,12 @@ Scope: App-wide non-React glue — nothing feature-specific.
 Contents:
 
 - `jobToken.ts` — `isValidJobToken`, the format check (`jt_` prefix) for the `/j/:token` break-glass
-  route's credential (`PROVIDER_ROUTES.jobLink`). The token itself is never read here: `JobScreen`
-  gets it from react-router's `useParams()` and passes it explicitly, per call, into
-  `features/job/job.api.ts` — never through the global interceptor and never stored. See the file's
-  own comment for why (nothing sniffs the path to choose a credential, anywhere in this app).
+  route's credential (`PROVIDER_ROUTES.jobLink`). The token itself is never read here: `App.tsx`'s
+  own `JobLinkRoute` gets it from react-router's `useParams()` (Task 13 — `JobScreen` no longer reads
+  a route param itself) and passes it explicitly, as a `{ mode: "jobToken", token }` credential prop,
+  into `features/job/JobScreen.tsx`, which threads it into `features/job/job.api.ts` — never through
+  the global interceptor and never stored. See the file's own comment for why (nothing sniffs the
+  path to choose a credential, anywhere in this app).
 - `queryClient.ts` — `createProviderQueryClient()`, the app's TanStack Query defaults. Factored out
   of `main.tsx` so it has a name Storybook and tests can import without the boot sequence. Now also
   takes an optional `onMutationError` hook wired into a `MutationCache`, added alongside

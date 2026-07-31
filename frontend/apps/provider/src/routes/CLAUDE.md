@@ -13,10 +13,11 @@ Contents:
 - `routes.constants.ts` — `PROVIDER_ROUTES`. `job(bookingId)` builds a link; `jobPattern` is the
   matching `<Route path>` — kept separate for the same reason the customer app splits them: a route
   definition needs `/jobs/:bookingId` while a link needs `/jobs/abc-123`. `jobLink` (`/j/:token`) is
-  the slice-1 break-glass path — a literal here, matched by `JobScreen`'s own `useParams<{token}>()`,
-  which is also how that screen gets the token: see `src/lib/jobToken.ts`'s file comment for why the
-  credential is read from the route param and passed explicitly per request, never through the
-  global interceptor.
+  the slice-1 break-glass path — a literal here, matched by `App.tsx`'s own `JobLinkRoute` function,
+  which reads the token via ITS `useParams<{token}>()` and passes it to `JobScreen` as an explicit
+  `{ mode: "jobToken", token }` credential prop (Task 13 — `JobScreen` no longer reads a route param
+  itself for either route). See `src/lib/jobToken.ts`'s file comment for why the credential is read
+  from the route param and passed explicitly per request, never through the global interceptor.
 - `RequireSession.tsx` — mirrors the customer app's `RequireAuth`: redirects to `PROVIDER_ROUTES.signIn`
   with `state.from` when the session store's status isn't `"authenticated"`, and renders nothing while
   it is `"loading"` (the persisted session is still being read) rather than flashing sign-in first.

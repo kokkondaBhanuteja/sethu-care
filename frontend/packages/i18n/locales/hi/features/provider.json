@@ -15,9 +15,8 @@
     "resendIn": "Resend in {{seconds}}s",
     "changeNumber": "Change number"
   },
-  "placeholder": {
-    "subtitle": "This screen isn't built yet.",
-    "job": "Job details"
+  "job": {
+    "title": "Job details"
   },
   "availability": {
     "switchLabel": "Available for jobs",

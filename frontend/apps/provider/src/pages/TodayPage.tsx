@@ -61,7 +61,11 @@ export function TodayPage() {
         empty={<TodayEmpty isOnline={availability.online} />}
         onRetry={today.refetch}
       >
-        <TodayBody activeJobs={today.activeJobs} completedJobs={today.completedJobs} />
+        <TodayBody
+          activeJobs={today.activeJobs}
+          completedJobs={today.completedJobs}
+          onOpenJob={(bookingId) => navigate(PROVIDER_ROUTES.job(bookingId))}
+        />
       </QueryBoundary>
     </MobileShell>
   );
