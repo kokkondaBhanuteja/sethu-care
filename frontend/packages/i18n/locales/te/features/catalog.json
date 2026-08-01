@@ -42,5 +42,8 @@
   "detail": {
     "chooseOption": "Choose an option",
     "unavailable": "This service can't be booked yet."
+  },
+  "image": {
+    "serviceAlt": "{{name}} కోసం ఫోటో"
   }
 }

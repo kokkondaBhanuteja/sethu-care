@@ -24,3 +24,10 @@ screen, on a customer's mobile data. One widened list query replaces all of it.
 **Only PAID/CAPTURED is surfaced.** A `PENDING` status, or an absent one because no collection exists
 yet, says nothing rather than inventing a state — "is it paid?" is the question a customer opens this
 list to answer, and any other answer is noise.
+
+## Chrome (visual-design pass)
+
+`HistoryScreen`'s `AppBar` mounts `layouts/DesktopNav.tsx` in its `actions` slot alongside the usual
+`tabBar={<TabBar />}` — see `src/layouts/CLAUDE.md` for why both are mounted unconditionally rather
+than picked by a media query here. `HistoryBody` centers its list at `max-w-3xl` on a wide viewport;
+this is a list of records, not a place for a multi-column grid.

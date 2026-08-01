@@ -29,3 +29,7 @@ Scope: Choosing — or adding — where the technician is going.
 
 Guarded route: an address belongs to a customer. `AddressBody` stays props-only. No sibling-feature
 imports — the draft store is how the choice reaches the confirm screen.
+
+`AddressBody` centers its content at `max-w-2xl` on a wide viewport (visual-design pass) — a reading
+width, not a grid: choosing an address is a single decision, and a multi-column layout would only
+spread the same list further apart.

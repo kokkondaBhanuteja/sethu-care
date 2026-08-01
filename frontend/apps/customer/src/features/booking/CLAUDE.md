@@ -37,3 +37,6 @@ worse than starting again.
 
 `ConfirmScreen` waits for `isHydrated` before deciding there is no draft, or a reload mid-flow tells a
 customer they have no booking in progress when they do.
+
+The summary rows center at `max-w-2xl` on a wide viewport (visual-design pass), matching the address
+screen's reading width — this is the last screen of a single-column funnel, not a place for a grid.

@@ -13,6 +13,7 @@ export const catalogSections: CatalogSection[] = [
       {
         id: "svc-ac-service",
         categoryId: "cat-ac",
+        slug: "ac-repair",
         name: "AC service & deep clean",
         description:
           "Full coil and filter clean, gas pressure check, and drainage flush by a trained technician.",
@@ -33,6 +34,7 @@ export const catalogSections: CatalogSection[] = [
       {
         id: "svc-fridge",
         categoryId: "cat-ac",
+        slug: "refrigerator",
         name: "Refrigerator repair",
         description: "Diagnosis and on-site repair for cooling failures and water leaks.",
         estimatedMinutes: 60,
@@ -48,6 +50,7 @@ export const catalogSections: CatalogSection[] = [
       {
         id: "svc-tap",
         categoryId: "cat-plumbing",
+        slug: "plumbing",
         name: "Tap & mixer repair",
         description: "Leaking or stiff taps repaired or replaced.",
         estimatedMinutes: 45,
@@ -79,6 +82,9 @@ export const sparseSection: CatalogSection[] = [
       {
         id: "svc-bare",
         categoryId: "cat-misc",
+        // Empty, deliberately — this doubles as the "no photo sourced" case: getServiceImageUrl
+        // falls back to the shared default rather than the card going blank.
+        slug: "",
         name: "Handyman visit",
         description: "",
         estimatedMinutes: 0,

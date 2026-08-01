@@ -2,7 +2,7 @@
 
 Scope: The customer-facing SPA — web (customer website) and the Capacitor iOS/Android customer app from one responsive codebase. Nothing admin/provider-specific belongs here.
 Purpose: Book on-demand home services, track the job live, verify via dual OTP, pay, review. Flows: docs/workflows/customer-workflow.md (60s cancel window; history = Booked + Completed only).
-Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table — also mounts `usePushNotificationListeners()` app-lifetime and composes `features/push/PushOptInPrompt` into the live-booking route), src/lib/ (env, query client, errorCopy, toast.ts, signOut.ts — see rule 5 and src/lib/CLAUDE.md), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary, Toaster — see rule 5), src/features/push/ (device push registration — a CONVENIENCE, never a gate; see its own CLAUDE.md for how this differs from apps/provider's hard permission gate), src/index.css (safe-area properties only), vitest.config.ts (new — this app had no test runner before the push feature), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects, now including @capacitor/push-notifications).
+Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table — also mounts `usePushNotificationListeners()` app-lifetime and composes `features/push/PushOptInPrompt` into the live-booking route), src/lib/ (env, query client, errorCopy, toast.ts, signOut.ts — see rule 5 and src/lib/CLAUDE.md), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar and DesktopNav — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary, Toaster — see rule 5), src/features/push/ (device push registration — a CONVENIENCE, never a gate; see its own CLAUDE.md for how this differs from apps/provider's hard permission gate), src/index.css (safe-area properties only), vitest.config.ts (new — this app had no test runner before the push feature), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects, now including @capacitor/push-notifications).
 
 ## The five rules this shell is built on
 
@@ -35,6 +35,14 @@ Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), s
    `@sethu/core`) through to `MobileShell`/`ActionBar` too, so the bottom chrome gets its iOS/Android
    treatment (`packages/ui-web/CLAUDE.md`) — omitted only on screens with neither, where it would be
    inert.
+   `layouts/DesktopNav.tsx` is `TabBar`'s desktop replacement, for the same route-vocabulary reason it
+   cannot live in `@sethu/ui-web` either: it reads the same `TABS`. `TabBar` bakes `md:hidden` into its
+   own root class unconditionally, and every tab-root screen (`CatalogScreen`, `HistoryScreen`,
+   `AccountScreen`) passes `<DesktopNav className="hidden md:flex" />` into `AppBar`'s `actions` slot —
+   the two are mutually exclusive by construction, the same reasoning as tabs vs. the action bar, not a
+   convention every screen has to remember. A bottom tab bar is a one-handed, thumb-reach phone pattern;
+   a desktop browser has neither a thumb nor a home indicator to clear, so it gets a horizontal nav
+   in the app's own top chrome instead of the same bar stretched across a 1920px window.
 5. **The toast queue and its renderer live in `@sethu/ui-web` now — `lib/toast.ts` is the one piece
    that stays here.** `lib/toast/toastStore.ts` (the zustand store) and `components/states/
    Toaster.tsx` (the renderer) were near-identical copies of apps/provider's own; both were promoted
@@ -84,8 +92,10 @@ dies at runtime on an undefined variable, which reads like a broken story rather
 `.storybook` is also in `tsconfig.json`'s `include`, because otherwise typecheck reports green while
 the catalog is broken. Four decorators: a fresh QueryClient per story (a shared one leaks cache
 between stories), MemoryRouter, the locale toolbar — which is how hi/te get reviewed at all — and a
-fixed 390×844 frame whose height is fixed rather than min-height so chrome pushed off-screen by
-overflowing content is visible instead of hidden.
+390×844 frame whose height is fixed rather than min-height so chrome pushed off-screen by overflowing
+content is visible instead of hidden. That frame is overridable per story via `parameters.frame`
+(`{ width, height }`) — how a responsive layout gets reviewed at a desktop breakpoint without moving
+every other story's canvas; a story that omits it keeps the 390×844 default.
 
 ## Rules
 

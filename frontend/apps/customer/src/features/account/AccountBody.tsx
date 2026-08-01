@@ -38,7 +38,7 @@ export function AccountBody({
   const { t: tCommon } = useTranslation("common");
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:px-6">
       <div className="flex items-center gap-3 rounded-card border border-border bg-surface p-4">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-inset">
           <User className="size-6 text-muted" aria-hidden="true" />

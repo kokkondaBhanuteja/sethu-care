@@ -12,20 +12,31 @@ import { Skeleton } from "@sethu/ui-web";
  */
 export function CatalogSkeleton() {
   return (
-    <div className="flex flex-col gap-6 p-4" aria-busy="true">
+    <div
+      className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:px-6 lg:px-8"
+      aria-busy="true"
+    >
       {[0, 1].map((section) => (
         <div key={section} className="flex flex-col gap-3">
           <Skeleton className="h-5 w-32" />
-          {[0, 1].map((card) => (
-            <div
-              key={card}
-              className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
-            >
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-24" />
-            </div>
-          ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((card) => (
+              <div
+                key={card}
+                className="flex flex-col gap-2 overflow-hidden rounded-card border border-border bg-surface"
+              >
+                {/* Mirrors ServiceCard's 4:3 thumbnail, so loading does not visibly resize into data.
+                    Inline `aspectRatio` is a plain numeric CSS value, not a token — the same
+                    precedent AspectImage and MobileShell's safe-area insets already set. */}
+                <Skeleton className="w-full rounded-none" style={{ aspectRatio: 4 / 3 }} />
+                <div className="flex flex-col gap-2 p-4">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>

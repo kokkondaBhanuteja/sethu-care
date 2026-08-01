@@ -18,7 +18,7 @@ export function HistoryBody({ groups, tab, onTabChange, onOpen }: HistoryBodyPro
   const entries = tab === "active" ? groups.active : groups.completed;
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-4 sm:px-6">
       {/* TWO TABS, not three. D4: cancelled and failed bookings are not shown to the customer at all,
           so there is no tab for them to sit in. */}
       <Tabs value={tab} onValueChange={(next) => onTabChange(next as "active" | "completed")}>

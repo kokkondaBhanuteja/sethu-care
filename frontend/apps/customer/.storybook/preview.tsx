@@ -16,6 +16,16 @@ initI18n("en");
 /** The 390×844 frame is a real device (iPhone 14/15), not a round number. */
 const VIEWPORT = { width: 390, height: 844 };
 
+/**
+ * A story can override the frame via `parameters.frame` — e.g. `{ width: 1280, height: 900 }` to
+ * review a responsive layout at a desktop breakpoint. Every story that does not set this keeps the
+ * unchanged 390×844 phone frame below, so this is additive: no existing story's canvas moves.
+ */
+interface FrameOverride {
+  width: number;
+  height: number;
+}
+
 /** Locale switching lives in the toolbar because otherwise hi/te are never actually looked at. */
 const LOCALES = [
   { value: "en", title: "English" },
@@ -83,17 +93,21 @@ const preview: Preview = {
       </LocaleGate>
     ),
 
-    // The device frame. `h-[844px]` is fixed, not min-height, on purpose: a shell whose scroll region
-    // can grow forever hides exactly the bug this frame exists to reveal — chrome pushed off-screen by
-    // content that does not fit.
-    (Story) => (
-      <div
-        className="overflow-hidden rounded-2xl border border-border bg-canvas shadow-lifted"
-        style={{ width: VIEWPORT.width, height: VIEWPORT.height }}
-      >
-        <Story />
-      </div>
-    ),
+    // The device frame. Fixed height, not min-height, on purpose: a shell whose scroll region can grow
+    // forever hides exactly the bug this frame exists to reveal — chrome pushed off-screen by content
+    // that does not fit. `context.parameters.frame` lets one story request a wider box (a responsive
+    // layout reviewed at a desktop breakpoint) without touching every other story's canvas.
+    (Story, context) => {
+      const frame = (context.parameters.frame as FrameOverride | undefined) ?? VIEWPORT;
+      return (
+        <div
+          className="overflow-hidden rounded-2xl border border-border bg-canvas shadow-lifted"
+          style={{ width: frame.width, height: frame.height }}
+        >
+          <Story />
+        </div>
+      );
+    },
   ],
 };
 

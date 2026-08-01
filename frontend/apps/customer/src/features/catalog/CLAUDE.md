@@ -21,6 +21,7 @@ anything. The sign-in wall is at the Book tap, not at the door.
 | `CatalogScreen.tsx`             | Data-owning browse screen                                          |
 | `ServiceDetailBody.tsx`         | Detail body — props only, no Book button                           |
 | `ServiceDetailScreen.tsx`       | Detail screen: the read, the variant choice, the ActionBar          |
+| `catalog.images.ts`             | Service photography — slug→Unsplash URL lookup, and the SEAM below   |
 
 ## Business logic
 
@@ -45,6 +46,30 @@ anything. The sign-in wall is at the Book tap, not at the door.
   before they can act, and the lowest price is the honest default when the card they tapped said
   "from ₹X".
 - **Variant selection reads from border AND weight, never colour alone.**
+
+## Photography is a client-side seam, not a backend column — recorded, not hidden
+
+`catalog.images.ts` maps a service's **slug** (`ServiceResponse.slug`, already on the wire — see
+`toService` in `catalog.api.map.ts`) to a stable Unsplash CDN URL. That is a deliberate trade for
+speed in this pass, and it is a seam: `services` is a backend-owned table
+(`backend/db/seed.sql`), so the durable home for a photo is an `image_url` column there, read by
+`toService` like every other field. Shipping a new service today still means a code change in this
+file too — a database-only catalogue update should not require one. Follow-up: add the migration +
+`ServiceResponse.image_url` (generated, never hand-edited) and delete this file's slug map once
+`toService` reads the column directly.
+
+An unmapped or empty slug (the mapper's `raw.slug ?? ""`) falls back to one shared default photo —
+never a blank card. `sparseSection`'s `svc-bare` fixture carries `slug: ""` specifically to pin that
+path in Storybook. Card thumbnails render lazily (`AspectImage`'s `loading="lazy"` default); the
+service-detail hero is `loading="eager"` since it is the one image above the fold on that screen.
+
+## Responsive — `max-w-7xl` grid on the browse screen, `max-w-3xl` reading column on detail
+
+`CatalogBody` centers at `max-w-7xl` and grids services `sm:grid-cols-2 lg:grid-cols-3`;
+`ServiceDetailBody` centers its hero-and-prose at `max-w-3xl`, a reading width rather than a grid,
+because a single service's story does not benefit from more columns. Both are unchanged below `sm` —
+the mobile layout was not touched. The bottom TabBar these screens mount is hidden at `md:` and up in
+favour of `layouts/DesktopNav.tsx` in the AppBar's `actions` slot — see `src/layouts/CLAUDE.md`.
 
 ## EMPTINESS BELONGS TO THE BODY — do not move it to QueryBoundary
 

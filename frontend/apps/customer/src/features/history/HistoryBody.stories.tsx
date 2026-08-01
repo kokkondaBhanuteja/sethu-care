@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { HistoryBody } from "./HistoryBody";
 import type { HistoryEntry, HistoryGroups } from "./history.api";
@@ -54,7 +55,10 @@ type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
   return (
-    <MobileShell appBar={<AppBar title="Bookings" />} tabBar={<TabBar />}>
+    <MobileShell
+      appBar={<AppBar title="Bookings" actions={<DesktopNav className="hidden md:flex" />} />}
+      tabBar={<TabBar />}
+    >
       {children}
     </MobileShell>
   );
@@ -103,6 +107,16 @@ export const WithoutAmount: Story = {
   render: (args) => (
     <Framed>
       <HistoryBody {...args} groups={{ active: [entry({ quotedTotal: "" })], completed: [] }} />
+    </Framed>
+  ),
+};
+
+/** At a desktop breakpoint: the list centers at `max-w-3xl` and the TabBar is replaced by DesktopNav. */
+export const Desktop: Story = {
+  parameters: { frame: { width: 1280, height: 900 } },
+  render: (args) => (
+    <Framed>
+      <HistoryBody {...args} />
     </Framed>
   ),
 };

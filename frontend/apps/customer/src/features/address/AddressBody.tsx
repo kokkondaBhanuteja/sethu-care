@@ -16,7 +16,7 @@ export function AddressBody({ addresses, selectedId, onSelect, onAddNew }: Addre
   const { t } = useTranslation("address");
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
       <h1 className="text-lg font-semibold text-ink">{t("address.select")}</h1>
 
       {addresses.length === 0 ? (

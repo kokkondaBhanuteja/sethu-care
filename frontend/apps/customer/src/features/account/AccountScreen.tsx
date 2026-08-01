@@ -3,6 +3,7 @@ import { currentPlatform, useSession } from "@sethu/core";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { APP_BUILD } from "../../lib/env";
 import { signOutAndUnregisterDevice } from "../../lib/signOut";
@@ -26,7 +27,9 @@ export function AccountScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("account.title")} />}
+      appBar={
+        <AppBar title={t("account.title")} actions={<DesktopNav className="hidden md:flex" />} />
+      }
       platform={currentPlatform()}
       tabBar={<TabBar />}
     >

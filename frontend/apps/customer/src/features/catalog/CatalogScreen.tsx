@@ -4,6 +4,7 @@ import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { ROUTES } from "../../routes/routes.constants";
 import { CatalogBody } from "./CatalogBody";
@@ -24,7 +25,12 @@ export function CatalogScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("home.categoriesTitle")} />}
+      appBar={
+        <AppBar
+          title={t("home.categoriesTitle")}
+          actions={<DesktopNav className="hidden md:flex" />}
+        />
+      }
       platform={currentPlatform()}
       tabBar={<TabBar />}
     >

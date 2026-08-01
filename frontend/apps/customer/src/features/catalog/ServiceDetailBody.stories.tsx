@@ -76,6 +76,10 @@ export const SingleVariant: Story = {
 /**
  * No variants at all: nothing to price, so nothing to book. The body says so plainly and the ActionBar
  * is ABSENT — a Book button here would fail, and a disabled one would leave the customer guessing why.
+ *
+ * `noVariant`'s `slug` is also empty (every optional field absent), so this doubles as the "no photo
+ * sourced yet" case: the hero falls back to `AspectImage`'s tinted placeholder rather than the network
+ * failing or the box collapsing.
  */
 export const NotBookable: Story = {
   render: () => (
@@ -119,4 +123,25 @@ export const NothingSelected: Story = {
       />
     </Framed>
   ),
+};
+
+/**
+ * The same screen at a desktop breakpoint: the reading column centers at `max-w-3xl` instead of
+ * filling the frame. `parameters.frame` widens Storybook's canvas for this one story only — see
+ * `.storybook/preview.tsx`.
+ */
+export const Desktop: Story = {
+  parameters: { frame: { width: 1280, height: 900 } },
+  render: (args) => {
+    const [selected, setSelected] = useState<string | null>(args.selectedVariantId);
+    return (
+      <Framed service={multiVariant}>
+        <ServiceDetailBody
+          service={multiVariant}
+          selectedVariantId={selected}
+          onSelectVariant={setSelected}
+        />
+      </Framed>
+    );
+  },
 };

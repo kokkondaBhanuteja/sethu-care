@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { SupportedLanguage } from "@sethu/i18n";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { AccountBody } from "./AccountBody";
 import { LanguageSheet } from "./LanguageSheet";
@@ -26,7 +27,10 @@ type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
   return (
-    <MobileShell appBar={<AppBar title="Account" />} tabBar={<TabBar />}>
+    <MobileShell
+      appBar={<AppBar title="Account" actions={<DesktopNav className="hidden md:flex" />} />}
+      tabBar={<TabBar />}
+    >
       {children}
     </MobileShell>
   );
@@ -79,6 +83,16 @@ export const Telugu: Story = {
  * script they cannot read must still be able to find their way out, which localised option labels
  * would make impossible.
  */
+/** At a desktop breakpoint: the card centers at `max-w-3xl` and the TabBar is replaced by DesktopNav. */
+export const Desktop: Story = {
+  parameters: { frame: { width: 1280, height: 900 } },
+  render: (args) => (
+    <Framed>
+      <AccountBody {...args} onSignOut={() => {}} />
+    </Framed>
+  ),
+};
+
 export const LanguagePicker: Story = {
   render: (args) => {
     const [open, setOpen] = useState(true);

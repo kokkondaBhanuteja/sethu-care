@@ -128,16 +128,20 @@ function cheapestVariantId(variants: CatalogVariant[]): string | null {
 
 function ServiceDetailSkeleton() {
   return (
-    <div className="flex flex-col gap-5 p-4" aria-busy="true">
-      <Skeleton className="h-6 w-52" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-4/5" />
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-4" aria-busy="true">
+      {/* Mirrors ServiceDetailBody's hero, so loading does not visibly resize into data. */}
+      <Skeleton className="w-full rounded-none sm:rounded-card" style={{ aspectRatio: 16 / 9 }} />
+      <div className="flex flex-col gap-5 px-4 sm:px-0">
+        <Skeleton className="h-6 w-52" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-4/5" />
+        </div>
+        <Skeleton className="h-4 w-32" />
+        {[0, 1].map((row) => (
+          <Skeleton key={row} className="h-14 w-full rounded-card" />
+        ))}
       </div>
-      <Skeleton className="h-4 w-32" />
-      {[0, 1].map((row) => (
-        <Skeleton key={row} className="h-14 w-full rounded-card" />
-      ))}
     </div>
   );
 }

@@ -58,6 +58,10 @@ a shared or returned handset keeps receiving the previous customer's booking not
   driven by faking one, and a fake store is a mock with a different name.
 - No sibling-feature imports.
 
+`AccountScreen`'s `AppBar` mounts `layouts/DesktopNav.tsx` in its `actions` slot (visual-design pass;
+see `src/layouts/CLAUDE.md`) alongside the usual `tabBar={<TabBar />}`. `AccountBody` centers at
+`max-w-3xl` on a wide viewport, matching the other tab-root screens' reading width.
+
 ## Impacted modules
 
 The `account` i18n namespace, `App.tsx`'s route table, and every screen that will later rely on the

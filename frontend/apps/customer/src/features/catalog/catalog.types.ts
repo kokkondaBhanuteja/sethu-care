@@ -23,6 +23,13 @@ export interface CatalogService {
   id: string;
   categoryId: string;
   name: string;
+  /**
+   * The backend-assigned, human-legible identifier ("ac-repair"). Used to look up this service's
+   * photograph in `catalog.images.ts` — a stable slug is a safer join key for that lookup than the
+   * opaque `id`, because a content editor can read and reason about it. Empty when the server sent
+   * none, in which case the image lookup falls back to the shared default photo.
+   */
+  slug: string;
   description: string;
   estimatedMinutes: number;
   variants: CatalogVariant[];

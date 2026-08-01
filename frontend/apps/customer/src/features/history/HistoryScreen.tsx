@@ -6,6 +6,7 @@ import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { ROUTES } from "../../routes/routes.constants";
 import { HistoryBody } from "./HistoryBody";
@@ -23,7 +24,9 @@ export function HistoryScreen() {
 
   return (
     <MobileShell
-      appBar={<AppBar title={t("nav.bookings")} />}
+      appBar={
+        <AppBar title={t("nav.bookings")} actions={<DesktopNav className="hidden md:flex" />} />
+      }
       platform={currentPlatform()}
       tabBar={<TabBar />}
     >

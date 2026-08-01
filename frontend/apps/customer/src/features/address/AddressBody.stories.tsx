@@ -121,3 +121,16 @@ export const FormSaving: Story = {
     </Framed>
   ),
 };
+
+/** At a desktop breakpoint: the list centers at `max-w-2xl`, a reading width rather than a grid. */
+export const Desktop: Story = {
+  parameters: { frame: { width: 1280, height: 900 } },
+  render: (args) => {
+    const [selected, setSelected] = useState<string | null>("ad-1");
+    return (
+      <Framed>
+        <AddressBody {...args} selectedId={selected} onSelect={setSelected} />
+      </Framed>
+    );
+  },
+};

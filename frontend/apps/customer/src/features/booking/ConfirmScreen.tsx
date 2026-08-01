@@ -125,7 +125,7 @@ export function ConfirmScreen() {
       }
     >
       {draft ? (
-        <div className="flex flex-col gap-3 p-4">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-4">
           <Row label={t("detail.duration")} value={draft.serviceName} />
           <Row label={t("book.cta")} value={draft.variantName} />
           <Row label={t("book.total")} value={formatPaise(draft.pricePaise)} emphasise />

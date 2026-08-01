@@ -54,6 +54,7 @@ export function toService(raw: ServiceResponse, locale = "en"): CatalogService |
     id: raw.id,
     categoryId: raw.category_id,
     name: raw.name,
+    slug: raw.slug ?? "",
     description: raw.description ?? "",
     estimatedMinutes: raw.estimated_minutes ?? 0,
     variants,

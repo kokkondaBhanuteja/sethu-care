@@ -4,6 +4,7 @@ import { API_ERROR_CODES, apiError } from "@sethu/api-client";
 import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { ErrorState } from "../../components/states/ErrorState";
+import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { CatalogBody } from "./CatalogBody";
 import { CatalogSkeleton } from "./CatalogSkeleton";
@@ -34,7 +35,12 @@ type Story = StoryObj<typeof meta>;
 
 function Framed({ children }: { children: React.ReactNode }) {
   return (
-    <MobileShell appBar={<AppBar title="What needs fixing?" />} tabBar={<TabBar />}>
+    <MobileShell
+      appBar={
+        <AppBar title="What needs fixing?" actions={<DesktopNav className="hidden md:flex" />} />
+      }
+      tabBar={<TabBar />}
+    >
       {children}
     </MobileShell>
   );
@@ -112,11 +118,28 @@ export const SingleCategory: Story = {
 /**
  * A service with no variants and no duration. The price line is OMITTED rather than rendered as
  * "From ₹0", which would read as free — the mappers permit this shape, so the card has to survive it.
+ *
+ * Its `slug` is also empty, so this doubles as the "no photo sourced yet" case: the card's image tile
+ * falls back to `AspectImage`'s tinted placeholder rather than a blank space above the text.
  */
 export const MissingPriceAndDuration: Story = {
   render: (args) => (
     <Framed>
       <CatalogBody {...args} sections={sparseSection} />
+    </Framed>
+  ),
+};
+
+/**
+ * The same catalogue at a desktop breakpoint: a centered `max-w-7xl` container with a multi-column
+ * grid, rather than one mobile-width column stranded in a wide window. `parameters.frame` widens
+ * Storybook's canvas for this one story only — see `.storybook/preview.tsx`.
+ */
+export const Desktop: Story = {
+  parameters: { frame: { width: 1280, height: 900 } },
+  render: (args) => (
+    <Framed>
+      <CatalogBody {...args} />
     </Framed>
   ),
 };

@@ -19,6 +19,11 @@ const TAB_ICONS: Readonly<Record<string, LucideIcon>> = {
  *
  * `end` on the home tab matters: without it, NavLink treats "/" as a prefix of every route and the
  * Home tab renders active on every screen in the app.
+ *
+ * HIDDEN AT `md:` AND UP, unconditionally — baked into the root class rather than left for every call
+ * site to remember, the same "mutually exclusive by construction" reasoning MobileShell already
+ * applies to tabs vs. the action bar. `layouts/DesktopNav.tsx` is what a screen shows instead, in the
+ * AppBar's `actions` slot; the two must never both be visible at the same width.
  */
 export function TabBar({ className }: { className?: string }) {
   const { t } = useTranslation("common");
@@ -26,7 +31,7 @@ export function TabBar({ className }: { className?: string }) {
   return (
     <nav
       aria-label={t("nav.home")}
-      className={cn("shrink-0 border-t border-border bg-surface", className)}
+      className={cn("shrink-0 border-t border-border bg-surface md:hidden", className)}
       style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <ul className="flex items-stretch">
