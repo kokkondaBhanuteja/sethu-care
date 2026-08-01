@@ -12,9 +12,41 @@ proves the locale toolbar and the language pipeline before any bigger screen dep
 | `account.constants.ts`     | `LANGUAGE_NAMES` / `LANGUAGE_OPTIONS`, derived from `@sethu/i18n`'s `supportedLanguages` |
 | `useLanguage.ts`           | Binds the stored language preference to i18n in both directions                |
 | `AccountBody.tsx`          | The screen body — **props only**, no stores, no fetching                       |
-| `AccountScreen.tsx`        | The data-owning half: reads session + language, composes the shell             |
+| `AccountScreen.tsx`        | The data-owning half: reads session + language + `useSubscription`, composes the shell |
+| `MembershipCard.tsx`       | The quiet subscription's ONE visible surface on this app — see below           |
+| `account.fixtures.ts`      | Post-mapper `Membership` fixtures, imported by stories/tests only              |
 | `LanguageSheet.tsx`        | The three-option picker, a bottom sheet                                        |
-| `AccountBody.stories.tsx`  | Signed-in, anonymous, long name, Telugu, picker-open                           |
+| `AccountBody.stories.tsx`  | Signed-in, anonymous, long name, Telugu, picker-open, plus the six membership states below |
+| `MembershipCard.test.tsx`  | Non-member/loading/error render nothing; a lapsed date adds no warning         |
+
+## The quiet subscription — this tab is one of its two allowed surfaces
+
+Full design: `docs/superpowers/specs/2026-08-01-quiet-subscription-design.md`. Per its Surfaces
+table, Account is the ONLY screen that shows a member's plan at all — everywhere else in the app
+(home, catalog, service detail, live tracking, history) shows nothing, ever.
+
+- **`membership: Membership | null` flows straight from `useSubscription()` (`queries/`) to
+  `MembershipCard`, unbranched.** `AccountBody`/`AccountScreen` never inspect it, compute a percent,
+  or compare a date — that logic lives entirely inside `MembershipCard`, so there is exactly one
+  place that could leak the feature, and it is a component whose whole job is a single `if
+  (!membership) return null`.
+- **`null` covers three unrelated cases and nothing here may tell them apart:** never subscribed, a
+  lapsed grant (the backend already answers this identically to "never had one" —
+  `internal/subscription.Service.MySubscription`), and a read that is loading or failed. See
+  `useSubscription`'s own doc comment. That is why `AccountBody`'s prop is `Membership | null` with
+  no sibling `isLoading`/`isError` — a prop that could distinguish them is a prop that could
+  accidentally be used to.
+- **No skeleton, no error banner for this card, ever.** A loading skeleton shaped like a plan card is
+  itself a trace a non-member could see flash by before it resolves to nothing; a failed read must
+  not make the screen look broken. Both render exactly like `NonMember` — see the three stories
+  making that explicit (`NonMember`, `Loading`, `SubscriptionReadFailed`).
+- **`useSubscription(status === "authenticated")`** — disabled while anonymous. This tab is public
+  (see below), and `/me/subscription` needs a session; firing it anyway would be a guaranteed 401 for
+  nothing, not a privacy issue by itself, but there is no reason to make the call at all.
+- **`MembershipCard` does no date comparison of its own.** The design doc: "a lapsed member is not an
+  error state... the Account screen states what is true and stops." Concretely: no `validUntil <
+  now` check, no "expired" styling, no nag — whatever the server (or, in the `LapsedMember`
+  story/fixture, a deliberately past-dated test double) says is what prints, unconditionally.
 
 ## Business logic
 
@@ -41,7 +73,9 @@ proves the locale toolbar and the language pipeline before any bigger screen dep
 
 `@sethu/core` (`useSession`, `usePreferences`), `@sethu/i18n` (`supportedLanguages`,
 `isSupportedLanguage`, `loadLanguage`), `@sethu/ui-web` (Button, Sheet, cn), `layouts/`, `lib/env`,
-`lib/signOut` (`signOutAndUnregisterDevice` — see below). Sign-out copy comes from
+`lib/signOut` (`signOutAndUnregisterDevice` — see below), `queries/useSubscription`
+(`AccountScreen.tsx` only — `MembershipCard.tsx` takes the resolved `Membership | null` as a prop
+and imports only `queries/subscription.types` for the type). Sign-out copy comes from
 `common:actions.signOut` rather than a duplicate in this namespace.
 
 ## Sign-out unregisters this device's push token first

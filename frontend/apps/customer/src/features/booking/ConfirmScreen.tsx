@@ -1,27 +1,31 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useNavigate } from "react-router";
-import { normalizeError, type ApiError } from "@sethu/api-client";
 import { currentPlatform } from "@sethu/core";
-import { formatPaise } from "@sethu/domain";
+import { applyDiscountBps, formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
 import { ErrorState } from "../../components/states/ErrorState";
+import { useSubscription } from "../../queries/useSubscription";
 import { ROUTES } from "../../routes/routes.constants";
-import { confirmBooking, createDraftBooking } from "./booking.api";
+import { BookingPriceSummary } from "./BookingPriceSummary";
 import { useBookingDraft } from "./draft.store";
+import { usePlaceBooking } from "./usePlaceBooking";
 
 /**
- * The last screen before a technician is dispatched.
+ * The last screen before a technician is dispatched. THE TWO-CALL RULE (createDraftBooking then a
+ * separate CONFIRM transition, and why a retry must resume rather than repeat) lives in
+ * `usePlaceBooking.ts` and `booking/CLAUDE.md` — this file is layout plus the pricing preview below.
  *
- * CONFIRMING IS TWO CALLS, and this screen is where that is handled. createBooking makes a DRAFT and
- * accepts an Idempotency-Key; the CONFIRM transition does not accept one. So a failure between them
- * leaves a booking created but unconfirmed — and a retry must resume at CONFIRM rather than create a
- * second booking and send two technicians to one address.
- *
- * The draft store records the booking id the instant step one succeeds, which is what lets the retry
- * tell those two situations apart. The id survives a reload, so even a crash between the two calls
- * resumes correctly.
+ * THE PRICE SHOWN HERE IS A PREVIEW, not the authoritative one. The backend only resolves and
+ * returns the real `quoted_total_paise`/`list_total_paise` inside `createDraftBooking`'s own call
+ * (`internal/booking`'s `Create` — the one place a discount is ever actually applied), which does
+ * not run until "Place booking" is tapped. A member needs to see the discounted total, list price
+ * struck through, BEFORE that tap, so this screen computes the same number itself via
+ * `applyDiscountBps` against the customer's own `useSubscription()` read — provably identical to
+ * the backend's for the same list price and discount bps (`discountPreview.test.ts`). Every screen
+ * reached AFTER a booking exists (live tracking, history) renders the booking's own authoritative
+ * total instead; this preview is never a substitute for that.
  */
 export function ConfirmScreen() {
   const { t } = useTranslation("booking");
@@ -33,48 +37,28 @@ export function ConfirmScreen() {
   const isHydrated = useBookingDraft((state) => state.isHydrated);
   const setBookingId = useBookingDraft((state) => state.setBookingId);
   const clearDraft = useBookingDraft((state) => state.clear);
+  const membership = useSubscription();
 
-  const [isPlacing, setIsPlacing] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
+  const listPaise = draft?.pricePaise ?? 0;
+  // 0 for a non-member, and also for a read that is still loading or has failed — see
+  // useSubscription's own doc comment on why those share one fallback. applyDiscountBps(x, 0) is
+  // exactly x, so totalPaise then equals listPaise and BookingPriceSummary renders its plain,
+  // no-strikethrough state — the same single total this screen has always shown.
+  const totalPaise = applyDiscountBps(listPaise, membership?.discountBps ?? 0);
 
-  const place = useCallback(async () => {
-    if (!draft?.addressId) return;
-    setIsPlacing(true);
-    setError(null);
-
-    try {
-      // RESUME, don't repeat. A present bookingId means step one already succeeded — possibly on a
-      // previous attempt, possibly before a crash — so go straight to CONFIRM.
-      let bookingId = draft.bookingId;
-
-      if (!bookingId) {
-        const created = await createDraftBooking({
-          addressId: draft.addressId,
-          variantId: draft.variantId,
-          // The key is derived from the draft, so a retry of the same intent carries the SAME key and
-          // the server returns the original booking instead of making another.
-          idempotencyKey: `${draft.serviceId}:${draft.variantId}:${draft.addressId}`,
-        });
-        if (!created) {
-          setError(normalizeError(null, ""));
-          return;
-        }
-        bookingId = created.bookingId;
-        // Persist BEFORE confirming. If CONFIRM throws, or the app dies, the next attempt must find
-        // this id — otherwise it creates a second booking.
-        setBookingId(bookingId);
-      }
-
-      await confirmBooking(bookingId);
+  const onPlaced = useCallback(
+    (bookingId: string) => {
       // The draft has done its job; the booking is now the source of truth.
       clearDraft();
       void navigate(ROUTES.booking(bookingId), { replace: true });
-    } catch (thrown) {
-      setError(normalizeError(thrown, ""));
-    } finally {
-      setIsPlacing(false);
-    }
-  }, [draft, setBookingId, clearDraft, navigate]);
+    },
+    [clearDraft, navigate],
+  );
+  const { place, isPlacing, error } = usePlaceBooking({
+    draft,
+    onBookingIdCreated: setBookingId,
+    onPlaced,
+  });
 
   if (isHydrated && (!draft || !draft.addressId)) {
     return (
@@ -112,7 +96,7 @@ export function ConfirmScreen() {
       actionBar={
         <ActionBar
           platform={platform}
-          caption={draft ? t("book.total", { amount: formatPaise(draft.pricePaise) }) : undefined}
+          caption={draft ? t("book.total", { amount: formatPaise(totalPaise) }) : undefined}
         >
           <Button
             className="h-12 w-full"
@@ -128,7 +112,7 @@ export function ConfirmScreen() {
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-4">
           <Row label={t("detail.duration")} value={draft.serviceName} />
           <Row label={t("book.cta")} value={draft.variantName} />
-          <Row label={t("book.total")} value={formatPaise(draft.pricePaise)} emphasise />
+          <BookingPriceSummary listPaise={listPaise} totalPaise={totalPaise} />
 
           {/* A booking that was created but not confirmed. Say so plainly: the retry resumes rather
               than starting again, and a customer who saw a failure needs to know they are not about to
@@ -146,25 +130,11 @@ export function ConfirmScreen() {
   );
 }
 
-function Row({
-  label,
-  value,
-  emphasise = false,
-}: {
-  label: string;
-  value: string;
-  emphasise?: boolean;
-}) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 rounded-card border border-border bg-surface p-4">
       <span className="text-sm text-muted">{label}</span>
-      <span
-        className={
-          emphasise ? "text-base font-semibold text-ink" : "min-w-0 text-right text-base text-ink"
-        }
-      >
-        {value}
-      </span>
+      <span className="min-w-0 text-right text-base text-ink">{value}</span>
     </div>
   );
 }

@@ -13,7 +13,9 @@
   "book": {
     "cta": "ఇప్పుడే బుక్ చేయండి",
     "confirming": "నిర్ధారిస్తోంది…",
-    "total": "మొత్తం {{amount}}"
+    "total": "మొత్తం {{amount}}",
+    "totalLabel": "మొత్తం",
+    "listPrice": "జాబితా ధర"
   },
   "detail": {
     "duration": "వ్యవధి",

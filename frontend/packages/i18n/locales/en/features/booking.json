@@ -13,7 +13,9 @@
   "book": {
     "cta": "Book now",
     "confirming": "Confirming…",
-    "total": "Total {{amount}}"
+    "total": "Total {{amount}}",
+    "totalLabel": "Total",
+    "listPrice": "List price"
   },
   "detail": {
     "duration": "Duration",

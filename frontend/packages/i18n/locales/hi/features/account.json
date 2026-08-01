@@ -4,6 +4,10 @@
     "language": "भाषा",
     "guest": "अतिथि"
   },
+  "membership": {
+    "discount": "हर बुकिंग पर {{percent}}% की छूट",
+    "validUntil": "{{date}} तक मान्य"
+  },
   "profile": {
     "savedAddresses": "सहेजे गए पते",
     "payments": "भुगतान",

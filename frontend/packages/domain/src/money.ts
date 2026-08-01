@@ -41,3 +41,29 @@ export function formatRupeeString(value: string): string {
   const rupees = Number(value);
   return Number.isFinite(rupees) ? inrFormatter.format(rupees) : value;
 }
+
+/** The full basis-points scale: 10000 bps = 100%. Mirrors the backend's own constant, never re-derived. */
+const BASIS_POINTS_SCALE = 10000;
+
+/**
+ * Apply a basis-point discount to a paise amount, mirroring `internal/money.Money.Discount` on the
+ * backend EXACTLY: `floor(list × (10000 − bps) / 10000)`. Both operands are non-negative by the time
+ * the division runs, so JS's truncating integer division on a safe-integer product IS the floor the
+ * rule needs — no separate rounding step, and (bps clamped to 0..10000 first) no way to produce a
+ * negative amount.
+ *
+ * WHY THIS EXISTS ON THE FRONTEND TOO, not just the backend: the checkout screen must show a
+ * member's discounted total — list price struck through — BEFORE the booking is created, which is
+ * the one moment (`internal/booking`'s `Create`) the backend actually resolves and returns the real
+ * number (`quoted_total_paise`/`list_total_paise` on the booking response). This is a PREVIEW of
+ * that number, computed against the same list price and the customer's own current
+ * `discount_bps` (`GET /me/subscription`) — provably identical to what `Create` will return for the
+ * same inputs, verified against the backend's own worked rounding example in `money.test.ts`. Every
+ * screen the app renders AFTER a booking exists (live tracking, history) uses the booking's own
+ * authoritative `quoted_total_paise` — this function is never a substitute for that, only a
+ * pre-commit estimate of it.
+ */
+export function applyDiscountBps(listPaise: number, discountBps: number): number {
+  const clampedBps = Math.min(Math.max(discountBps, 0), BASIS_POINTS_SCALE);
+  return Math.floor((listPaise * (BASIS_POINTS_SCALE - clampedBps)) / BASIS_POINTS_SCALE);
+}

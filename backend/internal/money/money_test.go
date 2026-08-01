@@ -201,6 +201,60 @@ func TestDiscount(t *testing.T) {
 	}
 }
 
+// TestDiscountMatchesFrontendPreview pins the EXACT table
+// apps/customer/src/features/booking/discountPreview.test.ts asserts against `@sethu/domain`'s
+// `applyDiscountBps` — a TypeScript reimplementation of THIS formula, needed because the checkout
+// screen has to preview a member's discounted total before a booking exists (no quote endpoint
+// returns it any earlier; see that file's own comment and packages/domain/CLAUDE.md for the
+// tracked follow-up — a quote endpoint — that would remove the duplication entirely).
+//
+// A Go module and a Vite/vitest package share no build step, so this is a DUPLICATED table rather
+// than one shared fixture file both sides read. The comment on each copy names the other:
+//
+// EDIT THIS TABLE ⇒ EDIT THE MATCHING ONE IN
+// frontend/apps/customer/src/features/booking/discountPreview.test.ts, SAME PR.
+//
+// Same inputs, same expected paise, asserted independently on both sides — a rounding disagreement
+// between the two now fails a test on whichever side introduced it, instead of reaching a customer
+// as "quoted ₹539.10, charged ₹540".
+func TestDiscountMatchesFrontendPreview(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		listPaise int64
+		bps       int32
+		wantPaise int64
+	}{
+		{"divides evenly: 10% off ₹599.00", 59_900, 1000, 53_910},
+		// 33333 × 8500 = 283,330,500; ÷ 10000 = 28333.05 — the remainder must be dropped, not
+		// rounded up to 28334. Proves floor, not round-to-nearest.
+		{"floors toward the customer: 15% off ₹333.33", 33_333, 1500, 28_333},
+		{"0 bps is full list price", 59_900, 0, 59_900},
+		{"10000 bps (100%) is free, clamped to exactly zero", 59_900, 10000, 0},
+		// Large, not to probe THIS function's own int64 overflow guard (already covered by
+		// TestDiscountRejectsInvalidInput's MaxInt64 case below) but because a JS `number` has no
+		// int64 equivalent and loses exact-integer precision past 2^53 − 1 ≈ 9.007e15 — this value
+		// (900,000,000,000 × 9999 = 8,999,100,000,000,000) sits safely under that boundary so the
+		// frontend's copy of this same case stays exact too.
+		{"a large value, exact on both sides of the language boundary", 900_000_000_000, 1, 899_910_000_000},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := money.FromPaise(tc.listPaise).Discount(tc.bps)
+			if err != nil {
+				t.Fatalf("Discount(%d) on %d paise returned unexpected error: %v", tc.bps, tc.listPaise, err)
+			}
+			if got.Paise() != tc.wantPaise {
+				t.Errorf("Discount(%d) on %d paise = %d, want %d", tc.bps, tc.listPaise, got.Paise(), tc.wantPaise)
+			}
+		})
+	}
+}
+
 // A 100% discount must land EXACTLY on money.Zero, not merely "close to it" — orders.total_paise
 // carries CHECK (total_paise >= 0), and this is the test that would catch an off-by-one that
 // slipped a single paisa negative.

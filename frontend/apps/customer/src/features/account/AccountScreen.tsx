@@ -7,6 +7,7 @@ import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { APP_BUILD } from "../../lib/env";
 import { signOutAndUnregisterDevice } from "../../lib/signOut";
+import { useSubscription } from "../../queries/useSubscription";
 import { AccountBody } from "./AccountBody";
 import { LanguageSheet } from "./LanguageSheet";
 import { useLanguage } from "./useLanguage";
@@ -24,6 +25,9 @@ export function AccountScreen() {
   const status = useSession((state) => state.status);
   const { current, change } = useLanguage();
   const [languageOpen, setLanguageOpen] = useState(false);
+  // Disabled while anonymous: `/me/subscription` needs a session, and there is nothing to show
+  // before one exists anyway — see useSubscription's own doc comment.
+  const membership = useSubscription(status === "authenticated");
 
   return (
     <MobileShell
@@ -44,6 +48,7 @@ export function AccountScreen() {
         // device's push token BEFORE clearing the session, so a shared/returned handset does not go
         // on receiving a former customer's booking notifications. See src/lib/signOut.ts.
         onSignOut={status === "authenticated" ? () => void signOutAndUnregisterDevice() : undefined}
+        membership={membership}
         versionLabel={APP_BUILD.label}
       />
       <LanguageSheet

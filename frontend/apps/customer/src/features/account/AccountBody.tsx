@@ -4,7 +4,9 @@ import type { SupportedLanguage } from "@sethu/i18n";
 import { useTranslation } from "@sethu/i18n";
 import { Button, cn } from "@sethu/ui-web";
 
+import type { Membership } from "../../queries/subscription.types";
 import { LANGUAGE_NAMES } from "./account.constants";
+import { MembershipCard } from "./MembershipCard";
 
 export interface AccountBodyProps {
   /** The signed-in customer's name, or null when browsing anonymously. */
@@ -13,6 +15,12 @@ export interface AccountBodyProps {
   onOpenLanguage: () => void;
   /** Absent when nobody is signed in — there is no session to end. */
   onSignOut?: (() => void) | undefined;
+  /**
+   * `null` for a non-member, a lapsed subscription, or a read that hasn't resolved or failed — all
+   * of which must render identically (nothing). See `MembershipCard`'s own doc comment; this prop
+   * is passed straight through, never branched on here.
+   */
+  membership: Membership | null;
   /** Build stamp, shown quietly at the bottom so a support call can ask for it. */
   versionLabel: string;
 }
@@ -30,6 +38,7 @@ export function AccountBody({
   language,
   onOpenLanguage,
   onSignOut,
+  membership,
   versionLabel,
 }: AccountBodyProps) {
   const { t } = useTranslation("account");
@@ -49,6 +58,10 @@ export function AccountBody({
           {name ?? t("account.guest")}
         </p>
       </div>
+
+      {/* Renders NOTHING when membership is null — see MembershipCard's own doc comment. This is
+          the one place on this screen the quiet subscription is allowed to show at all. */}
+      <MembershipCard membership={membership} />
 
       <ul className="overflow-hidden rounded-card border border-border bg-surface">
         <SettingRow

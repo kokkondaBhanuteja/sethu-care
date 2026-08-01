@@ -4,6 +4,10 @@
     "language": "భాష",
     "guest": "అతిథి"
   },
+  "membership": {
+    "discount": "ప్రతి బుకింగ్‌పై {{percent}}% తగ్గింపు",
+    "validUntil": "{{date}} వరకు చెల్లుబాటు"
+  },
   "profile": {
     "savedAddresses": "సేవ్ చేసిన చిరునామాలు",
     "payments": "చెల్లింపులు",

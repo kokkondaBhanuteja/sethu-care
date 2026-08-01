@@ -8,6 +8,33 @@ reach a screen. `formatRupeeString` handles the contract fields that arrive as b
 (`PaymentResponse.amount`, `SummaryResponse.quoted_total`). The customer app shipped four screens using the
 send format for display before an end-to-end walkthrough caught it.
 
+`applyDiscountBps(listPaise, discountBps)` mirrors the backend's `internal/money.Money.Discount`
+EXACTLY (`floor(list × (10000 − bps) / 10000)`, bps clamped to 0..10000) — added for the quiet
+subscription (`docs/superpowers/specs/2026-08-01-quiet-subscription-design.md`), whose checkout
+screen (`apps/customer/src/features/booking/ConfirmScreen.tsx`) must show a member's discounted
+total, list price struck through, BEFORE the booking is created — the one moment the backend
+actually resolves and returns the real number. This is a client-side PREVIEW of that number, never a
+second source of truth: every screen reached after a booking exists renders the booking's own
+authoritative `quoted_total_paise`/`list_total_paise` instead. This package has no test runner of its
+own yet — the first consuming app's test suite is where it's pinned.
+
+**THIS IS A GENUINE DUPLICATION OF BACKEND ARITHMETIC, TRACKED, NOT AN ACCIDENT.** Two independent
+implementations of the same rounding rule can drift silently — the failure mode is a customer quoted
+₹539.10 at checkout and charged ₹540 once the backend actually resolves the discount, and nobody
+notices until they complain. Guarded, not eliminated, by a SHARED TEST VECTOR: the exact same table
+of `(listPaise, bps) → expected paise` is asserted independently by
+`apps/customer/src/features/booking/discountPreview.test.ts` and by
+`backend/internal/money/money_test.go`'s `TestDiscountMatchesFrontendPreview`. A literal one-file
+fixture both sides read was rejected as impractical — a Go module and a Vite/vitest package share no
+build step — so the table is duplicated with a comment on each copy naming the other
+("EDIT THIS TABLE ⇒ EDIT THE MATCHING ONE IN ..."). This makes drift fail a TEST on whichever side
+changed, instead of reaching a customer, but it does not make the duplication go away.
+**THE REAL FIX IS A QUOTE ENDPOINT** — something like `POST /bookings/quote` that runs the exact
+same server-side resolution `internal/booking`'s `Create` does, without actually creating a booking,
+so the checkout preview stops being a second implementation at all. Left as a follow-up, not built
+here, because it is backend + contract + client work well beyond this task's frontend-only scope —
+next person to touch this: that is the decision to make, not an accident to discover.
+
 Contents: src/ enum/type modules + barrel — `booking.ts` (the thirteen states, terminal and
 committed sets, the D4 history grouping, `parseBookingState`), `ids.ts`, `money.ts`.
 

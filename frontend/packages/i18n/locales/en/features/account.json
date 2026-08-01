@@ -4,6 +4,10 @@
     "language": "Language",
     "guest": "Guest"
   },
+  "membership": {
+    "discount": "{{percent}}% off every booking",
+    "validUntil": "Valid until {{date}}"
+  },
   "profile": {
     "savedAddresses": "Saved addresses",
     "payments": "Payments",

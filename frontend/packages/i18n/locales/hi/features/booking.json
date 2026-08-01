@@ -13,7 +13,9 @@
   "book": {
     "cta": "अभी बुक करें",
     "confirming": "पुष्टि हो रही है…",
-    "total": "कुल {{amount}}"
+    "total": "कुल {{amount}}",
+    "totalLabel": "कुल",
+    "listPrice": "सूची मूल्य"
   },
   "detail": {
     "duration": "अवधि",
