@@ -30,6 +30,12 @@ import (
 // separate "does this url belong to our cloud and name this public_id" check to duplicate:
 // VerifyUpload alone is the full proof for a public_id, and the url is derived at render time
 // (see products.go's cloudinaryImageURL).
+//
+// Every write here is audited: each handler reads the caller from userFromContext(ctx) and
+// passes ITS id as the ActorID/actorID argument to the catalog call — never a field from the
+// request body (none of the four request DTOs below carries one, and none ever should; a
+// forgeable actor makes the trail worthless). internal/catalog/products.go records the actual
+// audit_logs entry, inside the same transaction as the change.
 type AdminProductHandler struct {
 	catalog    *catalog.Catalog
 	cloudinary *media.Cloudinary
@@ -136,6 +142,10 @@ type adminProductOutput struct {
 }
 
 func (handler *AdminProductHandler) create(ctx context.Context, input *createProductInput) (*adminProductOutput, error) {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
 	if input.Body.Brand == "" || input.Body.Model == "" {
 		return nil, toHumaError(handler.log, &badRequestError{msg: "brand and model are required"})
 	}
@@ -151,9 +161,14 @@ func (handler *AdminProductHandler) create(ctx context.Context, input *createPro
 	if warrantyMonths <= 0 {
 		warrantyMonths = 12
 	}
+	// ActorID is the caller's own id from the verified token — never accepted from the request
+	// body (there is no such field on createProductRequest, and there must never be one: a
+	// forgeable actor makes the audit trail worthless. Mirrors admin_booking_actions.go's
+	// logCallAttempt.)
 	product, err := handler.catalog.CreateProductModel(ctx, catalog.NewProductModel{
 		CategoryID: categoryID, Brand: input.Body.Brand, Model: input.Body.Model,
 		WarrantyMonths: warrantyMonths, ListPrice: price, Description: input.Body.Description,
+		ActorID: caller.ID,
 	})
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -211,6 +226,10 @@ type updateProductInput struct {
 }
 
 func (handler *AdminProductHandler) update(ctx context.Context, input *updateProductInput) (*adminProductOutput, error) {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
 	id, err := parseUUID(input.ID, "id")
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -229,6 +248,7 @@ func (handler *AdminProductHandler) update(ctx context.Context, input *updatePro
 	product, err := handler.catalog.UpdateProductModel(ctx, id, catalog.ProductModelUpdate{
 		Brand: input.Body.Brand, Model: input.Body.Model, WarrantyMonths: warrantyMonths,
 		ListPrice: price, Description: input.Body.Description, IsSellable: input.Body.IsSellable,
+		ActorID: caller.ID,
 	})
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -298,6 +318,10 @@ type recordProductImageOutput struct {
 // stored and must be pinned to the signed public_id; here only the public_id itself is ever
 // stored, and VerifyUpload's signature check is already the complete proof for it.
 func (handler *AdminProductHandler) recordImage(ctx context.Context, input *recordProductImageInput) (*recordProductImageOutput, error) {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
 	productID, err := parseUUID(input.ID, "id")
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -308,7 +332,7 @@ func (handler *AdminProductHandler) recordImage(ctx context.Context, input *reco
 	if !handler.cloudinary.VerifyUpload(input.Body.PublicID, input.Body.Version, input.Body.Signature) {
 		return nil, toHumaError(handler.log, &badRequestError{msg: "could not verify the upload signature"})
 	}
-	image, err := handler.catalog.AddProductImage(ctx, productID, input.Body.PublicID)
+	image, err := handler.catalog.AddProductImage(ctx, productID, input.Body.PublicID, caller.ID)
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
@@ -361,6 +385,10 @@ type receiveStockOutput struct {
 // product buyable once checkout ships (C2) — availability is derived by counting these rows
 // with sold_at IS NULL, never a column this (or any other) handler increments.
 func (handler *AdminProductHandler) receiveStock(ctx context.Context, input *receiveStockInput) (*receiveStockOutput, error) {
+	caller, ok := userFromContext(ctx)
+	if !ok {
+		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
+	}
 	productID, err := parseUUID(input.ID, "id")
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -373,7 +401,7 @@ func (handler *AdminProductHandler) receiveStock(ctx context.Context, input *rec
 			return nil, toHumaError(handler.log, &badRequestError{msg: "serial numbers must not be blank"})
 		}
 	}
-	units, err := handler.catalog.ReceiveStock(ctx, productID, input.Body.SerialNumbers)
+	units, err := handler.catalog.ReceiveStock(ctx, productID, input.Body.SerialNumbers, caller.ID)
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}

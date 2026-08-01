@@ -266,6 +266,15 @@ func (catalog *Catalog) CreateVariant(ctx context.Context, in NewVariant) (Varia
 
 // isForeignKeyViolation reports whether err is a Postgres FK violation (SQLSTATE 23503) —
 // e.g. creating a service under a category id that does not exist.
+//
+// products.go's writes also call audit.Record in the SAME transaction, so this cannot
+// distinguish "the domain write's own FK failed" (e.g. category_id, product_model_id) from
+// "audit_logs.actor_user_id's FK to users failed" — both raise 23503, and e.g.
+// CreateProductModel would misreport a bogus ActorID as ErrCategoryNotFound. Unreachable in
+// practice: ActorID always comes from a verified session token, whose subject already exists
+// as a users row by construction, so the audit FK cannot be the one that fails in production.
+// Documented rather than disambiguated by constraint name — resolving it would add real
+// complexity against a path production traffic cannot reach.
 func isForeignKeyViolation(err error) bool {
 	return storage.IsSQLState(err, "23503")
 }

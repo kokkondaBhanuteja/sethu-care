@@ -27,7 +27,16 @@ rule in Go; it only translates the trigger's refusal into `ErrProductRequiresIma
 seed script or a future handler bypass it — the trigger is the one place nothing can.
 
 ## Allowed Dependencies
-`money`, `storage` (+`sqlcgen`), stdlib, `pgx`, `google/uuid`.
+`money`, `storage` (+`sqlcgen`), `audit`, stdlib, `pgx`, `google/uuid`.
+
+`audit` is deliberately NOT in the `cores-must-not-import-consumers` deny list (verified against
+`.golangci.yml`, and `golangci-lint run` passes with it imported): unlike `ledger`/`ops`/etc., it
+does not react to booking's own hooks or get invoked by transport — it is a pure recorder every
+domain writer calls directly, inside its own transaction, the same way every write already depends
+on `storage`/`sqlcgen`. `products.go`'s four writes (`CreateProductModel`/`UpdateProductModel`/
+`AddProductImage`/`ReceiveStock`) each call `audit.Record(ctx, tx, ...)` inside their own
+`storage.InTx`, mirroring `internal/providerops`'s standing writes and `internal/ledger`'s
+`DepositOnBehalf` exactly — read one of those before changing this shape.
 
 ## Forbidden Dependencies
 Any consumer (`ledger`/`notifications`/`ops`/`verification`/`reviews`/`media`) and `httpapi`/`huma`/`config`. `catalog` is a **core** — depguard `cores-must-not-import-consumers`.

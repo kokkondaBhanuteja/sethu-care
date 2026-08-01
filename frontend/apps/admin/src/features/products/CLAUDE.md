@@ -64,12 +64,15 @@ form both work in **paise** (`AdminProduct.listPricePaise`) for arithmetic/displ
 sends `listPrice` as the rupee STRING the operator typed, unmodified, straight to the backend's
 `money.FromRupees`-compatible field — no client-side paise↔rupee conversion happens on write.
 
-## Not audited (recorded, not hidden)
+## Audited — every write, actor from the token
 
-`lib/permissions/actions.ts`'s four `product.*` policies are the one place in this registry with
-`audited: false` besides `search` — `internal/httpapi/admin_products.go` writes no `audit_logs` row
-for any of these. `permissions.test.ts` pins the exact unaudited list; if C1's backend ever gains
-real audit logging for the catalogue, flip these to `audited: true` there first.
+`lib/permissions/actions.ts`'s four `product.*` policies are `audited: true`, same as almost
+everything else in the registry. `internal/catalog/products.go`'s `CreateProductModel`/
+`UpdateProductModel`/`AddProductImage`/`ReceiveStock` each write an `audit_logs` row (action,
+entity, before/after snapshot) inside the SAME transaction as the change — see that file, and
+`internal/providerops`'s standing writes / `internal/ledger`'s `DepositOnBehalf` for the shape it
+mirrors. The acting admin is always `userFromContext(ctx).ID` in `internal/httpapi/
+admin_products.go`, never a field on any request body — none of the four DTOs carries one.
 
 ## Boundaries
 

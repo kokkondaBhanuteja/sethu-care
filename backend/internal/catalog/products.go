@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
@@ -207,6 +208,54 @@ func (catalog *Catalog) attachOne(ctx context.Context, model ProductModel, inclu
 	return models[0], nil
 }
 
+// ---- audit snapshots ----------------------------------------------------------------------
+//
+// Every write below runs inside storage.InTx and calls audit.Record with the SAME tx as the
+// domain write, so the two commit together or not at all (mirrors internal/providerops'
+// standing writes and internal/ledger's DepositOnBehalf exactly — see those packages before
+// changing this shape). The acting admin always comes from the caller's ActorID/actorID
+// parameter, which internal/httpapi's admin_products.go populates from userFromContext(ctx) —
+// NEVER from a request body field, the same rule admin_booking_actions.go's logCallAttempt
+// documents: a forgeable actor makes the whole trail worthless.
+
+// productModelSnapshot is the before/after image CreateProductModel and UpdateProductModel
+// record. Built from the already-assembled ProductModel so both call sites share one type,
+// even though CreateProductModelRow/UpdateProductModelRow/GetProductModelRow are three
+// distinct sqlc-generated types.
+type productModelSnapshot struct {
+	CategoryID     uuid.UUID `json:"category_id"`
+	Brand          string    `json:"brand"`
+	Model          string    `json:"model"`
+	WarrantyMonths int32     `json:"warranty_months"`
+	ListPricePaise int64     `json:"list_price_paise"`
+	Description    string    `json:"description"`
+	IsSellable     bool      `json:"is_sellable"`
+}
+
+func toProductModelSnapshot(model ProductModel) productModelSnapshot {
+	return productModelSnapshot{
+		CategoryID: model.CategoryID, Brand: model.Brand, Model: model.Model,
+		WarrantyMonths: model.WarrantyMonths, ListPricePaise: model.ListPrice.Paise(),
+		Description: model.Description, IsSellable: model.IsSellable,
+	}
+}
+
+// productImageSnapshot is what AddProductImage records — there is no "before" (an image either
+// did not exist or did, this is always an addition), so only the After half is used.
+type productImageSnapshot struct {
+	PublicID  string `json:"public_id"`
+	SortOrder int32  `json:"sort_order"`
+}
+
+// receiveStockSnapshot is what ReceiveStock records. Count is redundant with
+// len(SerialNumbers) but is its own field on purpose: "an admin touched stock" six months from
+// now is not useful, "this admin added N units" is, and a reader of the audit_logs row should
+// not have to count a JSON array to answer that.
+type receiveStockSnapshot struct {
+	SerialNumbers []string `json:"serial_numbers"`
+	Count         int      `json:"count"`
+}
+
 // ---- writes (admin) ---------------------------------------------------------------------
 
 type NewProductModel struct {
@@ -216,6 +265,8 @@ type NewProductModel struct {
 	WarrantyMonths int32
 	ListPrice      money.Money
 	Description    string
+	// ActorID is the admin creating this product — from the token, never the request body.
+	ActorID uuid.UUID
 }
 
 // CreateProductModel always creates a draft (is_sellable = false). There is no path to create
@@ -226,9 +277,28 @@ func (catalog *Catalog) CreateProductModel(ctx context.Context, in NewProductMod
 	if err := in.ListPrice.RequireNonNegative(); err != nil {
 		return ProductModel{}, err
 	}
-	row, err := sqlcgen.New(catalog.pool).CreateProductModel(ctx, sqlcgen.CreateProductModelParams{
-		CategoryID: in.CategoryID, Brand: in.Brand, Model: in.Model,
-		WarrantyMonths: in.WarrantyMonths, ListPricePaise: in.ListPrice, Description: in.Description,
+
+	var model ProductModel
+	err := storage.InTx(ctx, catalog.pool, func(tx pgx.Tx) error {
+		row, err := sqlcgen.New(tx).CreateProductModel(ctx, sqlcgen.CreateProductModelParams{
+			CategoryID: in.CategoryID, Brand: in.Brand, Model: in.Model,
+			WarrantyMonths: in.WarrantyMonths, ListPricePaise: in.ListPrice, Description: in.Description,
+		})
+		if err != nil {
+			return err
+		}
+		model = ProductModel{
+			ID: row.ID, CategoryID: row.CategoryID, Brand: row.Brand, Model: row.Model,
+			WarrantyMonths: row.WarrantyMonths, ListPrice: row.ListPricePaise,
+			IsSellable: row.IsSellable, Description: row.Description,
+		}
+		return audit.Record(ctx, tx, audit.Entry{
+			ActorUserID: &in.ActorID,
+			Action:      "PRODUCT_CREATE",
+			EntityType:  "product",
+			EntityID:    model.ID,
+			After:       toProductModelSnapshot(model),
+		})
 	})
 	if isForeignKeyViolation(err) {
 		return ProductModel{}, ErrCategoryNotFound
@@ -238,11 +308,6 @@ func (catalog *Catalog) CreateProductModel(ctx context.Context, in NewProductMod
 	}
 	if err != nil {
 		return ProductModel{}, fmt.Errorf("creating product: %w", err)
-	}
-	model := ProductModel{
-		ID: row.ID, CategoryID: row.CategoryID, Brand: row.Brand, Model: row.Model,
-		WarrantyMonths: row.WarrantyMonths, ListPrice: row.ListPricePaise,
-		IsSellable: row.IsSellable, Description: row.Description,
 	}
 	return catalog.attachOne(ctx, model, true)
 }
@@ -254,6 +319,8 @@ type ProductModelUpdate struct {
 	ListPrice      money.Money
 	Description    string
 	IsSellable     bool
+	// ActorID is the admin editing this product — from the token, never the request body.
+	ActorID uuid.UUID
 }
 
 // UpdateProductModel edits the whole editable row, including IsSellable. Setting IsSellable
@@ -266,11 +333,49 @@ func (catalog *Catalog) UpdateProductModel(ctx context.Context, id uuid.UUID, in
 	if err := in.ListPrice.RequireNonNegative(); err != nil {
 		return ProductModel{}, err
 	}
-	row, err := sqlcgen.New(catalog.pool).UpdateProductModel(ctx, sqlcgen.UpdateProductModelParams{
-		ID: id, Brand: in.Brand, Model: in.Model, WarrantyMonths: in.WarrantyMonths,
-		ListPricePaise: in.ListPrice, Description: in.Description, IsSellable: in.IsSellable,
+
+	var model ProductModel
+	err := storage.InTx(ctx, catalog.pool, func(tx pgx.Tx) error {
+		queries := sqlcgen.New(tx)
+
+		beforeRow, err := queries.GetProductModel(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrProductModelNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("reading product before update: %w", err)
+		}
+		before := toProductModelSnapshot(ProductModel{
+			CategoryID: beforeRow.CategoryID, Brand: beforeRow.Brand, Model: beforeRow.Model,
+			WarrantyMonths: beforeRow.WarrantyMonths, ListPrice: beforeRow.ListPricePaise,
+			IsSellable: beforeRow.IsSellable, Description: beforeRow.Description,
+		})
+
+		row, err := queries.UpdateProductModel(ctx, sqlcgen.UpdateProductModelParams{
+			ID: id, Brand: in.Brand, Model: in.Model, WarrantyMonths: in.WarrantyMonths,
+			ListPricePaise: in.ListPrice, Description: in.Description, IsSellable: in.IsSellable,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrProductModelNotFound
+		}
+		if err != nil {
+			return err
+		}
+		model = ProductModel{
+			ID: row.ID, CategoryID: row.CategoryID, Brand: row.Brand, Model: row.Model,
+			WarrantyMonths: row.WarrantyMonths, ListPrice: row.ListPricePaise,
+			IsSellable: row.IsSellable, Description: row.Description,
+		}
+		return audit.Record(ctx, tx, audit.Entry{
+			ActorUserID: &in.ActorID,
+			Action:      "PRODUCT_UPDATE",
+			EntityType:  "product",
+			EntityID:    id,
+			Before:      before,
+			After:       toProductModelSnapshot(model),
+		})
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, ErrProductModelNotFound) {
 		return ProductModel{}, ErrProductModelNotFound
 	}
 	if isCheckViolation(err) {
@@ -282,11 +387,6 @@ func (catalog *Catalog) UpdateProductModel(ctx context.Context, id uuid.UUID, in
 	if err != nil {
 		return ProductModel{}, fmt.Errorf("updating product: %w", err)
 	}
-	model := ProductModel{
-		ID: row.ID, CategoryID: row.CategoryID, Brand: row.Brand, Model: row.Model,
-		WarrantyMonths: row.WarrantyMonths, ListPrice: row.ListPricePaise,
-		IsSellable: row.IsSellable, Description: row.Description,
-	}
 	return catalog.attachOne(ctx, model, true)
 }
 
@@ -294,14 +394,28 @@ func (catalog *Catalog) UpdateProductModel(ctx context.Context, id uuid.UUID, in
 // httpapi's product image handler, which mirrors photos.go) Cloudinary image against a
 // product model. sort_order is assigned by the server as "how many images this model already
 // has", so callers never have to coordinate ordering among themselves.
-func (catalog *Catalog) AddProductImage(ctx context.Context, productModelID uuid.UUID, publicID string) (ProductImage, error) {
-	queries := sqlcgen.New(catalog.pool)
-	existing, err := queries.CountProductImages(ctx, productModelID)
-	if err != nil {
-		return ProductImage{}, fmt.Errorf("counting existing product images: %w", err)
-	}
-	row, err := queries.CreateProductImage(ctx, sqlcgen.CreateProductImageParams{
-		ProductModelID: productModelID, PublicID: publicID, SortOrder: int32(existing),
+func (catalog *Catalog) AddProductImage(ctx context.Context, productModelID uuid.UUID, publicID string, actorID uuid.UUID) (ProductImage, error) {
+	var image ProductImage
+	err := storage.InTx(ctx, catalog.pool, func(tx pgx.Tx) error {
+		queries := sqlcgen.New(tx)
+		existing, err := queries.CountProductImages(ctx, productModelID)
+		if err != nil {
+			return fmt.Errorf("counting existing product images: %w", err)
+		}
+		row, err := queries.CreateProductImage(ctx, sqlcgen.CreateProductImageParams{
+			ProductModelID: productModelID, PublicID: publicID, SortOrder: int32(existing),
+		})
+		if err != nil {
+			return err
+		}
+		image = ProductImage{ID: row.ID, ProductModelID: row.ProductModelID, PublicID: row.PublicID, SortOrder: row.SortOrder}
+		return audit.Record(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "PRODUCT_IMAGE_UPLOAD",
+			EntityType:  "product",
+			EntityID:    productModelID,
+			After:       productImageSnapshot{PublicID: image.PublicID, SortOrder: image.SortOrder},
+		})
 	})
 	if isForeignKeyViolation(err) {
 		return ProductImage{}, ErrProductModelNotFound
@@ -309,7 +423,7 @@ func (catalog *Catalog) AddProductImage(ctx context.Context, productModelID uuid
 	if err != nil {
 		return ProductImage{}, fmt.Errorf("recording product image: %w", err)
 	}
-	return ProductImage{ID: row.ID, ProductModelID: row.ProductModelID, PublicID: row.PublicID, SortOrder: row.SortOrder}, nil
+	return image, nil
 }
 
 // ListProductImages lists one model's images, in display order.
@@ -328,12 +442,34 @@ func (catalog *Catalog) ListProductImages(ctx context.Context, productModelID uu
 // ReceiveStock adds unsold, unowned units to a product model's inventory — this is what makes
 // it buyable later (C2/C3). It does not touch any counter: availability is (and remains)
 // purely the count of product_units rows with sold_at IS NULL.
-func (catalog *Catalog) ReceiveStock(ctx context.Context, productModelID uuid.UUID, serialNumbers []string) ([]ProductUnit, error) {
+//
+// This is the inventory movement that matters most to have an answer for later: "who added
+// these forty serials, and when" is exactly what the audit entry below exists to answer — its
+// After snapshot carries both the full serial list and Count, so a reader never has to count a
+// JSON array to know how many units one admin action added.
+func (catalog *Catalog) ReceiveStock(ctx context.Context, productModelID uuid.UUID, serialNumbers []string, actorID uuid.UUID) ([]ProductUnit, error) {
 	// Whether the list is non-empty is a request-SHAPE validation (like createCategory's
 	// name/slug check in httpapi/catalog.go), not a domain rule, so it is the caller's job to
 	// reject an empty list before this is invoked.
-	rows, err := sqlcgen.New(catalog.pool).ReceiveProductUnits(ctx, sqlcgen.ReceiveProductUnitsParams{
-		ProductModelID: productModelID, SerialNumbers: serialNumbers,
+	var units []ProductUnit
+	err := storage.InTx(ctx, catalog.pool, func(tx pgx.Tx) error {
+		rows, err := sqlcgen.New(tx).ReceiveProductUnits(ctx, sqlcgen.ReceiveProductUnitsParams{
+			ProductModelID: productModelID, SerialNumbers: serialNumbers,
+		})
+		if err != nil {
+			return err
+		}
+		units = make([]ProductUnit, len(rows))
+		for index, row := range rows {
+			units[index] = toProductUnit(row)
+		}
+		return audit.Record(ctx, tx, audit.Entry{
+			ActorUserID: &actorID,
+			Action:      "PRODUCT_RECEIVE_STOCK",
+			EntityType:  "product",
+			EntityID:    productModelID,
+			After:       receiveStockSnapshot{SerialNumbers: serialNumbers, Count: len(serialNumbers)},
+		})
 	})
 	if isForeignKeyViolation(err) {
 		return nil, ErrProductModelNotFound
@@ -343,10 +479,6 @@ func (catalog *Catalog) ReceiveStock(ctx context.Context, productModelID uuid.UU
 	}
 	if err != nil {
 		return nil, fmt.Errorf("receiving stock: %w", err)
-	}
-	units := make([]ProductUnit, len(rows))
-	for index, row := range rows {
-		units[index] = toProductUnit(row)
 	}
 	return units, nil
 }

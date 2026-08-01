@@ -71,22 +71,15 @@ export const ACTION_POLICIES: Readonly<Record<AdminAction, ActionPolicy>> = {
   [ADMIN_ACTIONS.acknowledgeAlert]: policy(ADMIN_ACTIONS.acknowledgeAlert, RISK_LEVELS.low, {}),
   [ADMIN_ACTIONS.addNote]: policy(ADMIN_ACTIONS.addNote, RISK_LEVELS.low, {}),
   [ADMIN_ACTIONS.contactParty]: policy(ADMIN_ACTIONS.contactParty, RISK_LEVELS.low, {}),
-  // NOT audited (honestly): unlike every other mutation below, the backend for slice C1
-  // (internal/httpapi/admin_products.go) writes no audit_logs entry for these — there is no
-  // audit.Record call anywhere in that handler. Marking `audited: true` here would claim an
-  // accountability trail that does not exist; `permissions.test.ts` pins this list.
-  [ADMIN_ACTIONS.createProduct]: policy(ADMIN_ACTIONS.createProduct, RISK_LEVELS.low, {
-    audited: false,
-  }),
-  [ADMIN_ACTIONS.updateProduct]: policy(ADMIN_ACTIONS.updateProduct, RISK_LEVELS.low, {
-    audited: false,
-  }),
-  [ADMIN_ACTIONS.uploadProductImage]: policy(ADMIN_ACTIONS.uploadProductImage, RISK_LEVELS.low, {
-    audited: false,
-  }),
-  [ADMIN_ACTIONS.receiveStock]: policy(ADMIN_ACTIONS.receiveStock, RISK_LEVELS.low, {
-    audited: false,
-  }),
+  // Audited: internal/catalog/products.go's CreateProductModel/UpdateProductModel/
+  // AddProductImage/ReceiveStock each write an audit_logs row (action/entity/before/after) in
+  // the SAME transaction as the change, actor taken from the verified token — never the
+  // request body. Low risk, no step-up/reason/undo, same tier as addNote/contactParty; the
+  // audit trail is what closed the earlier gap here (see git history), not a risk escalation.
+  [ADMIN_ACTIONS.createProduct]: policy(ADMIN_ACTIONS.createProduct, RISK_LEVELS.low, {}),
+  [ADMIN_ACTIONS.updateProduct]: policy(ADMIN_ACTIONS.updateProduct, RISK_LEVELS.low, {}),
+  [ADMIN_ACTIONS.uploadProductImage]: policy(ADMIN_ACTIONS.uploadProductImage, RISK_LEVELS.low, {}),
+  [ADMIN_ACTIONS.receiveStock]: policy(ADMIN_ACTIONS.receiveStock, RISK_LEVELS.low, {}),
 
   [ADMIN_ACTIONS.assignProvider]: policy(ADMIN_ACTIONS.assignProvider, RISK_LEVELS.medium, {
     undoWindowMs: 30 * SECONDS,
