@@ -9,7 +9,9 @@ describe("getServiceImageUrl", () => {
   });
 
   it("falls back to the default photo for a slug with no entry, never returning nothing", () => {
-    const url = getServiceImageUrl("water-purifier", { width: 400, height: 225 });
+    // air-cooler is the one seeded slug still unmapped — see the comment above
+    // DEFAULT_SERVICE_IMAGE_BASE_URL for why, and don't "fix" this test by adding a mismatched entry.
+    const url = getServiceImageUrl("air-cooler", { width: 400, height: 225 });
     expect(url).toContain("photo-1581621293775-7aac902d7032");
   });
 

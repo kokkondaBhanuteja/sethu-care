@@ -21,26 +21,33 @@
 // and confirmed to resolve (HTTP 200, `image/jpeg`) at the time this file was written.
 const SERVICE_IMAGE_BASE_URLS: Readonly<Record<string, string>> = {
   "ac-repair": "https://images.unsplash.com/photo-1718203862467-c33159fdc504",
+  electrical: "https://images.unsplash.com/photo-1758101755915-462eddc23f57",
   plumbing: "https://images.unsplash.com/photo-1503788943072-cd614c3056cf",
   "ceiling-fan": "https://images.unsplash.com/photo-1611187400381-967bbaa39c49",
   chimney: "https://images.unsplash.com/photo-1451187863213-d1bcbaae3fa3",
   "gas-stove": "https://images.unsplash.com/photo-1608454781855-613047b52c94",
   geyser: "https://images.unsplash.com/photo-1623986854909-279d5d194123",
+  handyman: "https://images.unsplash.com/photo-1581621293775-7aac902d7032",
+  inverter: "https://images.unsplash.com/photo-1676337167752-2062c6ca7366",
   microwave: "https://images.unsplash.com/photo-1630699144310-980c8ed310e3",
   refrigerator: "https://images.unsplash.com/photo-1722649939430-9f615b049e7c",
   "tv-install": "https://images.unsplash.com/photo-1737737219608-3f3cb84a2269",
   "washing-machine": "https://images.unsplash.com/photo-1626806787461-102c1bfaaea1",
-  handyman: "https://images.unsplash.com/photo-1581621293775-7aac902d7032",
+  "water-purifier": "https://images.unsplash.com/photo-1676210133055-eab6ef033ce3",
 } as const;
 
 /**
  * The fallback for any slug with no entry above — a close-up of hand tools, which reads honestly as
  * "a technician is coming" for a service this map has not been taught yet, rather than a blank card.
  *
- * Covers `electrical`, `air-cooler`, `inverter` and `water-purifier` from `backend/db/seed.sql`'s
- * fifteen seeded services today: no distinctly-licensed free photo was sourced for those specific
- * niches in this pass. Add a real entry above for one of them rather than special-casing it — this
- * fallback exists for the slug this map has never heard of, not as a permanent home for these four.
+ * Covers ONE slug from `backend/db/seed.sql`'s fifteen seeded services today: `air-cooler`. Searched
+ * repeatedly for a free (non-`Unsplash+`), hands-on "servicing an evaporative/desert cooler" photo —
+ * "air-cooler", "swamp cooler", "evaporative cooler", "cooling fan repair", "HVAC technician",
+ * "repair service" all either returned product shots on a white background (explicitly the wrong
+ * treatment for this pass) or genuine hands-on shots gated behind `plus.unsplash.com` (Unsplash's paid
+ * tier, deliberately avoided to keep licensing unambiguous). None fit; this stays the honest default
+ * rather than a forced, misleading match. Add a real entry above once a fitting free photo turns up —
+ * this fallback exists for the slug this map has never heard of, not as a permanent home for this one.
  */
 const DEFAULT_SERVICE_IMAGE_BASE_URL =
   "https://images.unsplash.com/photo-1581621293775-7aac902d7032";

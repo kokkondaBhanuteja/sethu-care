@@ -63,6 +63,13 @@ never a blank card. `sparseSection`'s `svc-bare` fixture carries `slug: ""` spec
 path in Storybook. Card thumbnails render lazily (`AspectImage`'s `loading="lazy"` default); the
 service-detail hero is `loading="eager"` since it is the one image above the fold on that screen.
 
+14 of `backend/db/seed.sql`'s 15 seeded services now have a distinct, verified photo. `air-cooler` is
+the one exception, and stays on the shared default deliberately — every free (non-`Unsplash+`)
+candidate found for "servicing an evaporative/desert cooler" was either a white-background product
+shot or gated behind Unsplash's paid tier; see the comment above `DEFAULT_SERVICE_IMAGE_BASE_URL` in
+`catalog.images.ts` for the specific search terms tried. A forced, mismatched photo would be worse
+than the honest fallback.
+
 ## Responsive — `max-w-7xl` grid on the browse screen, `max-w-3xl` reading column on detail
 
 `CatalogBody` centers at `max-w-7xl` and grids services `sm:grid-cols-2 lg:grid-cols-3`;
