@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import { useTranslation } from "@sethu/i18n";
+import { paiseToRupeeString } from "@sethu/domain";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
 import { SkeletonList } from "../../components/ui/Skeleton";
@@ -42,7 +43,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
     brand: entry.brand,
     model: entry.model,
     warrantyMonths: entry.warrantyMonths,
-    listPrice: (entry.listPricePaise / 100).toFixed(2),
+    listPrice: paiseToRupeeString(entry.listPricePaise),
     description: entry.description,
   });
 

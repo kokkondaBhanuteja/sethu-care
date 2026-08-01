@@ -26,6 +26,20 @@ rule in Go; it only translates the trigger's refusal into `ErrProductRequiresIma
 (`isCheckViolation`, `storage.IsSQLState(err, "23514")`). Putting the rule only in Go would let a
 seed script or a future handler bypass it — the trigger is the one place nothing can.
 
+**KNOWN GAP — the trigger does not watch `product_images` DELETEs.** It fires `BEFORE INSERT OR
+UPDATE OF is_sellable ON product_models` only; nothing fires `AFTER DELETE ON product_images`. There
+is no delete-image endpoint today (`AddProductImage`/`ListProductImages` are the only two image
+operations this file has), so in practice a sellable product never loses its last image and the rule
+holds. **Whoever adds a delete-image endpoint reopens the bypass**: deleting a sellable product's
+only `product_images` row would leave `is_sellable = true` with zero images, and nothing in the
+database would refuse it (the trigger only runs when `product_models` itself is written). Adding
+that endpoint must either (a) add a second trigger — `AFTER DELETE ON product_images` — that refuses
+when the deleted row was the model's last one and the model is still sellable, or (b) have the
+delete handler flip `is_sellable` to false in the SAME transaction as the delete whenever it would
+leave the model imageless, going back through `UpdateProductModel` (or the trigger already in place)
+so the two rules cannot drift. Do not ship a delete-image endpoint that checks "at least one image
+remains" only in Go — that is exactly the bypass this note exists to prevent.
+
 ## Allowed Dependencies
 `money`, `storage` (+`sqlcgen`), `audit`, stdlib, `pgx`, `google/uuid`.
 
