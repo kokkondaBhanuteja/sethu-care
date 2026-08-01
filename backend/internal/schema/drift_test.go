@@ -57,6 +57,7 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"services", "assignment_mode", toStrings(catalog.AllAssignmentModes())},
 		{"question_defs", "kind", toStrings(catalog.AllQuestionKinds())},
 		{"orders", "status", toStrings(order.AllStatuses())},
+		{"orders", "kind", toStrings(order.AllKinds())},
 		{"ledger_entries", "kind", toStrings(ledger.AllEntryKinds())},
 		{"ledger_entries", "method", toStrings(ledger.AllPaymentMethods())},
 		{"payments", "status", toStrings(ledger.AllPaymentStatuses())},

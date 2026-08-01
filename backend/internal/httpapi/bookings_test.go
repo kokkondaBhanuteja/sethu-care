@@ -31,6 +31,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
@@ -309,10 +310,12 @@ func newServer(t *testing.T) *testEnv {
 	auditService := audit.NewService(pool)
 	jobLinkService := joblink.NewService(pool, joblink.DefaultTTL)
 	mux := http.NewServeMux()
+	catalogService := catalog.New(pool)
 	api := httpapi.NewHumaAPI(mux, signer, httpapi.WithJobLinks(jobLinkService))
 	httpapi.RegisterAll(api, httpapi.Dependencies{
 		Identity:      identityService,
-		Catalog:       catalog.New(pool),
+		Catalog:       catalogService,
+		Order:         order.NewService(pool, catalogService),
 		Address:       address.New(pool),
 		Ops:           opsService,
 		Ledger:        ledgerService,

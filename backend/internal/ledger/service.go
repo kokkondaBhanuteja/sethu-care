@@ -96,7 +96,7 @@ func (service *Service) RecordCompletion(ctx context.Context, bookingID uuid.UUI
 	// UPI QR. We do NOT book REVENUE here — the money is not ours until it lands. Instead we
 	// open a PENDING collection; REVENUE is booked when CaptureUPIPayment confirms it.
 	_, err = queries.UpsertPendingPayment(ctx, sqlcgen.UpsertPendingPaymentParams{
-		BookingID:   bookingID,
+		BookingID:   &bookingID,
 		OrderID:     booking.OrderID,
 		AmountPaise: booking.QuotedTotalPaise,
 		Reference:   paymentReference(bookingID),
@@ -381,9 +381,13 @@ type Collection struct {
 }
 
 // PendingPayment is a UPI collection still awaiting capture, for the ops payments queue.
+// BookingID is nil for a product order's collection (00032_product_orders.sql) — OrderID is
+// always present either way, so a caller can tell a product order's pending collection apart
+// from a service order's without a second lookup.
 type PendingPayment struct {
 	Reference   string
-	BookingID   uuid.UUID
+	BookingID   *uuid.UUID
+	OrderID     uuid.UUID
 	AmountPaise money.Money
 	Status      PaymentStatus
 	CreatedAt   time.Time
@@ -401,6 +405,7 @@ func (service *Service) PendingPayments(ctx context.Context) ([]PendingPayment, 
 		payments[index] = PendingPayment{
 			Reference:   row.Reference,
 			BookingID:   row.BookingID,
+			OrderID:     row.OrderID,
 			AmountPaise: row.AmountPaise,
 			Status:      PaymentStatus(row.Status),
 			CreatedAt:   row.CreatedAt.Time,
@@ -413,18 +418,25 @@ func (service *Service) PendingPayments(ctx context.Context) ([]PendingPayment, 
 // assigned technician) to render the QR. ErrPaymentNotFound if the booking has no collection —
 // it was cash, a warranty job, or is not yet completed.
 func (service *Service) CollectionForBooking(ctx context.Context, bookingID uuid.UUID) (Collection, error) {
-	row, err := sqlcgen.New(service.pool).GetPaymentByBooking(ctx, bookingID)
+	row, err := sqlcgen.New(service.pool).GetPaymentByBooking(ctx, &bookingID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Collection{}, ErrPaymentNotFound
 	}
 	if err != nil {
 		return Collection{}, fmt.Errorf("reading collection: %w", err)
 	}
+	// This query only ever matches a row with a real booking_id (it INNER JOINs bookings on it),
+	// so row.BookingID is never nil here — Collection.BookingID stays the plain uuid.UUID every
+	// existing caller (payments.go's booking-collection handler) already expects.
+	collectionBookingID := bookingID
+	if row.BookingID != nil {
+		collectionBookingID = *row.BookingID
+	}
 	return Collection{
 		Reference:      row.Reference,
 		Amount:         row.AmountPaise,
 		Status:         PaymentStatus(row.Status),
-		BookingID:      row.BookingID,
+		BookingID:      collectionBookingID,
 		OrderID:        row.OrderID,
 		CustomerID:     row.CustomerID,
 		TechnicianID:   row.TechnicianID,
@@ -464,27 +476,39 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 		return nil // already captured
 	}
 
-	booking, err := queries.GetBooking(ctx, payment.BookingID)
-	if err != nil {
-		return fmt.Errorf("reading booking for capture: %w", err)
+	// The paying customer's id, for the REVENUE row below. A service order's collection still
+	// carries its booking (unchanged from before this package knew about product orders); a
+	// product order's collection has BookingID nil (00032_product_orders.sql) and the customer
+	// comes straight from the order instead — orders.customer_id has carried it since 00006.
+	var customerID uuid.UUID
+	if payment.BookingID != nil {
+		booking, err := queries.GetBooking(ctx, *payment.BookingID)
+		if err != nil {
+			return fmt.Errorf("reading booking for capture: %w", err)
+		}
+		customerID = booking.CustomerID
+	} else {
+		customerID, err = queries.GetOrderCustomer(ctx, payment.OrderID)
+		if err != nil {
+			return fmt.Errorf("reading order for capture: %w", err)
+		}
 	}
 
-	// Mark captured and book REVENUE together — the money-moved record and the ledger cannot
-	// disagree.
+	// Mark captured, book REVENUE, and mark the order PAID together — the money-moved record and
+	// the ledger cannot disagree.
 	return storage.InTx(ctx, service.pool, func(tx pgx.Tx) error {
 		inTx := queries.WithTx(tx)
 
 		// Guard against double-booking REVENUE if two captures race past the status check.
 		alreadyBooked, err := inTx.CompletionLedgerExists(ctx, sqlcgen.CompletionLedgerExistsParams{
 			OrderID:   &payment.OrderID,
-			BookingID: &payment.BookingID,
+			BookingID: payment.BookingID,
 		})
 		if err != nil {
 			return fmt.Errorf("checking existing revenue: %w", err)
 		}
 		if !alreadyBooked {
 			methodStr := string(PaymentUPI)
-			customerID := booking.CustomerID
 			if err := inTx.InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
 				Kind:        string(EntryRevenue),
 				AmountPaise: payment.AmountPaise,
@@ -503,6 +527,13 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 		}); err != nil {
 			return fmt.Errorf("marking captured: %w", err)
 		}
+
+		// The first writer orders.status has ever had (see db/queries/orders.sql's
+		// MarkOrderPaid doc) — idempotent, so a redelivered capture leaves an already-PAID
+		// order untouched, for a product order and a completed-and-paid service order alike.
+		if err := inTx.MarkOrderPaid(ctx, payment.OrderID); err != nil {
+			return fmt.Errorf("marking order paid: %w", err)
+		}
 		return nil
 	})
 }
@@ -512,4 +543,59 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 // fits inside the UPI `tr` length limit (2 + 32 hex = 34 chars).
 func paymentReference(bookingID uuid.UUID) string {
 	return "SC" + strings.ReplaceAll(bookingID.String(), "-", "")
+}
+
+// orderPaymentReference is paymentReference's product-order counterpart — same shape, same
+// length, a different prefix only so a reference in a log line reads as which kind of purchase
+// it is. Idempotency and uniqueness reason identically: deterministic from the order id.
+func orderPaymentReference(orderID uuid.UUID) string {
+	return "SP" + strings.ReplaceAll(orderID.String(), "-", "")
+}
+
+// ProductPayment is a UPI collection for a PRODUCT order — Collection's counterpart for a
+// purchase with no booking and no assigned technician to authorize a second party against.
+type ProductPayment struct {
+	Reference      string
+	Amount         money.Money
+	Status         PaymentStatus
+	OrderID        uuid.UUID
+	CustomerID     uuid.UUID
+	PaymentLinkURL string
+}
+
+// OpenProductOrderPayment opens (or returns the existing) UPI collection for a product order —
+// slice C2's checkout, the product-order counterpart of RecordCompletion's UPI branch. Idempotent
+// under payments_order_id_unique_idx: a checkout retry for the same order returns the same
+// collection rather than opening a second one.
+func (service *Service) OpenProductOrderPayment(ctx context.Context, orderID uuid.UUID, amount money.Money, customerID uuid.UUID) (ProductPayment, error) {
+	row, err := sqlcgen.New(service.pool).UpsertOrderPayment(ctx, sqlcgen.UpsertOrderPaymentParams{
+		OrderID:     orderID,
+		AmountPaise: amount,
+		Reference:   orderPaymentReference(orderID),
+	})
+	if err != nil {
+		return ProductPayment{}, fmt.Errorf("opening product order payment: %w", err)
+	}
+	return ProductPayment{
+		Reference: row.Reference, Amount: row.AmountPaise, Status: PaymentStatus(row.Status),
+		OrderID: orderID, CustomerID: customerID,
+	}, nil
+}
+
+// ProductPaymentForOrder returns the collection opened for a product order, for its owning
+// customer to fetch the payment link/status. ErrPaymentNotFound if no collection was ever opened
+// for it (or the order names a service order instead — GetPaymentByOrder only ever matches a
+// booking-less collection).
+func (service *Service) ProductPaymentForOrder(ctx context.Context, orderID uuid.UUID) (ProductPayment, error) {
+	row, err := sqlcgen.New(service.pool).GetPaymentByOrder(ctx, orderID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ProductPayment{}, ErrPaymentNotFound
+	}
+	if err != nil {
+		return ProductPayment{}, fmt.Errorf("reading product order payment: %w", err)
+	}
+	return ProductPayment{
+		Reference: row.Reference, Amount: row.AmountPaise, Status: PaymentStatus(row.Status),
+		OrderID: row.OrderID, CustomerID: row.CustomerID, PaymentLinkURL: row.PaymentLinkUrl,
+	}, nil
 }

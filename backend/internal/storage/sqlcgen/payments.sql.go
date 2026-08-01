@@ -13,6 +13,19 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 )
 
+const getOrderCustomer = `-- name: GetOrderCustomer :one
+SELECT customer_id FROM orders WHERE id = $1
+`
+
+// The paying customer for a payment whose collection has no booking (a product order) — the
+// REVENUE ledger entry needs a customer id, and orders.customer_id has carried it since 00006.
+func (q *Queries) GetOrderCustomer(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getOrderCustomer, id)
+	var customer_id uuid.UUID
+	err := row.Scan(&customer_id)
+	return customer_id, err
+}
+
 const getPaymentByBooking = `-- name: GetPaymentByBooking :one
 SELECT
   p.id, p.booking_id, p.order_id, p.amount_paise, p.reference, p.status,
@@ -25,7 +38,7 @@ WHERE p.booking_id = $1
 
 type GetPaymentByBookingRow struct {
 	ID             uuid.UUID
-	BookingID      uuid.UUID
+	BookingID      *uuid.UUID
 	OrderID        uuid.UUID
 	AmountPaise    money.Money
 	Reference      string
@@ -40,7 +53,7 @@ type GetPaymentByBookingRow struct {
 
 // The collection for a booking, joined to the booking's parties so the caller can authorize a
 // read (the owning customer or the assigned technician may see the QR).
-func (q *Queries) GetPaymentByBooking(ctx context.Context, bookingID uuid.UUID) (GetPaymentByBookingRow, error) {
+func (q *Queries) GetPaymentByBooking(ctx context.Context, bookingID *uuid.UUID) (GetPaymentByBookingRow, error) {
 	row := q.db.QueryRow(ctx, getPaymentByBooking, bookingID)
 	var i GetPaymentByBookingRow
 	err := row.Scan(
@@ -60,6 +73,52 @@ func (q *Queries) GetPaymentByBooking(ctx context.Context, bookingID uuid.UUID) 
 	return i, err
 }
 
+const getPaymentByOrder = `-- name: GetPaymentByOrder :one
+SELECT
+  p.id, p.booking_id, p.order_id, p.amount_paise, p.reference, p.status,
+  p.provider_ref, p.payment_link_url, p.created_at, p.captured_at,
+  o.customer_id
+FROM payments p
+JOIN orders o ON o.id = p.order_id
+WHERE p.order_id = $1 AND p.booking_id IS NULL
+`
+
+type GetPaymentByOrderRow struct {
+	ID             uuid.UUID
+	BookingID      *uuid.UUID
+	OrderID        uuid.UUID
+	AmountPaise    money.Money
+	Reference      string
+	Status         string
+	ProviderRef    *string
+	PaymentLinkUrl string
+	CreatedAt      pgtype.Timestamptz
+	CapturedAt     pgtype.Timestamptz
+	CustomerID     uuid.UUID
+}
+
+// The collection for a PRODUCT order (booking_id IS NULL), joined to the order's own customer so
+// the caller can authorize a read to the order's owner — the product-order equivalent of
+// GetPaymentByBooking above.
+func (q *Queries) GetPaymentByOrder(ctx context.Context, orderID uuid.UUID) (GetPaymentByOrderRow, error) {
+	row := q.db.QueryRow(ctx, getPaymentByOrder, orderID)
+	var i GetPaymentByOrderRow
+	err := row.Scan(
+		&i.ID,
+		&i.BookingID,
+		&i.OrderID,
+		&i.AmountPaise,
+		&i.Reference,
+		&i.Status,
+		&i.ProviderRef,
+		&i.PaymentLinkUrl,
+		&i.CreatedAt,
+		&i.CapturedAt,
+		&i.CustomerID,
+	)
+	return i, err
+}
+
 const getPaymentByReference = `-- name: GetPaymentByReference :one
 SELECT id, booking_id, order_id, amount_paise, reference, status, provider_ref, created_at, captured_at
 FROM payments
@@ -68,7 +127,7 @@ WHERE reference = $1
 
 type GetPaymentByReferenceRow struct {
 	ID          uuid.UUID
-	BookingID   uuid.UUID
+	BookingID   *uuid.UUID
 	OrderID     uuid.UUID
 	AmountPaise money.Money
 	Reference   string
@@ -96,7 +155,7 @@ func (q *Queries) GetPaymentByReference(ctx context.Context, reference string) (
 }
 
 const listPendingPayments = `-- name: ListPendingPayments :many
-SELECT reference, booking_id, amount_paise, status, created_at
+SELECT reference, booking_id, order_id, amount_paise, status, created_at
 FROM payments
 WHERE status = 'PENDING'
 ORDER BY created_at
@@ -104,7 +163,8 @@ ORDER BY created_at
 
 type ListPendingPaymentsRow struct {
 	Reference   string
-	BookingID   uuid.UUID
+	BookingID   *uuid.UUID
+	OrderID     uuid.UUID
 	AmountPaise money.Money
 	Status      string
 	CreatedAt   pgtype.Timestamptz
@@ -112,6 +172,8 @@ type ListPendingPaymentsRow struct {
 
 // Every UPI collection still awaiting capture, oldest first — the ops payments queue. In production
 // the PSP webhook captures these; the console lets an admin confirm one by hand in P1.
+// booking_id is NULL for a product order's collection (00032_product_orders.sql); order_id is
+// always present, either way, so the caller can tell the two apart.
 func (q *Queries) ListPendingPayments(ctx context.Context) ([]ListPendingPaymentsRow, error) {
 	rows, err := q.db.Query(ctx, listPendingPayments)
 	if err != nil {
@@ -124,6 +186,7 @@ func (q *Queries) ListPendingPayments(ctx context.Context) ([]ListPendingPayment
 		if err := rows.Scan(
 			&i.Reference,
 			&i.BookingID,
+			&i.OrderID,
 			&i.AmountPaise,
 			&i.Status,
 			&i.CreatedAt,
@@ -171,15 +234,61 @@ func (q *Queries) SetPaymentLink(ctx context.Context, arg SetPaymentLinkParams) 
 	return err
 }
 
+const upsertOrderPayment = `-- name: UpsertOrderPayment :one
+INSERT INTO payments (booking_id, order_id, amount_paise, reference)
+VALUES (NULL, $1, $2, $3)
+ON CONFLICT (order_id) WHERE booking_id IS NULL DO UPDATE SET amount_paise = payments.amount_paise
+RETURNING id, booking_id, order_id, amount_paise, reference, status, provider_ref, created_at, captured_at
+`
+
+type UpsertOrderPaymentParams struct {
+	OrderID     uuid.UUID
+	AmountPaise money.Money
+	Reference   string
+}
+
+type UpsertOrderPaymentRow struct {
+	ID          uuid.UUID
+	BookingID   *uuid.UUID
+	OrderID     uuid.UUID
+	AmountPaise money.Money
+	Reference   string
+	Status      string
+	ProviderRef *string
+	CreatedAt   pgtype.Timestamptz
+	CapturedAt  pgtype.Timestamptz
+}
+
+// Open (or return the existing) UPI collection for a PRODUCT order — booking_id is explicitly
+// NULL, and the ON CONFLICT target is payments_order_id_unique_idx (the partial unique index
+// that makes this idempotent for booking-less collections, mirroring UpsertPendingPayment's own
+// booking_id-keyed idempotency above).
+func (q *Queries) UpsertOrderPayment(ctx context.Context, arg UpsertOrderPaymentParams) (UpsertOrderPaymentRow, error) {
+	row := q.db.QueryRow(ctx, upsertOrderPayment, arg.OrderID, arg.AmountPaise, arg.Reference)
+	var i UpsertOrderPaymentRow
+	err := row.Scan(
+		&i.ID,
+		&i.BookingID,
+		&i.OrderID,
+		&i.AmountPaise,
+		&i.Reference,
+		&i.Status,
+		&i.ProviderRef,
+		&i.CreatedAt,
+		&i.CapturedAt,
+	)
+	return i, err
+}
+
 const upsertPendingPayment = `-- name: UpsertPendingPayment :one
 INSERT INTO payments (booking_id, order_id, amount_paise, reference)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (booking_id) DO UPDATE SET amount_paise = payments.amount_paise
+ON CONFLICT (booking_id) WHERE booking_id IS NOT NULL DO UPDATE SET amount_paise = payments.amount_paise
 RETURNING id, booking_id, order_id, amount_paise, reference, status, provider_ref, created_at, captured_at
 `
 
 type UpsertPendingPaymentParams struct {
-	BookingID   uuid.UUID
+	BookingID   *uuid.UUID
 	OrderID     uuid.UUID
 	AmountPaise money.Money
 	Reference   string
@@ -187,7 +296,7 @@ type UpsertPendingPaymentParams struct {
 
 type UpsertPendingPaymentRow struct {
 	ID          uuid.UUID
-	BookingID   uuid.UUID
+	BookingID   *uuid.UUID
 	OrderID     uuid.UUID
 	AmountPaise money.Money
 	Reference   string
@@ -198,8 +307,11 @@ type UpsertPendingPaymentRow struct {
 }
 
 // Create the UPI collection for a booking, or return the existing one. The ON CONFLICT no-op
-// update (booking_id is UNIQUE) makes this idempotent: a redelivered booking.completed event
-// does not create a second collection, and RETURNING still yields the row either way.
+// update (payments_booking_id_unique_idx, the partial unique index that replaced booking_id's
+// plain UNIQUE in 00032_product_orders.sql — booking_id is NOT NULL on every row this query
+// writes, so the predicate always matches) makes this idempotent: a redelivered
+// booking.completed event does not create a second collection, and RETURNING still yields the
+// row either way.
 func (q *Queries) UpsertPendingPayment(ctx context.Context, arg UpsertPendingPaymentParams) (UpsertPendingPaymentRow, error) {
 	row := q.db.QueryRow(ctx, upsertPendingPayment,
 		arg.BookingID,

@@ -1122,6 +1122,15 @@ export type CategoryResponse = {
     sort_order?: number;
 };
 
+export type CheckoutLineRequest = {
+    product_id?: string;
+    quantity?: number;
+};
+
+export type CheckoutRequest = {
+    lines?: Array<CheckoutLineRequest> | null;
+};
+
 /**
  * A wall-clock time of day, HH:mm in IST. Quiet hours and the digest are not tied to a date, so they are not instants.
  */
@@ -1745,6 +1754,28 @@ export type OpsCustomerSubscription = {
     version?: number;
 };
 
+export type OrderLineResponse = {
+    line_total_paise?: number;
+    product_model_id?: string;
+    quantity?: number;
+    unit_price_paise?: number;
+};
+
+export type OrderPaymentResponse = {
+    amount?: string;
+    payment_link?: string;
+    reference?: string;
+    status?: string;
+};
+
+export type OrderResponse = {
+    id?: string;
+    lines?: Array<OrderLineResponse> | null;
+    payment?: OrderPaymentResponse;
+    status?: string;
+    total_paise?: number;
+};
+
 export type OtpChallenge = {
     attemptsRemaining: number;
     challengeId: string;
@@ -1839,6 +1870,7 @@ export type PendingPaymentResponse = {
     amount?: string;
     booking_id?: string;
     created_at?: string;
+    order_id?: string;
     reference?: string;
     status?: string;
 };
@@ -6390,6 +6422,61 @@ export type OpsReplyToTicketResponses = {
 };
 
 export type OpsReplyToTicketResponse = OpsReplyToTicketResponses[keyof OpsReplyToTicketResponses];
+
+export type CheckoutData = {
+    body: CheckoutRequest;
+    path?: never;
+    query?: never;
+    url: '/orders/checkout';
+};
+
+export type CheckoutErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type CheckoutError = CheckoutErrors[keyof CheckoutErrors];
+
+export type CheckoutResponses = {
+    /**
+     * Created
+     */
+    201: OrderResponse;
+};
+
+export type CheckoutResponse = CheckoutResponses[keyof CheckoutResponses];
+
+export type GetOrderData = {
+    body?: never;
+    path: {
+        /**
+         * Order id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/orders/{id}';
+};
+
+export type GetOrderErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetOrderError = GetOrderErrors[keyof GetOrderErrors];
+
+export type GetOrderResponses = {
+    /**
+     * OK
+     */
+    200: OrderResponse;
+};
+
+export type GetOrderResponse = GetOrderResponses[keyof GetOrderResponses];
 
 export type CapturePaymentData = {
     body?: CaptureRequest;

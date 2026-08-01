@@ -43,6 +43,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/notifications"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/outbox"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
@@ -267,6 +268,10 @@ func run() error {
 	}
 
 	catalogService := catalog.New(pool)
+	// orderService owns slice C2's seam (see internal/order's CLAUDE.md): checkout writes a
+	// PRODUCT order and its items, priced from catalogService at the moment of checkout —
+	// booking.Create keeps writing SERVICE orders exactly as before, unaffected.
+	orderService := order.NewService(pool, catalogService)
 	serviceAreaService := serviceability.NewService(pool)
 	addressService := address.New(pool)
 	razorpayClient := razorpay.New(settings.RazorpayKeyID, settings.RazorpayKeySecret, settings.RazorpayWebhookSecret)
@@ -285,6 +290,7 @@ func run() error {
 		ledgerService:       ledgerService,
 		identityService:     identityService,
 		catalogService:      catalogService,
+		orderService:        orderService,
 		serviceAreaService:  serviceAreaService,
 		addressService:      addressService,
 		opsService:          opsService,
@@ -369,6 +375,7 @@ type routerDependencies struct {
 	ledgerService       *ledger.Service
 	identityService     *identity.Service
 	catalogService      *catalog.Catalog
+	orderService        *order.Service
 	serviceAreaService  *serviceability.Service
 	addressService      *address.Service
 	opsService          *ops.Service
@@ -402,6 +409,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 	httpapi.RegisterAll(humaAPI, httpapi.Dependencies{
 		Identity:      dependencies.identityService,
 		Catalog:       dependencies.catalogService,
+		Order:         dependencies.orderService,
 		ServiceAreas:  dependencies.serviceAreaService,
 		Address:       dependencies.addressService,
 		Ops:           dependencies.opsService,

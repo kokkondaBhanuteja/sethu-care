@@ -2391,6 +2391,26 @@ components:
           format: int32
           type: integer
       type: object
+    CheckoutLineRequest:
+      additionalProperties: false
+      properties:
+        product_id:
+          format: uuid
+          type: string
+        quantity:
+          format: int32
+          type: integer
+      type: object
+    CheckoutRequest:
+      additionalProperties: false
+      properties:
+        lines:
+          items:
+            $ref: "#/components/schemas/CheckoutLineRequest"
+          type:
+            - array
+            - "null"
+      type: object
     ClockTime:
       description: A wall-clock time of day, HH:mm in IST. Quiet hours and the digest are not tied to a date, so they are not instants.
       pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -3703,6 +3723,52 @@ components:
         - hasSubscription
         - isCurrentlyActive
       type: object
+    OrderLineResponse:
+      additionalProperties: false
+      properties:
+        line_total_paise:
+          format: int64
+          type: integer
+        product_model_id:
+          type: string
+        quantity:
+          format: int32
+          type: integer
+        unit_price_paise:
+          format: int64
+          type: integer
+      type: object
+    OrderPaymentResponse:
+      additionalProperties: false
+      properties:
+        amount:
+          type: string
+        payment_link:
+          type: string
+        reference:
+          type: string
+        status:
+          type: string
+      type: object
+    OrderResponse:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/OrderLineResponse"
+          type:
+            - array
+            - "null"
+        payment:
+          $ref: "#/components/schemas/OrderPaymentResponse"
+        status:
+          type: string
+        total_paise:
+          format: int64
+          type: integer
+      type: object
     OtpChallenge:
       additionalProperties: false
       properties:
@@ -3912,6 +3978,8 @@ components:
         booking_id:
           type: string
         created_at:
+          type: string
+        order_id:
           type: string
         reference:
           type: string
@@ -9885,6 +9953,63 @@ paths:
       summary: Reply to a ticket (v1.1)
       tags:
         - Ops Tickets
+  /orders/checkout:
+    post:
+      operationId: checkout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Buy the cart's contents
+      tags:
+        - Orders
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - description: Order id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Order id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Get a product order and its payment status
+      tags:
+        - Orders
   /payments/{reference}/capture:
     post:
       operationId: capturePayment

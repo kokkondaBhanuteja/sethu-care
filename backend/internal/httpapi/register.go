@@ -18,6 +18,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/media"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
@@ -35,6 +36,7 @@ import (
 type Dependencies struct {
 	Identity     *identity.Service
 	Catalog      *catalog.Catalog
+	Order        *order.Service
 	ServiceAreas *serviceability.Service
 	Address      *address.Service
 	Ops          *ops.Service
@@ -77,6 +79,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewCatalogHandler(deps.Catalog, deps.Logger).RegisterHuma(api)
 	NewProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewAdminProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
+	NewOrderHandler(deps.Order, deps.Ledger, deps.Razorpay, deps.UPIVPA, deps.UPIPayee, deps.Logger).RegisterHuma(api)
 	NewServiceabilityHandler(deps.ServiceAreas, deps.Logger).RegisterHuma(api)
 	NewAddressHandler(deps.Address, deps.Logger).RegisterHuma(api)
 	NewOpsHandler(deps.Ops, deps.Logger).RegisterHuma(api)

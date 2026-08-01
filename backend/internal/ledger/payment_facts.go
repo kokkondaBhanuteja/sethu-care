@@ -38,7 +38,7 @@ type PaymentFacts struct {
 func (service *Service) PaymentFactsForBooking(ctx context.Context, bookingID, orderID uuid.UUID) (PaymentFacts, error) {
 	queries := sqlcgen.New(service.pool)
 
-	collection, collectionErr := queries.GetPaymentByBooking(ctx, bookingID)
+	collection, collectionErr := queries.GetPaymentByBooking(ctx, &bookingID)
 	if collectionErr != nil && !errors.Is(collectionErr, pgx.ErrNoRows) {
 		return PaymentFacts{}, fmt.Errorf("reading collection for booking: %w", collectionErr)
 	}

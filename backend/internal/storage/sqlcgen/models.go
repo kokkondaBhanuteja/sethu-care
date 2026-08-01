@@ -293,6 +293,19 @@ type Order struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	Version    int64
+	Kind       string
+}
+
+type OrderItem struct {
+	ID             uuid.UUID
+	OrderID        uuid.UUID
+	ProductModelID uuid.UUID
+	ProductUnitID  *uuid.UUID
+	Quantity       int32
+	UnitPricePaise money.Money
+	LineTotalPaise money.Money
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
 }
 
 type OtpChallenge struct {
@@ -325,7 +338,7 @@ type Outbox struct {
 
 type Payment struct {
 	ID             uuid.UUID
-	BookingID      uuid.UUID
+	BookingID      *uuid.UUID
 	OrderID        uuid.UUID
 	AmountPaise    money.Money
 	Reference      string

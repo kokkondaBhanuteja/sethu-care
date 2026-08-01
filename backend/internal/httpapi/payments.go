@@ -55,7 +55,11 @@ func (handler *PaymentHandler) RegisterHuma(api huma.API) {
 
 type pendingPaymentResponse struct {
 	Reference string `json:"reference"`
-	BookingID string `json:"booking_id"`
+	// BookingID is "" for a product order's collection (00032_product_orders.sql) — a product
+	// order has no booking at all. OrderID is always present, either kind of purchase, so the
+	// admin console can tell the two apart without a second lookup.
+	BookingID string `json:"booking_id,omitempty"`
+	OrderID   string `json:"order_id"`
 	Amount    string `json:"amount"`
 	Status    string `json:"status"`
 	CreatedAt string `json:"created_at"`
@@ -75,9 +79,14 @@ func (handler *PaymentHandler) pending(ctx context.Context, _ *struct{}) (*pendi
 	out := &pendingPaymentsOutput{}
 	out.Body.Payments = make([]pendingPaymentResponse, len(payments))
 	for index, payment := range payments {
+		bookingID := ""
+		if payment.BookingID != nil {
+			bookingID = payment.BookingID.String()
+		}
 		out.Body.Payments[index] = pendingPaymentResponse{
 			Reference: payment.Reference,
-			BookingID: payment.BookingID.String(),
+			BookingID: bookingID,
+			OrderID:   payment.OrderID.String(),
 			Amount:    payment.AmountPaise.Rupees(),
 			Status:    payment.Status.String(),
 			CreatedAt: payment.CreatedAt.Format(time.RFC3339),

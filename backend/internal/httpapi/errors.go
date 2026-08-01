@@ -13,6 +13,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ops"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
@@ -104,7 +105,9 @@ func classify(err error) (int, string) {
 		errors.Is(err, verification.ErrBookingNotFound),
 		errors.Is(err, alert.ErrAlertNotFound),
 		errors.Is(err, audit.ErrEntryNotFound),
-		errors.Is(err, catalog.ErrProductModelNotFound):
+		errors.Is(err, catalog.ErrProductModelNotFound),
+		errors.Is(err, order.ErrProductNotFound),
+		errors.Is(err, order.ErrOrderNotFound):
 		return http.StatusNotFound, err.Error()
 
 	case errors.Is(err, catalog.ErrProductModelDuplicate),
@@ -117,6 +120,12 @@ func classify(err error) (int, string) {
 		// Well-formed request the domain refuses: the product_models_sellable_requires_image
 		// trigger (00031_product_catalogue_and_images.sql) is the actual enforcement point;
 		// this is its status-code mapping.
+		return http.StatusUnprocessableEntity, err.Error()
+
+	case errors.Is(err, order.ErrInsufficientStock):
+		// Well-formed and nothing wrong with the request — stock ran out between browsing and
+		// checkout (order.ErrInsufficientStock's own doc explains why this is a CHECK, not a
+		// reservation, and is an acknowledged race rather than a bug).
 		return http.StatusUnprocessableEntity, err.Error()
 
 	case errors.Is(err, address.ErrInvalidCoordinates),
@@ -159,6 +168,8 @@ func classify(err error) (int, string) {
 
 	case errors.Is(err, booking.ErrInvalidQuantity),
 		errors.Is(err, push.ErrInvalidPlatform),
+		errors.Is(err, order.ErrInvalidQuantity),
+		errors.Is(err, order.ErrEmptyCart),
 		errors.As(err, &badReq):
 		return http.StatusBadRequest, err.Error()
 
