@@ -11,9 +11,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "generate:css": "node --experimental-strip-types src/generate-css.ts",
-    "check:css": "node --experimental-strip-types src/generate-css.ts && git diff --exit-code ../ui-web/src/styles/tokens.css"
+    "check:css": "node --experimental-strip-types src/generate-css.ts && git diff --exit-code ../ui-web/src/styles/tokens.css",
+    "generate:tailwind-preset": "node --experimental-strip-types src/generate-tailwind-preset.ts",
+    "check:tailwind-preset": "node --experimental-strip-types src/generate-tailwind-preset.ts && git diff --exit-code tailwind-preset.js",
+    "generate": "pnpm run generate:css && pnpm run generate:tailwind-preset",
+    "check:generated": "pnpm run check:css && pnpm run check:tailwind-preset"
   },
   "devDependencies": {
+    "prettier": "^3.9.5",
     "typescript": "^5.9.3"
   },
   "type": "module"

@@ -1,7 +1,10 @@
 // Primitive tokens — the raw "Blue Harbour" values: a solid blue primary + teal accent on white
 // surfaces with near-black text, tuned for WCAG AA contrast at all ages. No gradients. These carry
-// NO meaning on their own; the semantic layer (semantic.ts) assigns them roles. Keep these in sync
-// with tailwind-preset.js (the same values, as utility classes).
+// NO meaning on their own; the semantic layer (semantic.ts) assigns them roles. THIS FILE IS THE
+// SINGLE SOURCE OF TRUTH: tailwind-preset.js and ui-web's tokens.css are both GENERATED from these
+// values (`pnpm --filter @sethu/tokens run generate` — see generate-css.ts and
+// generate-tailwind-preset.ts). Change a value here, regenerate, and every downstream surface —
+// CSS variables, Tailwind utilities, both semantic themes — updates with no other file edited.
 
 /** Material-3-style colour ramp. Names are the M3 roles (surface tiers, on-* pairs, fixed). */
 export const color = {
@@ -58,6 +61,16 @@ export const color = {
 
   outline: "#94a3b8",
   outlineVariant: "#e2e8f0",
+
+  // Status extensions — the M3 ramp above has no dedicated "warning" role, and the dark theme's
+  // status/surface tones don't line up with any existing Fixed/FixedDim value, so these are added
+  // here rather than left as hex literals in semantic.ts (which must only alias primitives).
+  warning: "#b45309",
+  warningFixedDim: "#fbbf24",
+  successFixedDim: "#4ade80",
+  errorFixedDim: "#f87171",
+  inverseSurfaceElevated: "#334155",
+  inverseSurfaceSunken: "#020617",
 } as const;
 
 /** 8px grid. `base` is the unit; the named steps match the design's spacing scale. */

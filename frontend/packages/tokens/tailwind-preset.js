@@ -1,7 +1,9 @@
-// Tailwind / NativeWind preset — the "Indigo Velvet" tokens as utility classes, lifted from the
-// Stitch screen configs so class names (`bg-primary`, `text-on-surface`, `rounded-card`,
-// `px-mobile-margin`, `text-body-md`) match the mockups exactly. Shared by both RN apps (NativeWind)
-// and the admin web (Tailwind). Values mirror packages/tokens/src/primitives.ts — keep them in sync.
+// Tailwind / NativeWind preset — GENERATED from @sethu/tokens (src/primitives.ts). DO NOT EDIT.
+// Regenerate: pnpm --filter @sethu/tokens run generate:tailwind-preset
+// Shared by both RN apps (NativeWind) and web (Tailwind) consumers that take a JS preset rather
+// than the generated CSS `@theme` (see generate-css.ts). Class names (`bg-primary`,
+// `text-on-surface`, `rounded-card`, `px-mobile-margin`, `text-body-md`) mirror the primitive
+// token names. Changing a value here means editing primitives.ts and regenerating — never this file.
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
@@ -9,8 +11,6 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // "Blue Harbour" — solid blue primary + teal accent on white, near-black text. No gradients.
-        // WCAG AA at all sizes: dark text ~15:1, blue/teal action colours 4.5–6:1 with white.
         primary: "#1d4ed8",
         "on-primary": "#ffffff",
         "primary-container": "#dbeafe",
@@ -58,6 +58,12 @@ module.exports = {
         "inverse-on-surface": "#f1f5f9",
         outline: "#94a3b8",
         "outline-variant": "#e2e8f0",
+        warning: "#b45309",
+        "warning-fixed-dim": "#fbbf24",
+        "success-fixed-dim": "#4ade80",
+        "error-fixed-dim": "#f87171",
+        "inverse-surface-elevated": "#334155",
+        "inverse-surface-sunken": "#020617",
       },
       borderRadius: {
         none: "0px",
@@ -81,7 +87,6 @@ module.exports = {
         "container-max": "1280px",
       },
       fontFamily: {
-        // Inter, per weight (each weight is its own RN family). Loaded via @expo-google-fonts/inter.
         display: ["Inter_800ExtraBold"],
         heading: ["Inter_700Bold"],
         semibold: ["Inter_600SemiBold"],
