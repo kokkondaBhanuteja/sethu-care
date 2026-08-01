@@ -308,6 +308,13 @@ type OrderItem struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type OrderItemUnit struct {
+	ID            uuid.UUID
+	OrderItemID   uuid.UUID
+	ProductUnitID uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
 type OtpChallenge struct {
 	ID          uuid.UUID
 	Purpose     string

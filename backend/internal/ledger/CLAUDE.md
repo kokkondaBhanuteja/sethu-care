@@ -30,12 +30,26 @@ Owns the money (ROADMAP §6): revenue, cash custody/deposit, goodwill credits, a
 - Reads: `Reconciliation`, `PositionForTechnician`, `PendingPayments`, `CollectionForBooking`; `DepositHistoryForTechnician` — the technician's own clearing log (ten most recent `CASH_DEPOSIT` rows, newest first: booking, amount, timestamp, `ReceivedByName`) so `/me/cash`'s outstanding figure is auditable, not merely asserted. `CashDeposit.ReceivedByName` comes from `ListTechnicianDeposits`'s LEFT JOIN on the actor; empty string for a NULL actor — never substitute "system" or "admin". `SetPaymentLink` persists the hosted link; `PaymentFactsForBooking` (`payment_facts.go`) — the admin console's payment panel: REVENUE row → paid (method/amount/time), else CASH_CUSTODY → cash paid at collection, else a pending collection (never reported as done), else not found. `PendingPayment.BookingID` is now `*uuid.UUID` (nil for a product order's collection — `PendingPayment.OrderID` is always present either way, so the ops queue can tell the two apart without a second lookup).
 - **Product orders (slice C2)** — `OpenProductOrderPayment(ctx, orderID, amount, customerID)` opens (or idempotently returns) a UPI collection for a PRODUCT order, the booking-less counterpart of `RecordCompletion`'s own UPI branch; `ProductPaymentForOrder(ctx, orderID)` reads it back. Both return `ProductPayment` (`Collection`'s counterpart with no `BookingID`/`TechnicianID` — a product order has neither), keeping `Collection` itself, and every existing caller of `CollectionForBooking`, completely unchanged. `internal/httpapi`'s `OrderHandler` (not this package) is what opens the Razorpay link and calls `SetPaymentLink` — the identical shape `PaymentHandler` already uses for a booking's collection.
 - **Admin refunds** (`adminrefund.go`, driven by `internal/rescue`): `RecordAdminCredit` — one CREDIT_ISSUED against the booking's order (caller-minted `CreditID`), its audit trail entry and — for the refund screen — its idempotent-replay record in ONE transaction; `ReverseLatestCreditForBooking` — the undo-cancel's offsetting `CREDIT_REDEEMED` with `reverses_entry_id` (reversed=false when nothing stands, not an error); `CreditPositionForOrder` — issued/redeemed/outstanding.
+- **Fulfilment trigger + out-of-stock refund (slice C3 — `service.go`)**: `CaptureUPIPayment`,
+  immediately after `MarkOrderPaid`, writes an `order.paid` (`internal/topics`) outbox event in
+  the SAME transaction WHEN `payment.BookingID == nil` — the existing "this is a product order's
+  collection" signal this function already reads for the REVENUE row's customer id, reused rather
+  than importing `internal/order`/`internal/catalog` to decide how a product gets fulfilled
+  (ledger must not know that). `internal/app`'s consumer claims the order's units
+  (`catalog.ClaimUnits`) or, on `catalog.ErrOutOfStock`, calls `RecordOutOfStockRefund(ctx,
+  orderID, customerID, amount)`: one CREDIT_ISSUED (idempotent via the SAME `CreditExistsForOrder`
+  guard `IssueFailureCredit` uses) plus `MarkOrderRefunded` (`orders.status: PAID → REFUNDED`,
+  guarded the same idempotent way `MarkOrderPaid` is), in one transaction. **This is NOT an
+  automated Razorpay refund** — `internal/razorpay` exposes only `CreatePaymentLink`/
+  `VerifyWebhook`, no refund call (see that package's own CLAUDE.md) — it only makes the money
+  visible and the order state ops can act on; a human must still process the actual refund from
+  the Razorpay dashboard against the order's payment reference.
 
 ## Owns
 `ledger_entries`, `payments`, and the read view `technician_cash_position`.
 
 ## Allowed Dependencies
-`booking` (billing consumes booking types — a documented, deliberate compile-time coupling), `audit` (the accountability trail for admin-decided money — refunds and `DepositOnBehalf` both write it in the same transaction as the ledger row), `money`, `storage` (+`sqlcgen`), stdlib, `pgx`, `google/uuid`. Reads `orders.customer_id` directly via `sqlcgen` for a product order's collection — no import of `internal/order` needed for that (a raw query is enough; nothing here needs `order.Service`'s domain types).
+`booking` (billing consumes booking types — a documented, deliberate compile-time coupling), `audit` (the accountability trail for admin-decided money — refunds and `DepositOnBehalf` both write it in the same transaction as the ledger row), `money`, `storage` (+`sqlcgen`), `topics` (a pure leaf — `order.paid`'s outbox insert), stdlib, `pgx`, `google/uuid`. Reads `orders.customer_id` directly via `sqlcgen` for a product order's collection — no import of `internal/order` needed for that (a raw query is enough; nothing here needs `order.Service`'s domain types), and the same reasoning covers `MarkOrderRefunded` (slice C3).
 
 ## Forbidden Dependencies
 `httpapi`/`huma`/`config` (never). It is a consumer, so nothing imports it back into a core.

@@ -28,6 +28,22 @@ const (
 
 	// Reviews (published by internal/reviews on submit).
 	ReviewSubmitted EventName = "review.submitted"
+
+	// The appliance store, slice C3 (docs/superpowers/specs/2026-08-01-appliance-store-design.md).
+	//
+	// OrderPaid is published by internal/ledger.CaptureUPIPayment, in the SAME transaction as
+	// marking a PRODUCT order PAID — the durable, at-least-once trigger for fulfilment, decoupled
+	// from ledger ever needing to know how a product order gets fulfilled. Consumed by
+	// internal/app, which claims the order's units (internal/catalog.ClaimUnits) or, if stock ran
+	// out between checkout and payment, records the out-of-stock refund
+	// (internal/ledger.RecordOutOfStockRefund).
+	OrderPaid EventName = "order.paid"
+	// ApplianceSold is ROADMAP.md:310's event, published by internal/catalog.ClaimUnits — one
+	// event per claimed product_unit, in the SAME transaction as stamping its owner/sold_at/
+	// warranty_expires_at. Consumed by internal/app to auto-create the delivery-and-installation
+	// booking (MANUAL assignment — see internal/dispatch's ListSearchingBookingsForDispatch for
+	// why that stays true even once the booking is CONFIRMED and searching).
+	ApplianceSold EventName = "appliance.sold"
 )
 
 // All lists every registered event name, in publish order. Useful for tests that assert the
@@ -38,6 +54,7 @@ func All() []EventName {
 		TechnicianArrived, BookingStarted, BookingAwaitingCompletion, BookingCompleted,
 		BookingEscalated, BookingFailed, BookingCancelled, BookingRescheduled,
 		ReviewSubmitted,
+		OrderPaid, ApplianceSold,
 	}
 }
 

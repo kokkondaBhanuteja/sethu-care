@@ -177,3 +177,20 @@ func (q *Queries) MarkOrderPaid(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markOrderPaid, id)
 	return err
 }
+
+const markOrderRefunded = `-- name: MarkOrderRefunded :exec
+UPDATE orders
+   SET status = 'REFUNDED', updated_at = now()
+ WHERE id = $1 AND status = 'PAID'
+`
+
+// Slice C3's stock-ran-out path (internal/ledger.RecordOutOfStockRefund): the customer paid for
+// a unit that no longer exists between checkout and payment capture. `WHERE status = 'PAID'`
+// guards this from ever firing on anything but the exact order that just captured — it cannot
+// regress a CANCELLED order or double-apply to one already REFUNDED. This is NOT a real Razorpay
+// refund (internal/razorpay has no refund call, see that package's own CLAUDE.md) — it only puts
+// the order in a state ops can see and must act on by hand; see RecordOutOfStockRefund's doc.
+func (q *Queries) MarkOrderRefunded(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markOrderRefunded, id)
+	return err
+}

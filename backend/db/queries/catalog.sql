@@ -53,3 +53,16 @@ SELECT id, prompt, kind, options, is_required, sort_order
   FROM question_defs
  WHERE service_id = $1
  ORDER BY sort_order;
+
+-- name: GetActiveVariantByServiceSlug :one
+-- Slice C3's delivery-and-install booking looks up its variant by the SEED's service slug
+-- (internal/app's appliance.sold consumer) rather than a hardcoded id, so it keeps resolving
+-- correctly if the seed is re-run with fresh ids. Picks the cheapest active variant when a
+-- service has more than one — "appliance-installation" (db/seed.sql) seeds exactly one
+-- ("Standard Installation"), so in practice this is simply that row.
+SELECT v.id, v.base_price_paise
+  FROM service_variants v
+  JOIN services s ON s.id = v.service_id
+ WHERE s.slug = @service_slug AND s.is_active AND v.is_active
+ ORDER BY v.base_price_paise
+ LIMIT 1;

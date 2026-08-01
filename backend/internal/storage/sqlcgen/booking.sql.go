@@ -618,9 +618,22 @@ func (q *Queries) ApplyBookingTransition(ctx context.Context, arg ApplyBookingTr
 	return result.RowsAffected(), nil
 }
 
+const bookingExistsForProductUnit = `-- name: BookingExistsForProductUnit :one
+SELECT EXISTS(SELECT 1 FROM bookings WHERE product_unit_id = $1)
+`
+
+// The appliance.sold consumer's idempotency check: a redelivered event must not create a SECOND
+// delivery-and-install booking for the same serial.
+func (q *Queries) BookingExistsForProductUnit(ctx context.Context, productUnitID *uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, bookingExistsForProductUnit, productUnitID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const createBooking = `-- name: CreateBooking :one
-INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, list_total_paise, duration_minutes)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO bookings (order_id, customer_id, address_id, product_unit_id, quoted_total_paise, list_total_paise, duration_minutes)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id, state, version
 `
 
@@ -628,6 +641,7 @@ type CreateBookingParams struct {
 	OrderID          uuid.UUID
 	CustomerID       uuid.UUID
 	AddressID        uuid.UUID
+	ProductUnitID    *uuid.UUID
 	QuotedTotalPaise money.Money
 	ListTotalPaise   money.Money
 	DurationMinutes  int32
@@ -646,11 +660,17 @@ type CreateBookingRow struct {
 // pays. They are equal for a customer with no subscription (booking.Service.Create passes the
 // same value for both when no WithDiscountResolver discount applied) — the two columns diverge
 // ONLY for a discounted booking, which is what makes revenue reconcilable later.
+//
+// product_unit_id (nullable) is slice C3's warranty-chain close: set only for the
+// delivery-and-install booking internal/app's appliance.sold consumer auto-creates
+// (CreateInput.ProductUnitID), null for every booking a customer places themselves. A future
+// repair booking against the same serial can then be recognised as under warranty.
 func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (CreateBookingRow, error) {
 	row := q.db.QueryRow(ctx, createBooking,
 		arg.OrderID,
 		arg.CustomerID,
 		arg.AddressID,
+		arg.ProductUnitID,
 		arg.QuotedTotalPaise,
 		arg.ListTotalPaise,
 		arg.DurationMinutes,

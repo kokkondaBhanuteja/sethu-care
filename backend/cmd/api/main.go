@@ -187,6 +187,17 @@ func run() error {
 	}
 	notificationService := notifications.NewService(pool, notifications.NewLogSender(logger), logger, notificationOptions...)
 
+	// catalogService/orderService/addressService are constructed here — earlier than the rest of
+	// the router-only services below — because the appliance store's fulfilment consumers (slice
+	// C3, wired into ConsumerDeps just below) need them: claiming units (catalog), reading the
+	// paid order's lines (order), and finding the customer's delivery address (address).
+	catalogService := catalog.New(pool)
+	// orderService owns slice C2's seam (see internal/order's CLAUDE.md): checkout writes a
+	// PRODUCT order and its items, priced from catalogService at the moment of checkout —
+	// booking.Create keeps writing SERVICE orders exactly as before, unaffected.
+	orderService := order.NewService(pool, catalogService)
+	addressService := address.New(pool)
+
 	// The outbox consumers (auto-search, dual-OTP, billing, credits, notifications, ratings) are
 	// wired in one place — internal/app — so this composition root stays thin as they multiply.
 	dispatcher := outbox.NewDispatcher()
@@ -208,6 +219,14 @@ func run() error {
 		Logger:        logger,
 
 		Push: pushService,
+
+		// Slice C3 — fulfilment (see internal/app/consumers.go's order.paid/appliance.sold
+		// handlers): claiming units, resolving the delivery address, and auto-creating the
+		// delivery-and-install booking.
+		Catalog: catalogService,
+		Order:   orderService,
+		Address: addressService,
+		Booking: bookingService,
 	})
 	worker := outbox.NewWorker(pool, dispatcher, outbox.WithLogger(logger))
 
@@ -267,13 +286,7 @@ func run() error {
 		return fmt.Errorf("configuring jwt: %w", err)
 	}
 
-	catalogService := catalog.New(pool)
-	// orderService owns slice C2's seam (see internal/order's CLAUDE.md): checkout writes a
-	// PRODUCT order and its items, priced from catalogService at the moment of checkout —
-	// booking.Create keeps writing SERVICE orders exactly as before, unaffected.
-	orderService := order.NewService(pool, catalogService)
 	serviceAreaService := serviceability.NewService(pool)
-	addressService := address.New(pool)
 	razorpayClient := razorpay.New(settings.RazorpayKeyID, settings.RazorpayKeySecret, settings.RazorpayWebhookSecret)
 	if razorpayClient.Configured() {
 		logger.Info("Razorpay enabled for payment collection")

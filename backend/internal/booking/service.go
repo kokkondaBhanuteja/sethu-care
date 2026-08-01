@@ -232,6 +232,16 @@ type CreateInput struct {
 	AddressID  uuid.UUID
 	VariantID  uuid.UUID
 	Quantity   int32
+	// ProductUnitID is slice C3's appliance-delivery seam
+	// (docs/superpowers/specs/2026-08-01-appliance-store-design.md): nil for every booking a
+	// customer places themselves (unchanged behaviour). When set — only by internal/app's
+	// appliance.sold consumer, auto-creating the delivery-and-installation booking for a just-
+	// sold appliance — Create skips subscription pricing entirely and books this visit at ZERO,
+	// because the customer already paid for delivery+install as part of the appliance's price;
+	// there is no second payment step, the same way a warranty repair (quoted total zero) has
+	// none. bookings.product_unit_id is stamped from this field, closing the warranty chain: a
+	// later repair booking against the same serial is recognised as under warranty.
+	ProductUnitID *uuid.UUID
 }
 
 // Created is what Create returns: enough to drive the next step.
@@ -311,8 +321,17 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		// returns (0, nil) must be indistinguishable: both leave lineTotal equal to listTotal, so a
 		// non-member's booking is byte-for-byte identical to what this package produced before
 		// subscriptions existed.
+		//
+		// ProductUnitID short-circuits this entirely (see CreateInput.ProductUnitID's doc): the
+		// delivery-and-install booking for a just-sold appliance is bundled into what the customer
+		// already paid at checkout, so both totals are forced to zero regardless of the variant's
+		// price or any subscription — the same "quoted total zero, no payment step" shape a
+		// warranty repair already has (ROADMAP §6).
 		lineTotal := listTotal
-		if service.discountResolver != nil {
+		if in.ProductUnitID != nil {
+			listTotal = money.FromPaise(0)
+			lineTotal = money.FromPaise(0)
+		} else if service.discountResolver != nil {
 			discountBps, err := service.discountResolver(ctx, in.CustomerID, time.Now())
 			if err != nil {
 				return fmt.Errorf("resolving subscription discount: %w", err)
@@ -339,6 +358,7 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 			OrderID:          orderID,
 			CustomerID:       in.CustomerID,
 			AddressID:        in.AddressID,
+			ProductUnitID:    in.ProductUnitID,
 			QuotedTotalPaise: lineTotal,
 			ListTotalPaise:   listTotal,
 			DurationMinutes:  variant.EstimatedMinutes,
@@ -421,6 +441,18 @@ type View struct {
 	// stamped, which reads as unrestricted — see customerCancelClosed.
 	CancellableUntil *time.Time
 	AllowedActions   []Action
+}
+
+// ExistsForProductUnit reports whether ANY booking already carries this product_unit_id — slice
+// C3's appliance.sold consumer uses it as the idempotency guard before auto-creating the
+// delivery-and-install booking, so a redelivered event does not create a second one for the same
+// serial.
+func (service *Service) ExistsForProductUnit(ctx context.Context, productUnitID uuid.UUID) (bool, error) {
+	exists, err := sqlcgen.New(service.pool).BookingExistsForProductUnit(ctx, &productUnitID)
+	if err != nil {
+		return false, fmt.Errorf("checking booking for product unit %s: %w", productUnitID, err)
+	}
+	return exists, nil
 }
 
 // Get reads a booking and the actions currently legal on it.

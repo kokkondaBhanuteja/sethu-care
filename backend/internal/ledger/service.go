@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/topics"
 )
 
 // ErrBookingNotFound is returned when a completion names a booking that does not exist.
@@ -562,6 +564,96 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 		// order untouched, for a product order and a completed-and-paid service order alike.
 		if err := inTx.MarkOrderPaid(ctx, payment.OrderID); err != nil {
 			return fmt.Errorf("marking order paid: %w", err)
+		}
+
+		// SLICE C3's TRIGGER. payment.BookingID == nil is this function's existing signal for "a
+		// product order's collection" (see the customer-id lookup above) — the same signal, reused,
+		// rather than importing internal/order for a Kind this package has no other reason to know.
+		// order.paid rides the SAME transactional outbox every other domain event uses: inserted
+		// here, atomically with the capture and MarkOrderPaid above, so a crash between "payment
+		// captured" and "fulfilment notified" cannot lose the event. internal/app's consumer claims
+		// the order's units (internal/catalog.ClaimUnits) or, if stock ran out between checkout and
+		// payment, records the out-of-stock refund (RecordOutOfStockRefund below) — deliberately
+		// NOT done here: ledger must not import catalog/order to decide how a product gets
+		// fulfilled, the same reasoning that keeps booking's own event consumers out of booking.
+		//
+		// Emitted on every payment.BookingID == nil capture that reaches this far — including a
+		// SERVICE order? No: a service order's payment always carries a booking (payments.
+		// booking_id NOT NULL for those rows, 00032's partial-unique-index doc), so this branch is
+		// reached only for a product order. A genuinely concurrent capture race (the savepoint
+		// branch above) can reach here twice for the same order; internal/app's consumer is
+		// idempotent against that by design (ClaimUnits' AlreadyClaimed check).
+		if payment.BookingID == nil {
+			orderPaidPayload, err := json.Marshal(orderPaidEvent{OrderID: payment.OrderID, CustomerID: customerID})
+			if err != nil {
+				return fmt.Errorf("marshalling order.paid: %w", err)
+			}
+			if err := inTx.InsertOutboxEvent(ctx, sqlcgen.InsertOutboxEventParams{
+				AggregateType: "order", AggregateID: payment.OrderID,
+				EventType: topics.OrderPaid.String(), Payload: orderPaidPayload,
+			}); err != nil {
+				return fmt.Errorf("writing order.paid: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+// orderPaidEvent is order.paid's payload.
+type orderPaidEvent struct {
+	OrderID    uuid.UUID `json:"order_id"`
+	CustomerID uuid.UUID `json:"customer_id"`
+}
+
+// RecordOutOfStockRefund is slice C3's stock-ran-out path: internal/catalog.ClaimUnits returned
+// ErrOutOfStock because fewer units survived to payment capture than the customer paid for (the
+// checkout/payment race internal/order's ErrInsufficientStock doc describes). The customer paid
+// for an appliance that no longer exists, and silently keeping their money is the worst possible
+// outcome — so this puts the order in a state ops can see and must act on, with the money
+// accounted for, never silently swallowed.
+//
+// THIS IS NOT AN AUTOMATED RAZORPAY REFUND. internal/razorpay exposes exactly two operations —
+// CreatePaymentLink and VerifyWebhook — and no refund call (see that package's own CLAUDE.md); a
+// real refund needs a NEW Razorpay API integration this slice does not build. What this method
+// does: records a CREDIT_ISSUED ledger entry (the money is accounted for, on the books) and
+// flips orders.status to REFUNDED (ops's queue can filter on it) — mirroring
+// IssueFailureCredit's shape exactly, minus the booking. A HUMAN STILL HAS TO ACTUALLY MOVE THE
+// MONEY: process the refund from the Razorpay dashboard against this order's payment reference
+// (ProductPaymentForOrder's Reference) and confirm the credit against it. This method does not
+// and cannot do that part.
+//
+// Idempotent: CreditExistsForOrder is the same guard IssueFailureCredit uses, reused verbatim —
+// a redelivered order.paid event that hits ErrOutOfStock twice records the credit once.
+func (service *Service) RecordOutOfStockRefund(ctx context.Context, orderID, customerID uuid.UUID, amount money.Money) error {
+	if amount.IsZero() {
+		return nil
+	}
+	queries := sqlcgen.New(service.pool)
+
+	alreadyCredited, err := queries.CreditExistsForOrder(ctx, &orderID)
+	if err != nil {
+		return fmt.Errorf("checking existing credit: %w", err)
+	}
+	if alreadyCredited {
+		return nil
+	}
+
+	return storage.InTx(ctx, service.pool, func(tx pgx.Tx) error {
+		inTx := queries.WithTx(tx)
+		if err := inTx.InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
+			Kind:        string(EntryCreditIssued),
+			AmountPaise: amount,
+			OrderID:     &orderID,
+			CustomerID:  &customerID,
+			Memo:        "stock ran out after payment — refund owed; a human must process it via the Razorpay dashboard",
+		}); err != nil {
+			return fmt.Errorf("recording out-of-stock credit: %w", err)
+		}
+		// Guarded to PAID -> REFUNDED only (see MarkOrderRefunded's own doc): a redelivered event
+		// that races this transaction sees status already REFUNDED and this is a no-op, exactly
+		// like MarkOrderPaid's own idempotency.
+		if err := inTx.MarkOrderRefunded(ctx, orderID); err != nil {
+			return fmt.Errorf("marking order refunded: %w", err)
 		}
 		return nil
 	})

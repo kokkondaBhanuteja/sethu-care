@@ -10,13 +10,13 @@ The ASSEMBLY layer. Holds the composition wiring that would otherwise bloat `cmd
 none.
 
 ## Allowed Dependencies
-Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `verification`, plus `outbox`, `money`. It is explicitly EXEMPT from depguard `cores-must-not-import-consumers` (it is the assembly layer, not a core). It does NOT import `joblink` any more — see below.
+Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `verification`, plus `outbox`, `money`. It is explicitly EXEMPT from depguard `cores-must-not-import-consumers` (it is the assembly layer, not a core). It does NOT import `joblink` any more — see below. Slice C3 adds `catalog`, `order`, `address`, `booking` — all cores, freely importable from here.
 
 ## Forbidden Dependencies
 - Must NOT import `httpapi` (transport wires itself; assembly wires consumers).
 
 ## Contains
-- `ConsumerDeps{Notifications, Ops, Verification, Ledger, Identity, Alert, FailedCredit, DevEchoOTP, Logger, Push}`. `Push` is optional — nil sends no notification, which is what the test harnesses and the spec generator want.
+- `ConsumerDeps{Notifications, Ops, Verification, Ledger, Identity, Alert, FailedCredit, DevEchoOTP, Logger, Push, Catalog, Order, Address, Booking}`. `Push` is optional — nil sends no notification, which is what the test harnesses and the spec generator want. `Catalog`/`Order`/`Address`/`Booking` (slice C3) back the two fulfilment consumers below — required together once either `order.paid` or `appliance.sold` actually fires; a test harness that never emits those events (every pre-C3 consumers_test.go case) can leave them nil.
 - **`JobLinks`/`JobLinkBaseURL` were REMOVED, not retained.** They used to carry `internal/joblink`'s
   service into this struct as a documented "ops break-glass" — but `joblink.Service.IssueIfAbsent`'s
   ONE caller was the assignment consumer `Push` replaced, and nothing else ever called it through
@@ -47,6 +47,24 @@ Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `ver
   - `booking.completed` → `Ledger.RecordCompletion` (decodes `payment_method` from the payload).
   - `booking.failed` → `Ledger.IssueFailureCredit` (goodwill credit).
   - `review.submitted` → `Identity.RecomputeTechnicianRating` (decodes `technician_id`).
+  - **`order.paid` → `handleOrderPaid`** (slice C3): reads the paid order (`Order.Get`), no-ops if
+    it is not a PRODUCT order (defence in depth — `internal/ledger` only ever emits this for a
+    product order's capture), else calls `Catalog.ClaimUnits`. `catalog.ErrOutOfStock` →
+    `Ledger.RecordOutOfStockRefund`. Idempotent via `ClaimUnits`' own `AlreadyClaimed`/
+    `RecordOutOfStockRefund`'s own `CreditExistsForOrder` guards — this handler adds no guard of
+    its own.
+  - **`appliance.sold` → `handleApplianceSold`** (slice C3): idempotent via
+    `Booking.ExistsForProductUnit` (redelivery creates nothing twice), resolves the customer's
+    DEFAULT saved address (`Address.List`, default-first — checkout never captured a delivery
+    address on the order, a gap this fallback covers, NOT papers over: no saved address at all
+    means no booking can be created, logged at ERROR, not retried, ops must create it by hand) and
+    the installation variant by slug (`Catalog.GetActiveVariantForServiceSlug`,
+    `applianceInstallationServiceSlug = "appliance-installation"`), then `Booking.Create` +
+    `Booking.Apply(ActionConfirm)` (system-acting-as-admin, the same nil-Actor/RoleAdmin shape
+    `Ops.StartSearch` already uses) to land it in the assignment queue. ANY failure past the
+    address lookup (Create/Apply) is logged at ERROR and swallowed (`return nil`) rather than
+    retried forever — retrying cannot fix an unserviceable address or a missing variant, and
+    `internal/outbox`'s at-least-once retry has no backoff ceiling.
 - `issueOTP(deps, purpose)` — idempotent handler: `Verification.IssueOTP` (no-op if a live code exists), dev-echoes the code when `DevEchoOTP`, then `Notifications.SendJobCode`.
 
 ## Examples

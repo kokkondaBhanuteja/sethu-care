@@ -43,7 +43,15 @@ capture).
 
 ## Owns
 `orders` (both kinds now write through Go — `booking.Create` for SERVICE, this package's
-`Checkout` for PRODUCT) and `order_items` outright.
+`Checkout` for PRODUCT) and `order_items` outright. As of slice C3
+(`docs/superpowers/specs/2026-08-01-appliance-store-design.md`), two consumers also touch these
+tables directly via raw `sqlcgen` rather than importing this package — the SAME "a narrow raw
+query is enough, no need for `order.Service`'s domain types" precedent this file's own CLAUDE
+already documents for `internal/ledger`'s `GetOrderCustomer`/`MarkOrderPaid`/`MarkOrderRefunded`:
+`internal/catalog.ClaimUnits` reads/writes `order_items` (claiming units against a line) and
+`internal/app`'s `order.paid` consumer reads a paid order back via THIS package's own `Get` (the
+one place C3 actually does import `order.Service`, since `Order.Lines` — the priced, frozen
+cart — is exactly the domain type it needs).
 
 ## Allowed Dependencies
 `catalog` (a plain read against catalog's own pool — see `priceLines`'s doc for why this is

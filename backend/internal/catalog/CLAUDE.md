@@ -14,9 +14,34 @@ Owns the HSOS service tree: categories, skills, services, priced variants, and t
   `AddProductImage`/`ListProductImages`, `ReceiveStock`/`ListStock`, and `CountAvailableUnits` — the
   one exported read that exists specifically so a test can assert availability is a live count of
   `product_units` with `sold_at IS NULL`, never a cached field.
+- **Fulfilment (slice C3 — `fulfilment.go`)**: `ClaimUnits(ctx, ClaimInput{OrderID, CustomerID,
+  Lines})` is the correctness-critical core the design doc calls out by name — "a unit must never
+  be sold twice." For every line, in ONE `storage.InTx`: `ClaimUnsoldProductUnits` (`SELECT ...
+  WHERE product_model_id = $1 AND sold_at IS NULL ... FOR UPDATE SKIP LOCKED LIMIT $2`) claims
+  candidate rows, `MarkProductUnitSold` stamps `owner_user_id`/`sold_at`/`warranty_expires_at`
+  (computed ONCE from `product_models.warranty_months` as read inside THIS transaction, using
+  `istZone` — a local `time.FixedZone(+05:30)` mirroring `internal/booking/hours.go`'s
+  `istOffset`, not `time.LoadLocation` — never recomputed later), `InsertOrderItemUnit` links the
+  serial to its `order_items` row via the `order_item_units` bridge table
+  (`00034_appliance_fulfilment.sql` — needed because `order_items.product_unit_id` is a single
+  nullable column but `quantity` can be > 1), and an `appliance.sold` outbox event is written per
+  claimed unit. Fewer unsold rows than requested for ANY line → `ErrOutOfStock`, and the WHOLE
+  transaction rolls back — never a half-claimed order. **Race-safety is `FOR UPDATE SKIP LOCKED`,
+  not a unique-index-plus-savepoint dance** (contrast `internal/ledger.CaptureUPIPayment`'s REVENUE
+  race): a genuinely concurrent claim for the same model simply never sees a row this transaction
+  has already locked, so there is no conflict to catch after the fact. **Idempotency** is one check
+  (`ListClaimedUnitsForOrder`): since the claim is all-or-nothing across the whole order, ANY
+  existing `order_item_units` row for it means every line was already fully claimed — a redelivered
+  `order.paid` (`internal/topics`) claims nothing a second time, `AlreadyClaimed` on the result says
+  so. `GetActiveVariantForServiceSlug(ctx, slug)` resolves the delivery-and-install booking's
+  variant by the seed's service slug (`internal/app`'s `appliance.sold` consumer), never a
+  hardcoded id. `ClaimUnits` reads `order_items` (owned by `internal/order`) via raw `sqlcgen`
+  directly, the same "no Go-package import needed for one query" precedent
+  `internal/ledger`'s `GetOrderCustomer` already established — see `internal/order`'s own CLAUDE.md.
 
 ## Owns
-`categories`, `skills`, `services`, `service_variants`, `question_defs`, `product_*`.
+`categories`, `skills`, `services`, `service_variants`, `question_defs`, `product_*`,
+`order_item_units` (slice C3 — the claim's own bridge table; see Responsibilities above).
 
 **`product_models_sellable_requires_image` is a DATABASE TRIGGER, not a Go check**
 (`db/migrations/00031_product_catalogue_and_images.sql`) — it fires on every INSERT and on any
@@ -41,7 +66,9 @@ so the two rules cannot drift. Do not ship a delete-image endpoint that checks "
 remains" only in Go — that is exactly the bypass this note exists to prevent.
 
 ## Allowed Dependencies
-`money`, `storage` (+`sqlcgen`), `audit`, stdlib, `pgx`, `google/uuid`.
+`money`, `storage` (+`sqlcgen`), `audit`, `topics` (a pure leaf — `fulfilment.go` writes
+`appliance.sold` through the same transactional outbox every other domain event uses), stdlib,
+`pgx`, `google/uuid`.
 
 `audit` is deliberately NOT in the `cores-must-not-import-consumers` deny list (verified against
 `.golangci.yml`, and `golangci-lint run` passes with it imported): unlike `ledger`/`ops`/etc., it
@@ -59,6 +86,7 @@ Any consumer (`ledger`/`notifications`/`ops`/`verification`/`reviews`/`media`) a
 - `catalog.go` — the application service is named `Catalog` (the domain noun `Service` is a bookable service, so `catalog.Service` would collide). `New(pool)`; `Category`/`Service`/`Variant`/`Question` types; reads and writes above; `ErrServiceNotFound`, `ErrCategoryNotFound`.
 - `enums.go` — `AssignmentMode` (AUTO/MANUAL) and `QuestionKind` (TEXT/SINGLE_CHOICE/PHOTO, with `RequiresOptions`). Full enum pattern + DB CHECK + drift test.
 - `products.go` — the appliance store catalogue (slice C1). `ProductModel`/`ProductImage`/`ProductUnit` types; `ErrProductModelNotFound`/`ErrProductModelDuplicate`/`ErrProductRequiresImage`/`ErrSerialNumberTaken`. No new enum-backed column shipped here (`is_sellable` is a plain bool), so `internal/schema/drift_test.go` needed no new case — that test only guards TEXT-column-plus-CHECK vocabularies. `ProductModel.Images`/`AvailableUnits`/`TotalUnits` are populated by `attachImagesAndAvailability`, a batch loader (one query for every model's images, one for every model's available-unit count) shared by every LIST/GET read, the same shape `ListServices` already uses for variants.
+- `fulfilment.go` — slice C3 (see Responsibilities above). `ClaimLine`/`ClaimInput`/`ClaimedUnit`/`ClaimResult`; `ClaimUnits`; `GetActiveVariantForServiceSlug`; `ErrOutOfStock`; the unexported `istZone`.
 
 ## Examples
 ```go

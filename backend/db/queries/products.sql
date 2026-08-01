@@ -102,3 +102,60 @@ SELECT product_model_id, count(*) AS available
   FROM product_units
  WHERE sold_at IS NULL AND product_model_id = ANY(@product_model_ids::uuid[])
  GROUP BY product_model_id;
+
+-- ---- fulfilment (slice C3) -----------------------------------------------------------------
+-- internal/catalog.ClaimUnits — see 00034_appliance_fulfilment.sql's header for order_item_units.
+
+-- name: ClaimUnsoldProductUnits :many
+-- THE race-safe claim. FOR UPDATE SKIP LOCKED is the idiomatic Postgres work-queue read: every
+-- row this call sees is locked to THIS transaction until it commits or rolls back, and a second,
+-- genuinely concurrent claim for the same model simply skips the locked rows and sees only what
+-- is left — never blocks, never double-picks. Fewer rows than @row_limit means fewer than that
+-- many are unsold RIGHT NOW; the caller (ClaimUnits) treats that as ErrOutOfStock and rolls the
+-- whole transaction back, claiming nothing rather than partially oversubscribing an order.
+SELECT id, serial_number
+  FROM product_units
+ WHERE product_model_id = @product_model_id AND sold_at IS NULL
+ ORDER BY created_at
+   FOR UPDATE SKIP LOCKED
+ LIMIT @row_limit::int;
+
+-- name: MarkProductUnitSold :one
+-- Stamps ownership, sale time and warranty expiry — computed ONCE, by the caller, from the
+-- model's warranty_months AS IT STOOD at this instant (see product_units.warranty_expires_at's
+-- own comment: this is a fact about the SALE, never recomputed later). `WHERE sold_at IS NULL`
+-- is belt-and-suspenders: ClaimUnsoldProductUnits already excluded sold rows under the SAME
+-- transaction's lock, so this should always match exactly one row; zero rows here would mean a
+-- logic error upstream, not a real race, and the caller treats it as one.
+UPDATE product_units
+   SET owner_user_id       = @owner_user_id,
+       sold_at              = @sold_at,
+       warranty_expires_at  = @warranty_expires_at,
+       updated_at           = now(),
+       version              = version + 1
+ WHERE id = @id AND sold_at IS NULL
+RETURNING id, product_model_id, serial_number, owner_user_id, sold_at, warranty_expires_at,
+          created_at, updated_at, version;
+
+-- name: GetOrderItemByOrderAndModel :one
+-- order_items has UNIQUE(order_id, product_model_id) (00032) — at most one row, which
+-- order_item_units below hangs every claimed serial for that line off of.
+SELECT id, order_id, product_model_id, quantity
+  FROM order_items
+ WHERE order_id = @order_id AND product_model_id = @product_model_id;
+
+-- name: InsertOrderItemUnit :exec
+INSERT INTO order_item_units (order_item_id, product_unit_id)
+VALUES (@order_item_id, @product_unit_id);
+
+-- name: ListClaimedUnitsForOrder :many
+-- Every serial already claimed for this order, across every line. Empty means "never claimed
+-- yet"; non-empty means a PRIOR call to ClaimUnits for this order already committed — since that
+-- call is all-or-nothing across the whole order (see ClaimUnits' own doc), ANY row here implies
+-- EVERY line was fully claimed, so this alone is the whole idempotency check a redelivered
+-- order.paid event needs: no per-line bookkeeping, no partial-claim state to reconcile.
+SELECT oiu.product_unit_id, oi.product_model_id, pu.serial_number, pu.warranty_expires_at
+  FROM order_item_units oiu
+  JOIN order_items oi   ON oi.id = oiu.order_item_id
+  JOIN product_units pu ON pu.id = oiu.product_unit_id
+ WHERE oi.order_id = @order_id;

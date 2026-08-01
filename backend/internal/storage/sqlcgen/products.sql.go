@@ -13,6 +13,54 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 )
 
+const claimUnsoldProductUnits = `-- name: ClaimUnsoldProductUnits :many
+
+SELECT id, serial_number
+  FROM product_units
+ WHERE product_model_id = $1 AND sold_at IS NULL
+ ORDER BY created_at
+   FOR UPDATE SKIP LOCKED
+ LIMIT $2::int
+`
+
+type ClaimUnsoldProductUnitsParams struct {
+	ProductModelID uuid.UUID
+	RowLimit       int32
+}
+
+type ClaimUnsoldProductUnitsRow struct {
+	ID           uuid.UUID
+	SerialNumber string
+}
+
+// ---- fulfilment (slice C3) -----------------------------------------------------------------
+// internal/catalog.ClaimUnits — see 00034_appliance_fulfilment.sql's header for order_item_units.
+// THE race-safe claim. FOR UPDATE SKIP LOCKED is the idiomatic Postgres work-queue read: every
+// row this call sees is locked to THIS transaction until it commits or rolls back, and a second,
+// genuinely concurrent claim for the same model simply skips the locked rows and sees only what
+// is left — never blocks, never double-picks. Fewer rows than @row_limit means fewer than that
+// many are unsold RIGHT NOW; the caller (ClaimUnits) treats that as ErrOutOfStock and rolls the
+// whole transaction back, claiming nothing rather than partially oversubscribing an order.
+func (q *Queries) ClaimUnsoldProductUnits(ctx context.Context, arg ClaimUnsoldProductUnitsParams) ([]ClaimUnsoldProductUnitsRow, error) {
+	rows, err := q.db.Query(ctx, claimUnsoldProductUnits, arg.ProductModelID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimUnsoldProductUnitsRow{}
+	for rows.Next() {
+		var i ClaimUnsoldProductUnitsRow
+		if err := rows.Scan(&i.ID, &i.SerialNumber); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countAvailableProductUnits = `-- name: CountAvailableProductUnits :one
 SELECT count(*) FROM product_units WHERE product_model_id = $1 AND sold_at IS NULL
 `
@@ -169,6 +217,38 @@ func (q *Queries) CreateProductModel(ctx context.Context, arg CreateProductModel
 	return i, err
 }
 
+const getOrderItemByOrderAndModel = `-- name: GetOrderItemByOrderAndModel :one
+SELECT id, order_id, product_model_id, quantity
+  FROM order_items
+ WHERE order_id = $1 AND product_model_id = $2
+`
+
+type GetOrderItemByOrderAndModelParams struct {
+	OrderID        uuid.UUID
+	ProductModelID uuid.UUID
+}
+
+type GetOrderItemByOrderAndModelRow struct {
+	ID             uuid.UUID
+	OrderID        uuid.UUID
+	ProductModelID uuid.UUID
+	Quantity       int32
+}
+
+// order_items has UNIQUE(order_id, product_model_id) (00032) — at most one row, which
+// order_item_units below hangs every claimed serial for that line off of.
+func (q *Queries) GetOrderItemByOrderAndModel(ctx context.Context, arg GetOrderItemByOrderAndModelParams) (GetOrderItemByOrderAndModelRow, error) {
+	row := q.db.QueryRow(ctx, getOrderItemByOrderAndModel, arg.OrderID, arg.ProductModelID)
+	var i GetOrderItemByOrderAndModelRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.ProductModelID,
+		&i.Quantity,
+	)
+	return i, err
+}
+
 const getProductModel = `-- name: GetProductModel :one
 SELECT id, category_id, brand, model, warranty_months, list_price_paise, is_sellable, description,
        created_at, updated_at, version
@@ -207,6 +287,66 @@ func (q *Queries) GetProductModel(ctx context.Context, id uuid.UUID) (GetProduct
 		&i.Version,
 	)
 	return i, err
+}
+
+const insertOrderItemUnit = `-- name: InsertOrderItemUnit :exec
+INSERT INTO order_item_units (order_item_id, product_unit_id)
+VALUES ($1, $2)
+`
+
+type InsertOrderItemUnitParams struct {
+	OrderItemID   uuid.UUID
+	ProductUnitID uuid.UUID
+}
+
+func (q *Queries) InsertOrderItemUnit(ctx context.Context, arg InsertOrderItemUnitParams) error {
+	_, err := q.db.Exec(ctx, insertOrderItemUnit, arg.OrderItemID, arg.ProductUnitID)
+	return err
+}
+
+const listClaimedUnitsForOrder = `-- name: ListClaimedUnitsForOrder :many
+SELECT oiu.product_unit_id, oi.product_model_id, pu.serial_number, pu.warranty_expires_at
+  FROM order_item_units oiu
+  JOIN order_items oi   ON oi.id = oiu.order_item_id
+  JOIN product_units pu ON pu.id = oiu.product_unit_id
+ WHERE oi.order_id = $1
+`
+
+type ListClaimedUnitsForOrderRow struct {
+	ProductUnitID     uuid.UUID
+	ProductModelID    uuid.UUID
+	SerialNumber      string
+	WarrantyExpiresAt pgtype.Timestamptz
+}
+
+// Every serial already claimed for this order, across every line. Empty means "never claimed
+// yet"; non-empty means a PRIOR call to ClaimUnits for this order already committed — since that
+// call is all-or-nothing across the whole order (see ClaimUnits' own doc), ANY row here implies
+// EVERY line was fully claimed, so this alone is the whole idempotency check a redelivered
+// order.paid event needs: no per-line bookkeeping, no partial-claim state to reconcile.
+func (q *Queries) ListClaimedUnitsForOrder(ctx context.Context, orderID uuid.UUID) ([]ListClaimedUnitsForOrderRow, error) {
+	rows, err := q.db.Query(ctx, listClaimedUnitsForOrder, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClaimedUnitsForOrderRow{}
+	for rows.Next() {
+		var i ListClaimedUnitsForOrderRow
+		if err := rows.Scan(
+			&i.ProductUnitID,
+			&i.ProductModelID,
+			&i.SerialNumber,
+			&i.WarrantyExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProductImages = `-- name: ListProductImages :many
@@ -423,6 +563,53 @@ func (q *Queries) ListSellableProductModels(ctx context.Context) ([]ListSellable
 		return nil, err
 	}
 	return items, nil
+}
+
+const markProductUnitSold = `-- name: MarkProductUnitSold :one
+UPDATE product_units
+   SET owner_user_id       = $1,
+       sold_at              = $2,
+       warranty_expires_at  = $3,
+       updated_at           = now(),
+       version              = version + 1
+ WHERE id = $4 AND sold_at IS NULL
+RETURNING id, product_model_id, serial_number, owner_user_id, sold_at, warranty_expires_at,
+          created_at, updated_at, version
+`
+
+type MarkProductUnitSoldParams struct {
+	OwnerUserID       *uuid.UUID
+	SoldAt            pgtype.Timestamptz
+	WarrantyExpiresAt pgtype.Timestamptz
+	ID                uuid.UUID
+}
+
+// Stamps ownership, sale time and warranty expiry — computed ONCE, by the caller, from the
+// model's warranty_months AS IT STOOD at this instant (see product_units.warranty_expires_at's
+// own comment: this is a fact about the SALE, never recomputed later). `WHERE sold_at IS NULL`
+// is belt-and-suspenders: ClaimUnsoldProductUnits already excluded sold rows under the SAME
+// transaction's lock, so this should always match exactly one row; zero rows here would mean a
+// logic error upstream, not a real race, and the caller treats it as one.
+func (q *Queries) MarkProductUnitSold(ctx context.Context, arg MarkProductUnitSoldParams) (ProductUnit, error) {
+	row := q.db.QueryRow(ctx, markProductUnitSold,
+		arg.OwnerUserID,
+		arg.SoldAt,
+		arg.WarrantyExpiresAt,
+		arg.ID,
+	)
+	var i ProductUnit
+	err := row.Scan(
+		&i.ID,
+		&i.ProductModelID,
+		&i.SerialNumber,
+		&i.OwnerUserID,
+		&i.SoldAt,
+		&i.WarrantyExpiresAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
 }
 
 const receiveProductUnits = `-- name: ReceiveProductUnits :many

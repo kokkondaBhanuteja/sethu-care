@@ -54,9 +54,19 @@ RETURNING id;
 -- pays. They are equal for a customer with no subscription (booking.Service.Create passes the
 -- same value for both when no WithDiscountResolver discount applied) — the two columns diverge
 -- ONLY for a discounted booking, which is what makes revenue reconcilable later.
-INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, list_total_paise, duration_minutes)
-VALUES (@order_id, @customer_id, @address_id, @quoted_total_paise, @list_total_paise, @duration_minutes)
+--
+-- product_unit_id (nullable) is slice C3's warranty-chain close: set only for the
+-- delivery-and-install booking internal/app's appliance.sold consumer auto-creates
+-- (CreateInput.ProductUnitID), null for every booking a customer places themselves. A future
+-- repair booking against the same serial can then be recognised as under warranty.
+INSERT INTO bookings (order_id, customer_id, address_id, product_unit_id, quoted_total_paise, list_total_paise, duration_minutes)
+VALUES (@order_id, @customer_id, @address_id, @product_unit_id, @quoted_total_paise, @list_total_paise, @duration_minutes)
 RETURNING id, state, version;
+
+-- name: BookingExistsForProductUnit :one
+-- The appliance.sold consumer's idempotency check: a redelivered event must not create a SECOND
+-- delivery-and-install booking for the same serial.
+SELECT EXISTS(SELECT 1 FROM bookings WHERE product_unit_id = @product_unit_id);
 
 -- name: CreateBookingItem :exec
 INSERT INTO booking_items (booking_id, service_id, variant_id, quantity, line_total_paise)

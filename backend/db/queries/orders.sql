@@ -32,3 +32,14 @@ SELECT id, order_id, product_model_id, product_unit_id, quantity, unit_price_pai
 UPDATE orders
    SET status = 'PAID', updated_at = now()
  WHERE id = @id AND status != 'PAID';
+
+-- name: MarkOrderRefunded :exec
+-- Slice C3's stock-ran-out path (internal/ledger.RecordOutOfStockRefund): the customer paid for
+-- a unit that no longer exists between checkout and payment capture. `WHERE status = 'PAID'`
+-- guards this from ever firing on anything but the exact order that just captured — it cannot
+-- regress a CANCELLED order or double-apply to one already REFUNDED. This is NOT a real Razorpay
+-- refund (internal/razorpay has no refund call, see that package's own CLAUDE.md) — it only puts
+-- the order in a state ops can see and must act on by hand; see RecordOutOfStockRefund's doc.
+UPDATE orders
+   SET status = 'REFUNDED', updated_at = now()
+ WHERE id = @id AND status = 'PAID';
