@@ -2,26 +2,27 @@ import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
-import { AspectImage, StatusPill, cn } from "@sethu/ui-web";
+import { AspectImage, Button, StatusPill, cn } from "@sethu/ui-web";
 
 import type { StoreProduct } from "./store.types";
 
 export interface ProductDetailBodyProps {
   product: StoreProduct;
+  /** Adds one unit of this product to the cart. Disabled (and never rendered as a live control)
+   *  when `!product.inStock` — see the button below. Slice C2 (cart, checkout, payment — see
+   *  docs/superpowers/specs/2026-08-01-appliance-store-design.md): C1 shipped this screen with no
+   *  buy button at all, deliberately, because cart and checkout did not exist yet. */
+  onAddToCart: () => void;
 }
 
 /**
- * The product detail body — PROPS ONLY, and DELIBERATELY WITHOUT A BUY BUTTON.
- *
- * Slice C1 is catalogue, images and browsing; cart and checkout are C2
- * (docs/superpowers/specs/2026-08-01-appliance-store-design.md). This screen answers "what is it,
- * what does it cost, is it in stock" — nothing here commits to a purchase.
+ * The product detail body — PROPS ONLY.
  *
  * An appliance needs several angles (a customer who cannot see the back of a washing machine does
  * not buy it), so the hero switches between every photo via a thumbnail strip rather than showing
  * only the first — `AspectImage` reserves the box for both so neither jumps while loading.
  */
-export function ProductDetailBody({ product }: ProductDetailBodyProps) {
+export function ProductDetailBody({ product, onAddToCart }: ProductDetailBodyProps) {
   const { t } = useTranslation("store");
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const alt = t("image.productAlt", { brand: product.brand, model: product.model });
@@ -86,6 +87,10 @@ export function ProductDetailBody({ product }: ProductDetailBodyProps) {
             {t("detail.warranty", { count: product.warrantyMonths })}
           </p>
         ) : null}
+
+        <Button className="h-12 w-full" disabled={!product.inStock} onClick={onAddToCart}>
+          {product.inStock ? t("detail.addToCart") : t("card.outOfStock")}
+        </Button>
       </div>
     </div>
   );

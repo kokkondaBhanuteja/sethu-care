@@ -7,6 +7,7 @@ import { QueryBoundary } from "../../components/states/QueryBoundary";
 import { DesktopNav } from "../../layouts/DesktopNav";
 import { TabBar } from "../../layouts/TabBar";
 import { ROUTES } from "../../routes/routes.constants";
+import { CartLink } from "./CartLink";
 import { StoreBody } from "./StoreBody";
 import { StoreEmpty } from "./StoreEmpty";
 import { StoreSkeleton } from "./StoreSkeleton";
@@ -28,7 +29,15 @@ export function StoreScreen() {
   return (
     <MobileShell
       appBar={
-        <AppBar title={t("browse.title")} actions={<DesktopNav className="hidden md:flex" />} />
+        <AppBar
+          title={t("browse.title")}
+          actions={
+            <div className="flex items-center gap-1">
+              <CartLink />
+              <DesktopNav className="hidden md:flex" />
+            </div>
+          }
+        />
       }
       platform={currentPlatform()}
       tabBar={<TabBar />}

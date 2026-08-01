@@ -9,6 +9,15 @@ export const ROUTES = {
    *  no checkout, no buy button — see docs/superpowers/specs/2026-08-01-appliance-store-design.md). */
   store: "/store",
   product: (productId: string) => `/store/${productId}`,
+  /** The appliance store's cart — slice C2 (cart, checkout, payment — see
+   *  docs/superpowers/specs/2026-08-01-appliance-store-design.md). Requires a session (RequireAuth
+   *  in App.tsx): checkout is the one call in this flow the backend gates to role CUSTOMER. */
+  cart: "/cart",
+  /** Payment for a placed PRODUCT order — the appliance-store counterpart of `payment` below, which
+   *  is for a booking. Two routes, not one, because the two responses (OrderResponse's nested
+   *  `payment` vs. PaymentResponse) and the two ownership checks are genuinely different endpoints
+   *  (see internal/httpapi's OrderHandler vs. PaymentHandler). */
+  orderPayment: (orderId: string) => `/orders/${orderId}/payment`,
   signIn: "/sign-in",
   address: "/address",
   confirm: "/confirm",
@@ -31,6 +40,8 @@ export const ROUTE_PATTERNS = {
   service: "/services/:serviceId",
   store: "/store",
   product: "/store/:productId",
+  cart: "/cart",
+  orderPayment: "/orders/:orderId/payment",
   signIn: "/sign-in",
   address: "/address",
   confirm: "/confirm",

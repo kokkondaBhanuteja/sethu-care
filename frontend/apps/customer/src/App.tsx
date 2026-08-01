@@ -11,6 +11,8 @@ import { ServiceDetailScreen } from "./features/catalog/ServiceDetailScreen";
 import { SignInScreen } from "./features/auth/SignInScreen";
 import { AddressScreen } from "./features/address/AddressScreen";
 import { ConfirmScreen } from "./features/booking/ConfirmScreen";
+import { CartScreen } from "./features/cart/CartScreen";
+import { OrderPaymentScreen } from "./features/cart/OrderPaymentScreen";
 import { HistoryScreen } from "./features/history/HistoryScreen";
 import { LiveBookingScreen } from "./features/live/LiveBookingScreen";
 import { PaymentScreen } from "./features/payment/PaymentScreen";
@@ -20,6 +22,7 @@ import { ReviewScreen } from "./features/review/ReviewScreen";
 import { ProductDetailScreen } from "./features/store/ProductDetailScreen";
 import { StoreScreen } from "./features/store/StoreScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
+import { useCartStore } from "./queries/cart.store";
 import { RequireAuth } from "./routes/RequireAuth";
 import { ROUTE_PATTERNS } from "./routes/routes.constants";
 
@@ -34,6 +37,7 @@ export default function App() {
   const hydrateSession = useSession((state) => state.hydrate);
   const hydratePreferences = usePreferences((state) => state.hydrate);
   const hydrateDraft = useBookingDraft((state) => state.hydrate);
+  const hydrateCart = useCartStore((state) => state.hydrate);
 
   useEffect(() => {
     void hydrateSession();
@@ -45,7 +49,10 @@ export default function App() {
     // The in-progress booking. It has to be read before /address or /confirm render, or a customer who
     // reloaded mid-flow is told they have no booking in progress when they do.
     void hydrateDraft();
-  }, [hydrateSession, hydratePreferences, hydrateDraft]);
+    // The persisted cart. Read before /cart renders, for the same reason — see
+    // queries/cart.store.ts's own doc on why it evaporating on reload is a real complaint.
+    void hydrateCart();
+  }, [hydrateSession, hydratePreferences, hydrateDraft, hydrateCart]);
 
   // Every screen's AppBar sits on the same light surface — see @sethu/core's src/native/statusBar.ts
   // for why this is a hook (re-applies on resume, since the OS resets the tint on its own schedule).
@@ -65,13 +72,32 @@ export default function App() {
         <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
         <Route path={ROUTE_PATTERNS.service} element={<ServiceDetailScreen />} />
 
-        {/* The appliance store (slice C1): browse + detail only, no session required — same
-          reasoning as the service catalogue above. No cart/checkout route exists yet on purpose
-          (C2), so there is nothing past detail to guard. */}
+        {/* The appliance store: browse + detail need no session, same reasoning as the service
+          catalogue above — only checkout does (slice C2). */}
         <Route path={ROUTE_PATTERNS.store} element={<StoreScreen />} />
         <Route path={ROUTE_PATTERNS.product} element={<ProductDetailScreen />} />
 
         <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
+
+        {/* Cart and checkout (slice C2) — the cart itself is client-side (queries/cart.store.ts)
+          and needs no session to build, but checkout is role CUSTOMER only, so the whole screen
+          sits behind RequireAuth: there is nothing useful to do on it signed out. */}
+        <Route
+          path={ROUTE_PATTERNS.cart}
+          element={
+            <RequireAuth>
+              <CartScreen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={ROUTE_PATTERNS.orderPayment}
+          element={
+            <RequireAuth>
+              <OrderPaymentScreen />
+            </RequireAuth>
+          }
+        />
 
         {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
         <Route

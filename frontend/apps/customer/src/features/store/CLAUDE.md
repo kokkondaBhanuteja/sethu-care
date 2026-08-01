@@ -1,11 +1,11 @@
 # apps/customer/src/features/store
 
-Scope: The appliance store's browse and detail screens — slice C1 only (catalogue, images,
-browsing). See `docs/superpowers/specs/2026-08-01-appliance-store-design.md`.
+Scope: The appliance store's browse and detail screens. See
+`docs/superpowers/specs/2026-08-01-appliance-store-design.md`.
 
 Purpose: Let a customer see what appliances SETHU-CARE sells, what they cost, and whether one is in
-stock, before any cart or payment exists. **There is no buy button anywhere in this feature** — cart
-and checkout are slice C2, and building them here would make this change unreviewable on its own.
+stock — and, as of slice C2, add one to the cart. Cart, checkout and payment themselves are
+`../cart`; this feature's own screens stop at "add to cart".
 
 ## Contents
 
@@ -20,8 +20,9 @@ and checkout are slice C2, and building them here would make this change unrevie
 | `StoreBody.tsx`                 | Browse body — props only                                                  |
 | `StoreSkeleton.tsx` · `StoreEmpty.tsx` | Standalone state components                                        |
 | `StoreScreen.tsx`               | Data-owning browse screen                                                 |
-| `ProductDetailBody.tsx`         | Detail body — props only, no buy button                                  |
-| `ProductDetailScreen.tsx`       | Detail screen: the read and the not-found branch                          |
+| `ProductDetailBody.tsx`         | Detail body — props only, now including the "Add to cart" button (C2)     |
+| `ProductDetailScreen.tsx`       | Detail screen: the read, the not-found branch, and the add-to-cart handler |
+| `CartLink.tsx`                  | The one hand-off into `../cart` — see below                               |
 
 ## Business logic
 
@@ -50,6 +51,20 @@ and checkout are slice C2, and building them here would make this change unrevie
   happen, because a mapper should not depend on an invariant enforced three layers away to avoid a
   blank screen.
 
+## The cart hand-off (slice C2)
+
+`ProductDetailScreen.tsx` adds a line via `useCartStore` (`../../queries/cart.store.ts` — an
+APP-SHARED store, not owned by this feature or `../cart`; see that file's own doc for why it is
+promoted rather than living in either) and navigates to `/cart`. This is the one place this feature
+writes to state outside itself, and it is a route/app-layer import, not a `../cart` import — this
+feature still never imports a sibling feature's files directly, the boundary rule below is
+unchanged in spirit.
+
+`CartLink.tsx` (shared by `StoreScreen.tsx` and `ProductDetailScreen.tsx`'s `AppBar`s) is a PLAIN
+route reference — `<Link to={ROUTES.cart}>` plus a static icon, no item-count badge. A badge would
+need this feature to read the cart store for a count, which the boundary below still refuses;
+left as a deliberate simplification, not an oversight.
+
 ## Navigation
 
 Added as a fourth tab (`common:nav.store`, `TABS` in `routes/routes.constants.ts`) — a first-class
@@ -61,11 +76,13 @@ entry (`ShoppingBag`), not a change to either component's structure.
 
 - Bodies stay props-only, same rule as `../catalog`.
 - Fixtures are post-mapper and imported by stories only.
-- No sibling-feature imports. There is nowhere to hand off to yet (no cart) — that hand-off is C2's
-  job to add, not this feature's to anticipate.
+- No `../cart` import, still. The cart hand-off above is a route reference (`ROUTES.cart`) and an
+  app-shared store (`../../queries/cart.store.ts`) — never `../cart`'s own files. That is what
+  keeps this feature reviewable (and Storybook-able) without pulling in checkout/payment at all.
 
 ## Impacted modules
 
 `App.tsx`'s route table (`/store`, `/store/:productId`), `routes/routes.constants.ts` (`ROUTES`,
 `ROUTE_PATTERNS`, `TABS`, `PUBLIC_ROUTES`), `layouts/TabBar.tsx`'s icon map, the `store` i18n
-namespace (en/hi/te, all real translations — no Part 15 placeholder exception was needed here).
+namespace (en/hi/te, all real translations — no Part 15 placeholder exception was needed here; C2
+added `nav.cart`/`detail.addToCart`, same real-translation standard).

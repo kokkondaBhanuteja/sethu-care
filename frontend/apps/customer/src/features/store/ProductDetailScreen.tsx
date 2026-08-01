@@ -5,25 +5,43 @@ import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { useCartStore } from "../../queries/cart.store";
+import { ROUTES } from "../../routes/routes.constants";
+import { CartLink } from "./CartLink";
 import { ProductDetailBody } from "./ProductDetailBody";
 import { fetchProduct } from "./store.api";
 import { STORE_QUERY_KEYS } from "./store.constants";
 
 /**
- * One product, still ANONYMOUS — mirrors ../catalog/ServiceDetailScreen. No ActionBar, no Book/Buy
- * button: this is slice C1 (catalogue, images, browsing). Cart and checkout are C2.
+ * One product, still ANONYMOUS to READ — mirrors ../catalog/ServiceDetailScreen; browsing needs no
+ * session, only checkout does (features/cart/CartScreen, behind RequireAuth). Adding a line to the
+ * cart is itself anonymous too: the cart is client-side (../../queries/cart.store.ts) until
+ * checkout, so there is nothing server-side an anonymous tap would need to authenticate against.
  */
 export function ProductDetailScreen() {
   const { productId = "" } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("store");
   const { t: tCommon } = useTranslation("common");
+  const addLine = useCartStore((state) => state.addLine);
 
   const product = useQuery({
     queryKey: STORE_QUERY_KEYS.product(productId),
     queryFn: () => fetchProduct(productId),
     enabled: productId.length > 0,
   });
+
+  function onAddToCart() {
+    if (!product.data) return;
+    addLine({
+      productId: product.data.id,
+      brand: product.data.brand,
+      model: product.data.model,
+      imageUrl: product.data.images[0]?.url ?? null,
+      unitPricePaise: product.data.listPricePaise,
+    });
+    void navigate(ROUTES.cart);
+  }
 
   return (
     <MobileShell
@@ -33,6 +51,7 @@ export function ProductDetailScreen() {
           showBack
           backLabel={tCommon("actions.back")}
           onBack={() => void navigate(-1)}
+          actions={<CartLink />}
         />
       }
       platform={currentPlatform()}
@@ -45,7 +64,7 @@ export function ProductDetailScreen() {
         onRetry={() => void product.refetch()}
       >
         {product.data ? (
-          <ProductDetailBody product={product.data} />
+          <ProductDetailBody product={product.data} onAddToCart={onAddToCart} />
         ) : (
           // The read SUCCEEDED and returned nothing usable — same "not an error" reasoning as
           // ServiceDetailScreen: nothing failed, the record simply is not there (or its mapper

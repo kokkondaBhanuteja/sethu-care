@@ -12,6 +12,10 @@
     "productAlt": "{{brand}} {{model}} की फ़ोटो"
   },
   "detail": {
-    "warranty": "{{count}}-महीने की वारंटी"
+    "warranty": "{{count}}-महीने की वारंटी",
+    "addToCart": "कार्ट में जोड़ें"
+  },
+  "nav": {
+    "cart": "कार्ट"
   }
 }

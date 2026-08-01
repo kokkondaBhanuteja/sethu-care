@@ -8,6 +8,7 @@ import booking from "../../locales/en/features/booking.json";
 import jobs from "../../locales/en/features/jobs.json";
 import catalog from "../../locales/en/features/catalog.json";
 import store from "../../locales/en/features/store.json";
+import cart from "../../locales/en/features/cart.json";
 import address from "../../locales/en/features/address.json";
 import account from "../../locales/en/features/account.json";
 import live from "../../locales/en/features/live.json";
@@ -34,6 +35,7 @@ export const en = {
   jobs,
   catalog,
   store,
+  cart,
   address,
   account,
   live,

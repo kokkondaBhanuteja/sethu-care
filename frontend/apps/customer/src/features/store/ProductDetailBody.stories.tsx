@@ -10,6 +10,7 @@ const meta = {
   parameters: { layout: "centered" },
   args: {
     product: sellableProducts[0]!,
+    onAddToCart: () => {},
   },
 } satisfies Meta<typeof ProductDetailBody>;
 

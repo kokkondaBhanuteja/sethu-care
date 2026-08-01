@@ -1,0 +1,29 @@
+{
+  "title": "Cart",
+  "line": {
+    "remove": "Remove",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity"
+  },
+  "empty": {
+    "title": "Your cart is empty",
+    "subtitle": "Browse the store to add an appliance.",
+    "browse": "Browse the store"
+  },
+  "summary": {
+    "total": "Total {{amount}}",
+    "checkout": "Checkout",
+    "placing": "Placing order…"
+  },
+  "payment": {
+    "title": "Payment",
+    "amountDue": "Amount due",
+    "reference": "Payment reference",
+    "copyReference": "Copy reference",
+    "copied": "Copied",
+    "pay": "Pay now",
+    "desktopHint": "Open the app on your phone to pay by UPI, or share this reference.",
+    "statusPending": "Payment pending",
+    "statusPaid": "Paid"
+  }
+}

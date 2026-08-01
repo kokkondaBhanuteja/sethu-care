@@ -12,6 +12,10 @@
     "productAlt": "{{brand}} {{model}} ఫోటో"
   },
   "detail": {
-    "warranty": "{{count}}-నెలల వారంటీ"
+    "warranty": "{{count}}-నెలల వారంటీ",
+    "addToCart": "కార్ట్‌కు జోడించండి"
+  },
+  "nav": {
+    "cart": "కార్ట్"
   }
 }

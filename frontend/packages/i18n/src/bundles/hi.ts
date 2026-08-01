@@ -7,6 +7,7 @@ import booking from "../../locales/hi/features/booking.json";
 import jobs from "../../locales/hi/features/jobs.json";
 import catalog from "../../locales/hi/features/catalog.json";
 import store from "../../locales/hi/features/store.json";
+import cart from "../../locales/hi/features/cart.json";
 import address from "../../locales/hi/features/address.json";
 import account from "../../locales/hi/features/account.json";
 import live from "../../locales/hi/features/live.json";
@@ -33,6 +34,7 @@ export const hi = {
   jobs,
   catalog,
   store,
+  cart,
   address,
   account,
   live,

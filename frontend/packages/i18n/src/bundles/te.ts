@@ -7,6 +7,7 @@ import booking from "../../locales/te/features/booking.json";
 import jobs from "../../locales/te/features/jobs.json";
 import catalog from "../../locales/te/features/catalog.json";
 import store from "../../locales/te/features/store.json";
+import cart from "../../locales/te/features/cart.json";
 import address from "../../locales/te/features/address.json";
 import account from "../../locales/te/features/account.json";
 import live from "../../locales/te/features/live.json";
@@ -33,6 +34,7 @@ export const te = {
   jobs,
   catalog,
   store,
+  cart,
   address,
   account,
   live,

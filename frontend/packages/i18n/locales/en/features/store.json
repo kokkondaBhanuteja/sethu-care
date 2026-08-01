@@ -12,6 +12,10 @@
     "productAlt": "Photo of {{brand}} {{model}}"
   },
   "detail": {
-    "warranty": "{{count}}-month warranty"
+    "warranty": "{{count}}-month warranty",
+    "addToCart": "Add to cart"
+  },
+  "nav": {
+    "cart": "Cart"
   }
 }
