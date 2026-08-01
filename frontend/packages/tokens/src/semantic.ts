@@ -46,7 +46,11 @@ export const lightColors: SemanticColors = {
   statusSuccess: color.tertiary,
   statusWarning: color.warning,
   statusError: color.error,
-  statusInfo: color.primary,
+  // Deliberately NOT color.primary: since the 2026-08-01 teal rebrand, primary is the brand action
+  // colour, and "information" is a separate status role that keeps the retired blue (see
+  // primitives.ts's `info`/`infoFixedDim` comment). Coupling this to primary again would silently
+  // turn every "info" indicator teal the next time the brand colour moves.
+  statusInfo: color.info,
   overlay: "rgba(15, 23, 42, 0.5)",
 };
 
@@ -67,7 +71,8 @@ export const darkColors: SemanticColors = {
   statusSuccess: color.successFixedDim,
   statusWarning: color.warningFixedDim,
   statusError: color.errorFixedDim,
-  statusInfo: color.primaryFixedDim,
+  statusInfo: color.infoFixedDim, // see the light-theme statusInfo comment — info stays decoupled
+  // from the brand's primaryFixedDim on purpose.
   overlay: "rgba(0, 0, 0, 0.6)",
 };
 

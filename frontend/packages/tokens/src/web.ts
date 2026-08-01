@@ -31,16 +31,24 @@ export const webColor = {
   border: "#e6e8eb",
   borderStrong: "#d2d6db",
 
-  // Brand (SETHU blue stays the identity; the reference's green is not our brand)
+  // Brand — SETHU teal is the identity (2026-08-01 rebrand from blue; the reference's green is not
+  // our brand). Deep teal `primary` carries actions; the brighter `secondary` teal is a
+  // container/tint colour only (see primitives.ts's file-header note on the two-step split — its
+  // white-on-secondary contrast fails AA, so secondary must never carry small white text).
   primary: brand.primary,
-  primaryHover: "#1741b8",
+  // One step darker than primary (teal-800, reused from brand.onSecondaryContainer rather than a
+  // hand-picked hex) — 7.6:1 with white text, comfortably clear of the old value's blue.
+  primaryHover: brand.onSecondaryContainer,
   onPrimary: brand.onPrimary,
   secondary: brand.secondary, // brand teal — sparing accents, never competes with primary
   onSecondary: brand.onSecondary,
   link: brand.primary, // the table's "View / View & Edit" action colour
 
-  // Focus ring
-  ring: "#93c5fd",
+  // Focus ring — brand.secondary (3.7:1 on white/canvas/inset, clears the 3:1 UI-element floor).
+  // The prior blue value (#93c5fd) only reached 1.8:1 against white — already failing AA before this
+  // rebrand — so this is a real fix, not just a recolour. Deliberately NOT brand.primary: a ring the
+  // same colour as a primary button's own fill would be nearly invisible around it.
+  ring: brand.secondary,
 } as const;
 
 /** Status + severity tones. Success/warning/danger also carry the reference's due-date countdown
@@ -49,13 +57,24 @@ export const webTone = {
   success: { bg: "#e7f6ee", fg: "#0e8a4a", border: "#c4ebd4" },
   warning: { bg: "#fdf4e3", fg: "#b76a00", border: "#f4dfb3" },
   danger: { bg: "#fdecea", fg: "#c4291c", border: "#f6cbc5" },
-  info: { bg: "#e8f1ff", fg: "#1d4ed8", border: "#c8dcfa" },
+  // fg sources from the primitives' dedicated `info` status colour (the retired brand blue, kept on
+  // purpose — see primitives.ts) rather than a duplicated literal, so the two never drift apart.
+  info: { bg: "#e8f1ff", fg: brand.info, border: "#c8dcfa" },
   neutral: { bg: "#f1f3f5", fg: "#5a646e", border: "#e0e3e7" },
+  // The brand-tinted tone: teal container bg + deep-teal fg (4.9:1) + a mid-teal border — for
+  // badges/selected-state fills that must read as "brand", not "informational" (StatusPill's `brand`
+  // tone, admin's `--tint-selected`). Previously these reused the `info` tone's blue tint, which is
+  // exactly the kind of orphaned pairing a rebrand breaks: teal fg on a blue bg once info stayed
+  // blue and primary turned teal. bg/border reuse the secondary (container-role) ramp on purpose —
+  // that ramp's whole job is subtle tinted surfaces like this one.
+  brand: { bg: brand.secondaryContainer, fg: brand.primary, border: brand.secondaryFixed },
   // Feature-card tints (the Get Started cards): softer than status tones, decorative.
   tintAmber: { bg: "#fdf6e5", fg: "#b76a00", border: "#f7e8c3" },
   tintGreen: { bg: "#e6f8ef", fg: "#0e8a4a", border: "#c9efdb" },
   tintPurple: { bg: "#f1edfd", fg: "#6d28d9", border: "#e0d7f8" },
-  tintBlue: { bg: "#e8f1ff", fg: "#1d4ed8", border: "#d0e1fb" },
+  // Decorative only (not a brand or status colour) — fg reuses brand.info rather than duplicating
+  // the same literal a second time.
+  tintBlue: { bg: "#e8f1ff", fg: brand.info, border: "#d0e1fb" },
 } as const satisfies Record<string, Tone>;
 
 /** Corner radii (rem). Cards are the signature 1rem; controls sit a step below. */

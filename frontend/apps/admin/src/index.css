@@ -47,22 +47,29 @@
   --color-text-on-dark: #ffffff;
 
   /* -- Brand -------------------------------------------------------------- */
-  --color-brand: var(--color-primary); /* primary action, links, selection — the ONE blue */
+  --color-brand: var(
+    --color-primary
+  ); /* primary action, links, selection — teal since the 2026-08-01 rebrand */
   --color-brand-hover: var(--color-primary-hover);
-  --color-tint-selected: #e8f1ff; /* selected row / selected card tint */
+  /* Selected row / selected card tint. Was a raw blue literal (#e8f1ff) that would have stayed blue
+     while --color-brand turned teal — the classic orphaned-selected-state bug. Now aliases the
+     generated brand-tinted tone (@sethu/tokens' webTone.brand), so it tracks primitives.ts. */
+  --color-tint-selected: var(--color-brand-bg);
 
   /* -- Status ------------------------------------------------------------- */
   --color-success: #0e8a4a;
   --color-warning: #b76a00;
   --color-danger: #c4291c;
-  --color-info: var(--color-info-fg);
+  --color-info: var(--color-info-fg); /* stays blue on purpose — see primitives.ts's `info` token */
   --color-neutral: #5a646e;
 
   /* -- Status backgrounds ------------------------------------------------- */
   --color-bg-success: #e9f6ef;
   --color-bg-warning: #fdf3e3;
   --color-bg-danger: #fdecea;
-  --color-bg-info: #e8f1ff;
+  --color-bg-info: var(
+    --color-info-bg
+  ); /* was a duplicated raw literal; now aliases the same generated value */
   --color-bg-neutral: #f7f8f9;
 
   /* -- The only dark surfaces in the product ------------------------------ */

@@ -16,13 +16,13 @@
   --color-faint: #8b959f;
   --color-border: #e6e8eb;
   --color-border-strong: #d2d6db;
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1741b8;
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
   --color-on-primary: #ffffff;
   --color-secondary: #0d9488;
   --color-on-secondary: #ffffff;
-  --color-link: #1d4ed8;
-  --color-ring: #93c5fd;
+  --color-link: #0f766e;
+  --color-ring: #0d9488;
 
   /* Tones — tinted bg / saturated fg / border, per status + feature tint */
   --color-success-bg: #e7f6ee;
@@ -40,6 +40,9 @@
   --color-neutral-bg: #f1f3f5;
   --color-neutral-fg: #5a646e;
   --color-neutral-border: #e0e3e7;
+  --color-brand-bg: #ccfbf1;
+  --color-brand-fg: #0f766e;
+  --color-brand-border: #99f6e4;
   --color-tint-amber-bg: #fdf6e5;
   --color-tint-amber-fg: #b76a00;
   --color-tint-amber-border: #f7e8c3;

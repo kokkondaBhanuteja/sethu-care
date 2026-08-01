@@ -18,7 +18,7 @@ const statusPillVariants = cva(
         danger: "bg-danger-bg text-danger-fg",
         info: "bg-info-bg text-info-fg",
         neutral: "bg-neutral-bg text-neutral-fg",
-        brand: "bg-info-bg text-primary",
+        brand: "bg-brand-bg text-brand-fg",
       },
       size: {
         sm: "px-2 py-0.5 text-[11px]",
@@ -35,7 +35,7 @@ const statusPillVariants = cva(
       { tone: "danger", outlined: true, className: "border border-danger-border" },
       { tone: "info", outlined: true, className: "border border-info-border" },
       { tone: "neutral", outlined: true, className: "border border-neutral-border" },
-      { tone: "brand", outlined: true, className: "border border-info-border" },
+      { tone: "brand", outlined: true, className: "border border-brand-border" },
     ],
     defaultVariants: { tone: "neutral", size: "md", outlined: false },
   },

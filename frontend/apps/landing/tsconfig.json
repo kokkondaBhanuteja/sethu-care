@@ -7,6 +7,13 @@
     "moduleResolution": "Bundler",
     "allowJs": true,
     "noEmit": true,
+    // Hero.tsx imports @sethu/tokens directly (the brand primitive for its react-three-fiber
+    // material colour, which can't take a Tailwind class), which transitively pulls in
+    // packages/tokens/src/web.ts — that file imports "./primitives.ts" with an explicit extension
+    // on purpose (packages/tokens/tsconfig.json's own comment: the generator scripts run under
+    // plain node --experimental-strip-types, which requires it). Without this flag Next's type
+    // checker rejects that extension (TS5097) the moment it follows the import graph here.
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "plugins": [{ "name": "next" }]
   },

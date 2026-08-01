@@ -1,23 +1,43 @@
-// Primitive tokens — the raw "Blue Harbour" values: a solid blue primary + teal accent on white
-// surfaces with near-black text, tuned for WCAG AA contrast at all ages. No gradients. These carry
-// NO meaning on their own; the semantic layer (semantic.ts) assigns them roles. THIS FILE IS THE
-// SINGLE SOURCE OF TRUTH: tailwind-preset.js and ui-web's tokens.css are both GENERATED from these
-// values (`pnpm --filter @sethu/tokens run generate` — see generate-css.ts and
-// generate-tailwind-preset.ts). Change a value here, regenerate, and every downstream surface —
-// CSS variables, Tailwind utilities, both semantic themes — updates with no other file edited.
+// Primitive tokens — the "Teal Harbour" rebrand (2026-08-01, superseding "Blue Harbour"): a
+// two-step teal primary + teal-container secondary on white surfaces with near-black text, tuned
+// for WCAG AA contrast at all ages. No gradients. These carry NO meaning on their own; the semantic
+// layer (semantic.ts) assigns them roles. THIS FILE IS THE SINGLE SOURCE OF TRUTH: tailwind-preset.js
+// and ui-web's tokens.css are both GENERATED from these values (`pnpm --filter @sethu/tokens run
+// generate` — see generate-css.ts and generate-tailwind-preset.ts). Change a value here, regenerate,
+// and every downstream surface — CSS variables, Tailwind utilities, both semantic themes — updates
+// with no other file edited.
+//
+// THE TWO-STEP TEAL SPLIT — do not collapse this back into one teal:
+//   - `primary` #0f766e (teal-700) is the ACTION colour: primary buttons, links, active states,
+//     prices. White-on-primary measures 5.5:1 — passes WCAG AA (4.5:1) for text under 24px.
+//   - `secondary` #0d9488 (teal-600, unchanged from the prior brand) is DEMOTED to a
+//     container/tint role only: subtle backgrounds, selected-state fills, badges. White-on-secondary
+//     measures only 3.7:1 — it FAILS AA for text under 24px, so `onSecondary` (white) must never
+//     back a small text label; dark ink (`onSurface`, 4.8:1) is the safe fallback if a caller ever
+//     needs text drawn on a solid `secondary` fill. This contrast gap is the entire reason the ramp
+//     keeps two teals instead of one — see packages/tokens/CLAUDE.md for the full record.
+//   - The retired blue primary (#1d4ed8, "Blue Harbour") survives ONLY as the dedicated
+//     `info`/`infoFixedDim` status colour below (the common "information" convention) — it carries
+//     no brand meaning any more and must never be reintroduced as an action/hover/selected colour.
 
 /** Material-3-style colour ramp. Names are the M3 roles (surface tiers, on-* pairs, fixed). */
 export const color = {
-  primary: "#1d4ed8",
+  // Deep teal — teal-700 through the ramp. See the file-header note: primary is the ACTION colour,
+  // never demoted to a tint (that is secondary's job).
+  primary: "#0f766e",
   onPrimary: "#ffffff",
-  primaryContainer: "#dbeafe",
-  onPrimaryContainer: "#1e40af",
-  primaryFixed: "#bfdbfe",
-  primaryFixedDim: "#93c5fd",
-  onPrimaryFixed: "#172554",
-  onPrimaryFixedVariant: "#1e40af",
-  inversePrimary: "#93c5fd",
-  surfaceTint: "#1d4ed8",
+  primaryContainer: "#f0fdfa", // teal-50 — deliberately paler than secondaryContainer (teal-100) so
+  // the two containers stay visually distinct even though both are teal.
+  onPrimaryContainer: "#134e4a", // teal-900 — 9.1:1 on primaryContainer.
+  primaryFixed: "#2dd4bf", // teal-400
+  primaryFixedDim: "#14b8a6", // teal-500
+  onPrimaryFixed: "#042f2e", // teal-950 — 5.8:1 on primaryFixedDim, 7.8:1 on primaryFixed.
+  onPrimaryFixedVariant: "#042f2e", // same near-black ink as onPrimaryFixed: primaryFixedDim (teal-
+  // 500) is darker than secondaryFixedDim (teal-300), so the lighter "variant" ink secondary uses
+  // (teal-800) would only clear 3.8:1 here — under the 4.5:1 text floor. Reusing teal-950 keeps
+  // every primary-fixed pairing at >=5.8:1 instead of introducing a marginal one.
+  inversePrimary: "#14b8a6", // teal-500 (= primaryFixedDim) — 5.9:1 on inverseSurface.
+  surfaceTint: "#0f766e", // = primary
 
   secondary: "#0d9488",
   onSecondary: "#ffffff",
@@ -69,6 +89,13 @@ export const color = {
   warningFixedDim: "#fbbf24",
   successFixedDim: "#4ade80",
   errorFixedDim: "#f87171",
+  // The 2026-08-01 teal rebrand retired this exact hex as the brand primary. It survives here,
+  // unchanged, as the dedicated "information" status colour (a common convention distinct from
+  // success/warning/danger) — 6.7:1 on white. `infoFixedDim` is the dark-theme counterpart, following
+  // the same "-400 tone of the same hue" pattern as warning/success/errorFixedDim above (7.0:1 on the
+  // dark theme's background). Neither may be reused for an action, hover, selected or brand role.
+  info: "#1d4ed8",
+  infoFixedDim: "#60a5fa",
   inverseSurfaceElevated: "#334155",
   inverseSurfaceSunken: "#020617",
 } as const;

@@ -13,6 +13,7 @@ import Lenis from "lenis";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Float, Environment } from "@react-three/drei";
 import type { Mesh } from "three";
+import { color as brandColor } from "@sethu/tokens";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -27,7 +28,10 @@ function SpinningKnot() {
     <Float speed={2} rotationIntensity={0.4} floatIntensity={1.2}>
       <mesh ref={mesh}>
         <torusKnotGeometry args={[1, 0.32, 220, 32]} />
-        <meshStandardMaterial color="#1d4ed8" metalness={0.85} roughness={0.15} />
+        {/* R3F material colours can't take a CSS var, so this reads the brand primitive directly
+            (@sethu/tokens) rather than a hardcoded hex — the one place on this page that can't go
+            through a Tailwind token utility. */}
+        <meshStandardMaterial color={brandColor.primary} metalness={0.85} roughness={0.15} />
       </mesh>
     </Float>
   );
