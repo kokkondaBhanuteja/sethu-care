@@ -86,6 +86,17 @@ device (see `MobileShell.stories.tsx`'s `IOSActionBar`/`AndroidTabBar`/`AndroidA
 - The `--safe-*` custom properties stay the **only** mechanism — no `env(safe-area-inset-*)` scattered
   through components, and no bare `header`/`nav` element rules.
 
+## `AspectImage` — a reserved box, never a blank card
+
+`AspectImage` (Task: customer visual-design pass) renders a photo at a fixed `aspectRatio` (a plain
+numeric `style` value, the same precedent `MobileShell`/`AppBar`/`ActionBar` already set for
+safe-area insets — not a design token, so the "no arbitrary values" rule does not apply to it) and
+falls back to a tinted tile with an `ImageOff` glyph whenever `src` is absent or the request fails.
+The box is reserved before the network responds either way, so a slow or missing photo never
+reshuffles the layout around it. It takes no fallback `src` prop and does not retry — a caller that
+wants a different photo on failure supplies a different `src` from a state change, not from inside
+this component. `apps/customer`'s `features/catalog/catalog.images.ts` is the first consumer.
+
 ## The component contract (every component, no exceptions)
 
 1. **Highly configurable — built to be moulded.** Every component exposes:

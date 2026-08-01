@@ -219,6 +219,9 @@ export { Sparkline, sparklineVariants, type SparklineProps } from "./components/
 
 export { Kbd, KbdGroup } from "./components/Kbd";
 
+// Media
+export { AspectImage, type AspectImageProps } from "./components/AspectImage";
+
 // Mobile chrome — the frame the customer and provider apps mount into.
 export { MobileShell, type MobileShellProps, type ShellPlatform } from "./components/MobileShell";
 export { AppBar, type AppBarProps } from "./components/AppBar";
