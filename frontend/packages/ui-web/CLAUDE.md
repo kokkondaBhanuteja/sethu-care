@@ -113,8 +113,13 @@ this component. `apps/customer`'s `features/catalog/catalog.images.ts` is the fi
    text-ink/muted/faint · border-border · bg-{success,warning,danger,info,neutral}-{bg} ·
    text-*-fg · border-*-border · bg-tint-{amber,green,purple,blue}-bg · bg-accent-{green,red,blue,
    purple,amber,teal} · text-link · rounded-{sm,md,lg,card} · shadow-{card,lifted,overlay} ·
-   text-kpi/kpi-sm/table-head · ring-ring`. **No raw hex, no arbitrary-value brackets** for
-   anything a token covers; a missing token is added to `@sethu/tokens` src/web.ts + regenerated.
+   text-kpi/kpi-sm/table-head · ring-ring · bg-brand-bg/text-brand-fg/border-brand-border`.
+   The `brand` trio (added with the 2026-08 teal rebrand) is the tinted "this is brand, not just
+   informational" tone — teal container bg + deep-teal fg + mid-teal border — for badges and
+   selected-state fills that must read as brand (`StatusPill`'s `brand` tone consumes it; admin's
+   `--tint-selected` aliases `--color-brand-bg`). Reach for it before inventing a parallel
+   brand-tinted class. **No raw hex, no arbitrary-value brackets** for anything a token covers; a
+   missing token is added to `@sethu/tokens` src/web.ts + regenerated.
 3. **Responsive, mobile-first.** Base styles are the mobile layout; `sm:`/`md:`/`lg:` scale up.
    Wide content (tables) wraps in `overflow-x-auto`; touch targets ≥44px on interactive elements.
 4. **Accessible (WCAG 2.2 AA).** Radix for interaction patterns (menus, dialogs, selects);
