@@ -1,0 +1,53 @@
+{
+  "list": {
+    "title": "Products",
+    "loading": "Loading products…",
+    "emptyTitle": "No products yet",
+    "emptyBody": "Create your first appliance to start building the store.",
+    "newProduct": "New product",
+    "columnProduct": "Product",
+    "columnPrice": "Price",
+    "columnStock": "Stock",
+    "columnStatus": "Status",
+    "statusSellable": "Live",
+    "statusDraft": "Draft",
+    "stockCount": "{{available}} / {{total}} available"
+  },
+  "form": {
+    "newTitle": "New product",
+    "editTitle": "Edit product",
+    "brand": "Brand",
+    "model": "Model",
+    "category": "Category",
+    "categoryPlaceholder": "Select a category",
+    "warrantyMonths": "Warranty (months)",
+    "listPrice": "List price (₹)",
+    "description": "Description",
+    "save": "Save changes",
+    "create": "Create product",
+    "sellable": "Sellable",
+    "sellableHint": "Requires at least one photo — cannot be turned on until an image is uploaded.",
+    "requiresImageError": "Upload at least one photo before marking this product sellable."
+  },
+  "images": {
+    "title": "Photos",
+    "upload": "Upload photo",
+    "uploading": "Uploading…",
+    "empty": "No photos yet — a product cannot be marked sellable without one.",
+    "uploadNotConfigured": "Photo uploads are not configured in this environment.",
+    "uploadFailed": "That photo could not be uploaded."
+  },
+  "stock": {
+    "title": "Stock",
+    "receive": "Receive stock",
+    "serialsLabel": "Serial numbers (one per line)",
+    "serialsPlaceholder": "SN-00123\nSN-00124\nSN-00125",
+    "receiveButton": "Add to stock",
+    "columnSerial": "Serial number",
+    "columnStatus": "Status",
+    "sold": "Sold",
+    "available": "Available",
+    "empty": "No units received yet",
+    "createFirst": "Save the product before receiving stock."
+  }
+}

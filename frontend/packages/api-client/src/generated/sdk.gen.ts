@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AdminAppVersionData, AdminAppVersionErrors, AdminAppVersionResponses, AdminBootstrapData, AdminBootstrapErrors, AdminBootstrapResponses, AdminGetNotificationSettingsData, AdminGetNotificationSettingsErrors, AdminGetNotificationSettingsResponses, AdminGetProfileData, AdminGetProfileErrors, AdminGetProfileResponses, AdminGetSecuritySettingsData, AdminGetSecuritySettingsErrors, AdminGetSecuritySettingsResponses, AdminListDevicesData, AdminListDevicesErrors, AdminListDevicesResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminQueuedActionsCountData, AdminQueuedActionsCountErrors, AdminQueuedActionsCountResponses, AdminRefreshSessionData, AdminRefreshSessionErrors, AdminRefreshSessionResponses, AdminResendOtpData, AdminResendOtpErrors, AdminResendOtpResponses, AdminRevokeDeviceData, AdminRevokeDeviceErrors, AdminRevokeDeviceResponses, AdminSubmitDiagnosticsData, AdminSubmitDiagnosticsErrors, AdminSubmitDiagnosticsResponses, AdminUnlockData, AdminUnlockErrors, AdminUnlockResponses, AdminUpdateNotificationSettingsData, AdminUpdateNotificationSettingsErrors, AdminUpdateNotificationSettingsResponses, AdminUpdateProfileData, AdminUpdateProfileErrors, AdminUpdateProfileResponses, AdminUpdateSecuritySettingsData, AdminUpdateSecuritySettingsErrors, AdminUpdateSecuritySettingsResponses, AdminVerifyOtpData, AdminVerifyOtpErrors, AdminVerifyOtpResponses, AssignBookingData, AssignBookingErrors, AssignBookingResponses, AssignmentQueueData, AssignmentQueueErrors, AssignmentQueueResponses, BookingCandidatesData, BookingCandidatesErrors, BookingCandidatesResponses, CapturePaymentData, CapturePaymentErrors, CapturePaymentResponses, CashReconciliationData, CashReconciliationErrors, CashReconciliationResponses, CheckServiceabilityData, CheckServiceabilityErrors, CheckServiceabilityResponses, CreateAddressData, CreateAddressErrors, CreateAddressResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateServiceData, CreateServiceErrors, CreateServiceResponses, CreateVariantData, CreateVariantErrors, CreateVariantResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DepositCashData, DepositCashErrors, DepositCashResponses, GetBookingData, GetBookingErrors, GetBookingResponses, GetJobByLinkData, GetJobByLinkErrors, GetJobByLinkResponses, GetPaymentData, GetPaymentErrors, GetPaymentResponses, GetServiceData, GetServiceErrors, GetServiceResponses, ListAddressesData, ListAddressesErrors, ListAddressesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyJobsData, ListMyJobsErrors, ListMyJobsResponses, ListPhotosData, ListPhotosErrors, ListPhotosResponses, ListServicesData, ListServicesErrors, ListServicesResponses, ListTechniciansData, ListTechniciansErrors, ListTechniciansResponses, MyCashPositionData, MyCashPositionErrors, MyCashPositionResponses, MyProfileData, MyProfileErrors, MyProfileResponses, MySubscriptionData, MySubscriptionErrors, MySubscriptionResponses, OpsAcknowledgeAlertData, OpsAcknowledgeAlertErrors, OpsAcknowledgeAlertResponses, OpsActivityFeedData, OpsActivityFeedErrors, OpsActivityFeedResponses, OpsAnalyticsSummaryData, OpsAnalyticsSummaryErrors, OpsAnalyticsSummaryResponses, OpsApproveApplicationData, OpsApproveApplicationErrors, OpsApproveApplicationResponses, OpsAssignContextData, OpsAssignContextErrors, OpsAssignContextResponses, OpsBlockCustomerData, OpsBlockCustomerErrors, OpsBlockCustomerResponses, OpsBlockProviderData, OpsBlockProviderErrors, OpsBlockProviderResponses, OpsCancelBookingData, OpsCancelBookingErrors, OpsCancelBookingResponses, OpsCancelContextData, OpsCancelContextErrors, OpsCancelContextResponses, OpsCreateAlertNoteData, OpsCreateAlertNoteErrors, OpsCreateAlertNoteResponses, OpsCurrentPayoutCycleData, OpsCurrentPayoutCycleErrors, OpsCurrentPayoutCycleResponses, OpsDashboardAttentionData, OpsDashboardAttentionErrors, OpsDashboardAttentionResponses, OpsDashboardBandData, OpsDashboardBandErrors, OpsDashboardBandResponses, OpsDashboardSummaryData, OpsDashboardSummaryErrors, OpsDashboardSummaryResponses, OpsDepositCashData, OpsDepositCashErrors, OpsDepositCashResponses, OpsForceProviderOfflineData, OpsForceProviderOfflineErrors, OpsForceProviderOfflineResponses, OpsGetAlertData, OpsGetAlertErrors, OpsGetAlertResponses, OpsGetApplicationData, OpsGetApplicationErrors, OpsGetApplicationResponses, OpsGetAuditEntryData, OpsGetAuditEntryErrors, OpsGetAuditEntryResponses, OpsGetBookingData, OpsGetBookingErrors, OpsGetBookingResponses, OpsGetCustomerData, OpsGetCustomerErrors, OpsGetCustomerResponses, OpsGetProviderData, OpsGetProviderErrors, OpsGetProviderResponses, OpsGetTicketData, OpsGetTicketErrors, OpsGetTicketResponses, OpsGrantSubscriptionData, OpsGrantSubscriptionErrors, OpsGrantSubscriptionResponses, OpsListAlertsData, OpsListAlertsErrors, OpsListAlertsResponses, OpsListApplicationsData, OpsListApplicationsErrors, OpsListApplicationsResponses, OpsListAuditAdminsData, OpsListAuditAdminsErrors, OpsListAuditAdminsResponses, OpsListAuditEntriesData, OpsListAuditEntriesErrors, OpsListAuditEntriesResponses, OpsListBookingsData, OpsListBookingsErrors, OpsListBookingsResponses, OpsListCustomersData, OpsListCustomersErrors, OpsListCustomersResponses, OpsListProvidersData, OpsListProvidersErrors, OpsListProvidersResponses, OpsListSubscriptionPlansData, OpsListSubscriptionPlansErrors, OpsListSubscriptionPlansResponses, OpsListTicketsData, OpsListTicketsErrors, OpsListTicketsResponses, OpsLiveMapData, OpsLiveMapErrors, OpsLiveMapResponses, OpsLogCallAttemptData, OpsLogCallAttemptErrors, OpsLogCallAttemptResponses, OpsManualCompleteBookingData, OpsManualCompleteBookingErrors, OpsManualCompleteBookingResponses, OpsManualCompletionContextData, OpsManualCompletionContextErrors, OpsManualCompletionContextResponses, OpsProviderActiveJobsData, OpsProviderActiveJobsErrors, OpsProviderActiveJobsResponses, OpsReadAllAlertsData, OpsReadAllAlertsErrors, OpsReadAllAlertsResponses, OpsRedispatchBookingData, OpsRedispatchBookingErrors, OpsRedispatchBookingResponses, OpsRedispatchContextData, OpsRedispatchContextErrors, OpsRedispatchContextResponses, OpsRefundBookingData, OpsRefundBookingErrors, OpsRefundBookingResponses, OpsRefundContextData, OpsRefundContextErrors, OpsRefundContextResponses, OpsRejectApplicationData, OpsRejectApplicationErrors, OpsRejectApplicationResponses, OpsReplyToTicketData, OpsReplyToTicketErrors, OpsReplyToTicketResponses, OpsRequestApplicationDocumentsData, OpsRequestApplicationDocumentsErrors, OpsRequestApplicationDocumentsResponses, OpsRestoreProviderData, OpsRestoreProviderErrors, OpsRestoreProviderResponses, OpsRevokeSubscriptionData, OpsRevokeSubscriptionErrors, OpsRevokeSubscriptionResponses, OpsSuspendProviderData, OpsSuspendProviderErrors, OpsSuspendProviderResponses, OpsUndoAssignData, OpsUndoAssignErrors, OpsUndoAssignResponses, OpsUndoCancelData, OpsUndoCancelErrors, OpsUndoCancelResponses, PendingPaymentsData, PendingPaymentsErrors, PendingPaymentsResponses, RecordPhotoData, RecordPhotoErrors, RecordPhotoResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ReviewBookingData, ReviewBookingErrors, ReviewBookingResponses, SetAvailabilityData, SetAvailabilityErrors, SetAvailabilityResponses, ShellCountersData, ShellCountersErrors, ShellCountersResponses, SignPhotoUploadData, SignPhotoUploadErrors, SignPhotoUploadResponses, TechnicianLocationData, TechnicianLocationErrors, TechnicianLocationResponses, TransitionBookingData, TransitionBookingErrors, TransitionBookingResponses, UnregisterDeviceData, UnregisterDeviceErrors, UnregisterDeviceResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen';
+import type { AdminAppVersionData, AdminAppVersionErrors, AdminAppVersionResponses, AdminBootstrapData, AdminBootstrapErrors, AdminBootstrapResponses, AdminGetNotificationSettingsData, AdminGetNotificationSettingsErrors, AdminGetNotificationSettingsResponses, AdminGetProfileData, AdminGetProfileErrors, AdminGetProfileResponses, AdminGetSecuritySettingsData, AdminGetSecuritySettingsErrors, AdminGetSecuritySettingsResponses, AdminListDevicesData, AdminListDevicesErrors, AdminListDevicesResponses, AdminLoginData, AdminLoginErrors, AdminLoginResponses, AdminLogoutData, AdminLogoutErrors, AdminLogoutResponses, AdminQueuedActionsCountData, AdminQueuedActionsCountErrors, AdminQueuedActionsCountResponses, AdminRefreshSessionData, AdminRefreshSessionErrors, AdminRefreshSessionResponses, AdminResendOtpData, AdminResendOtpErrors, AdminResendOtpResponses, AdminRevokeDeviceData, AdminRevokeDeviceErrors, AdminRevokeDeviceResponses, AdminSubmitDiagnosticsData, AdminSubmitDiagnosticsErrors, AdminSubmitDiagnosticsResponses, AdminUnlockData, AdminUnlockErrors, AdminUnlockResponses, AdminUpdateNotificationSettingsData, AdminUpdateNotificationSettingsErrors, AdminUpdateNotificationSettingsResponses, AdminUpdateProfileData, AdminUpdateProfileErrors, AdminUpdateProfileResponses, AdminUpdateSecuritySettingsData, AdminUpdateSecuritySettingsErrors, AdminUpdateSecuritySettingsResponses, AdminVerifyOtpData, AdminVerifyOtpErrors, AdminVerifyOtpResponses, AssignBookingData, AssignBookingErrors, AssignBookingResponses, AssignmentQueueData, AssignmentQueueErrors, AssignmentQueueResponses, BookingCandidatesData, BookingCandidatesErrors, BookingCandidatesResponses, CapturePaymentData, CapturePaymentErrors, CapturePaymentResponses, CashReconciliationData, CashReconciliationErrors, CashReconciliationResponses, CheckServiceabilityData, CheckServiceabilityErrors, CheckServiceabilityResponses, CreateAddressData, CreateAddressErrors, CreateAddressResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateServiceData, CreateServiceErrors, CreateServiceResponses, CreateVariantData, CreateVariantErrors, CreateVariantResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DepositCashData, DepositCashErrors, DepositCashResponses, GetBookingData, GetBookingErrors, GetBookingResponses, GetJobByLinkData, GetJobByLinkErrors, GetJobByLinkResponses, GetPaymentData, GetPaymentErrors, GetPaymentResponses, GetProductData, GetProductErrors, GetProductResponses, GetServiceData, GetServiceErrors, GetServiceResponses, ListAddressesData, ListAddressesErrors, ListAddressesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyBookingsData, ListMyBookingsErrors, ListMyBookingsResponses, ListMyJobsData, ListMyJobsErrors, ListMyJobsResponses, ListPhotosData, ListPhotosErrors, ListPhotosResponses, ListProductsData, ListProductsErrors, ListProductsResponses, ListServicesData, ListServicesErrors, ListServicesResponses, ListTechniciansData, ListTechniciansErrors, ListTechniciansResponses, MyCashPositionData, MyCashPositionErrors, MyCashPositionResponses, MyProfileData, MyProfileErrors, MyProfileResponses, MySubscriptionData, MySubscriptionErrors, MySubscriptionResponses, OpsAcknowledgeAlertData, OpsAcknowledgeAlertErrors, OpsAcknowledgeAlertResponses, OpsActivityFeedData, OpsActivityFeedErrors, OpsActivityFeedResponses, OpsAnalyticsSummaryData, OpsAnalyticsSummaryErrors, OpsAnalyticsSummaryResponses, OpsApproveApplicationData, OpsApproveApplicationErrors, OpsApproveApplicationResponses, OpsAssignContextData, OpsAssignContextErrors, OpsAssignContextResponses, OpsBlockCustomerData, OpsBlockCustomerErrors, OpsBlockCustomerResponses, OpsBlockProviderData, OpsBlockProviderErrors, OpsBlockProviderResponses, OpsCancelBookingData, OpsCancelBookingErrors, OpsCancelBookingResponses, OpsCancelContextData, OpsCancelContextErrors, OpsCancelContextResponses, OpsCreateAlertNoteData, OpsCreateAlertNoteErrors, OpsCreateAlertNoteResponses, OpsCreateProductData, OpsCreateProductErrors, OpsCreateProductResponses, OpsCurrentPayoutCycleData, OpsCurrentPayoutCycleErrors, OpsCurrentPayoutCycleResponses, OpsDashboardAttentionData, OpsDashboardAttentionErrors, OpsDashboardAttentionResponses, OpsDashboardBandData, OpsDashboardBandErrors, OpsDashboardBandResponses, OpsDashboardSummaryData, OpsDashboardSummaryErrors, OpsDashboardSummaryResponses, OpsDepositCashData, OpsDepositCashErrors, OpsDepositCashResponses, OpsForceProviderOfflineData, OpsForceProviderOfflineErrors, OpsForceProviderOfflineResponses, OpsGetAlertData, OpsGetAlertErrors, OpsGetAlertResponses, OpsGetApplicationData, OpsGetApplicationErrors, OpsGetApplicationResponses, OpsGetAuditEntryData, OpsGetAuditEntryErrors, OpsGetAuditEntryResponses, OpsGetBookingData, OpsGetBookingErrors, OpsGetBookingResponses, OpsGetCustomerData, OpsGetCustomerErrors, OpsGetCustomerResponses, OpsGetProductData, OpsGetProductErrors, OpsGetProductResponses, OpsGetProviderData, OpsGetProviderErrors, OpsGetProviderResponses, OpsGetTicketData, OpsGetTicketErrors, OpsGetTicketResponses, OpsGrantSubscriptionData, OpsGrantSubscriptionErrors, OpsGrantSubscriptionResponses, OpsListAlertsData, OpsListAlertsErrors, OpsListAlertsResponses, OpsListApplicationsData, OpsListApplicationsErrors, OpsListApplicationsResponses, OpsListAuditAdminsData, OpsListAuditAdminsErrors, OpsListAuditAdminsResponses, OpsListAuditEntriesData, OpsListAuditEntriesErrors, OpsListAuditEntriesResponses, OpsListBookingsData, OpsListBookingsErrors, OpsListBookingsResponses, OpsListCustomersData, OpsListCustomersErrors, OpsListCustomersResponses, OpsListProductsData, OpsListProductsErrors, OpsListProductsResponses, OpsListProvidersData, OpsListProvidersErrors, OpsListProvidersResponses, OpsListStockData, OpsListStockErrors, OpsListStockResponses, OpsListSubscriptionPlansData, OpsListSubscriptionPlansErrors, OpsListSubscriptionPlansResponses, OpsListTicketsData, OpsListTicketsErrors, OpsListTicketsResponses, OpsLiveMapData, OpsLiveMapErrors, OpsLiveMapResponses, OpsLogCallAttemptData, OpsLogCallAttemptErrors, OpsLogCallAttemptResponses, OpsManualCompleteBookingData, OpsManualCompleteBookingErrors, OpsManualCompleteBookingResponses, OpsManualCompletionContextData, OpsManualCompletionContextErrors, OpsManualCompletionContextResponses, OpsProviderActiveJobsData, OpsProviderActiveJobsErrors, OpsProviderActiveJobsResponses, OpsReadAllAlertsData, OpsReadAllAlertsErrors, OpsReadAllAlertsResponses, OpsReceiveStockData, OpsReceiveStockErrors, OpsReceiveStockResponses, OpsRecordProductImageData, OpsRecordProductImageErrors, OpsRecordProductImageResponses, OpsRedispatchBookingData, OpsRedispatchBookingErrors, OpsRedispatchBookingResponses, OpsRedispatchContextData, OpsRedispatchContextErrors, OpsRedispatchContextResponses, OpsRefundBookingData, OpsRefundBookingErrors, OpsRefundBookingResponses, OpsRefundContextData, OpsRefundContextErrors, OpsRefundContextResponses, OpsRejectApplicationData, OpsRejectApplicationErrors, OpsRejectApplicationResponses, OpsReplyToTicketData, OpsReplyToTicketErrors, OpsReplyToTicketResponses, OpsRequestApplicationDocumentsData, OpsRequestApplicationDocumentsErrors, OpsRequestApplicationDocumentsResponses, OpsRestoreProviderData, OpsRestoreProviderErrors, OpsRestoreProviderResponses, OpsRevokeSubscriptionData, OpsRevokeSubscriptionErrors, OpsRevokeSubscriptionResponses, OpsSignProductImageUploadData, OpsSignProductImageUploadErrors, OpsSignProductImageUploadResponses, OpsSuspendProviderData, OpsSuspendProviderErrors, OpsSuspendProviderResponses, OpsUndoAssignData, OpsUndoAssignErrors, OpsUndoAssignResponses, OpsUndoCancelData, OpsUndoCancelErrors, OpsUndoCancelResponses, OpsUpdateProductData, OpsUpdateProductErrors, OpsUpdateProductResponses, PendingPaymentsData, PendingPaymentsErrors, PendingPaymentsResponses, RecordPhotoData, RecordPhotoErrors, RecordPhotoResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RegisterDeviceData, RegisterDeviceErrors, RegisterDeviceResponses, RequestOtpData, RequestOtpErrors, RequestOtpResponses, ReviewBookingData, ReviewBookingErrors, ReviewBookingResponses, SetAvailabilityData, SetAvailabilityErrors, SetAvailabilityResponses, ShellCountersData, ShellCountersErrors, ShellCountersResponses, SignPhotoUploadData, SignPhotoUploadErrors, SignPhotoUploadResponses, TechnicianLocationData, TechnicianLocationErrors, TechnicianLocationResponses, TransitionBookingData, TransitionBookingErrors, TransitionBookingResponses, UnregisterDeviceData, UnregisterDeviceErrors, UnregisterDeviceResponses, UpdateLocationData, UpdateLocationErrors, UpdateLocationResponses, VerifyOtpData, VerifyOtpErrors, VerifyOtpResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -965,6 +965,94 @@ export const opsCurrentPayoutCycle = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
+ * List every product, sellable or draft
+ */
+export const opsListProducts = <ThrowOnError extends boolean = false>(options?: Options<OpsListProductsData, ThrowOnError>): RequestResult<OpsListProductsResponses, OpsListProductsErrors, ThrowOnError> => (options?.client ?? client).get<OpsListProductsResponses, OpsListProductsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products',
+    ...options
+});
+
+/**
+ * Create a product (draft, not yet sellable)
+ */
+export const opsCreateProduct = <ThrowOnError extends boolean = false>(options: Options<OpsCreateProductData, ThrowOnError>): RequestResult<OpsCreateProductResponses, OpsCreateProductErrors, ThrowOnError> => (options.client ?? client).post<OpsCreateProductResponses, OpsCreateProductErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get one product, sellable or draft
+ */
+export const opsGetProduct = <ThrowOnError extends boolean = false>(options: Options<OpsGetProductData, ThrowOnError>): RequestResult<OpsGetProductResponses, OpsGetProductErrors, ThrowOnError> => (options.client ?? client).get<OpsGetProductResponses, OpsGetProductErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}',
+    ...options
+});
+
+/**
+ * Edit a product, including marking it sellable
+ */
+export const opsUpdateProduct = <ThrowOnError extends boolean = false>(options: Options<OpsUpdateProductData, ThrowOnError>): RequestResult<OpsUpdateProductResponses, OpsUpdateProductErrors, ThrowOnError> => (options.client ?? client).patch<OpsUpdateProductResponses, OpsUpdateProductErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Record an uploaded product image
+ */
+export const opsRecordProductImage = <ThrowOnError extends boolean = false>(options: Options<OpsRecordProductImageData, ThrowOnError>): RequestResult<OpsRecordProductImageResponses, OpsRecordProductImageErrors, ThrowOnError> => (options.client ?? client).post<OpsRecordProductImageResponses, OpsRecordProductImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}/images',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sign a product image upload
+ */
+export const opsSignProductImageUpload = <ThrowOnError extends boolean = false>(options: Options<OpsSignProductImageUploadData, ThrowOnError>): RequestResult<OpsSignProductImageUploadResponses, OpsSignProductImageUploadErrors, ThrowOnError> => (options.client ?? client).post<OpsSignProductImageUploadResponses, OpsSignProductImageUploadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}/images/signature',
+    ...options
+});
+
+/**
+ * List a product's units
+ */
+export const opsListStock = <ThrowOnError extends boolean = false>(options: Options<OpsListStockData, ThrowOnError>): RequestResult<OpsListStockResponses, OpsListStockErrors, ThrowOnError> => (options.client ?? client).get<OpsListStockResponses, OpsListStockErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}/stock',
+    ...options
+});
+
+/**
+ * Receive serial-numbered stock
+ */
+export const opsReceiveStock = <ThrowOnError extends boolean = false>(options: Options<OpsReceiveStockData, ThrowOnError>): RequestResult<OpsReceiveStockResponses, OpsReceiveStockErrors, ThrowOnError> => (options.client ?? client).post<OpsReceiveStockResponses, OpsReceiveStockErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/ops/products/{id}/stock',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * The provider roster
  */
 export const opsListProviders = <ThrowOnError extends boolean = false>(options?: Options<OpsListProvidersData, ThrowOnError>): RequestResult<OpsListProvidersResponses, OpsListProvidersErrors, ThrowOnError> => (options?.client ?? client).get<OpsListProvidersResponses, OpsListProvidersErrors, ThrowOnError>({
@@ -1113,6 +1201,16 @@ export const capturePayment = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Browse sellable appliances
+ */
+export const listProducts = <ThrowOnError extends boolean = false>(options?: Options<ListProductsData, ThrowOnError>): RequestResult<ListProductsResponses, ListProductsErrors, ThrowOnError> => (options?.client ?? client).get<ListProductsResponses, ListProductsErrors, ThrowOnError>({ url: '/products', ...options });
+
+/**
+ * Get a sellable appliance
+ */
+export const getProduct = <ThrowOnError extends boolean = false>(options: Options<GetProductData, ThrowOnError>): RequestResult<GetProductResponses, GetProductErrors, ThrowOnError> => (options.client ?? client).get<GetProductResponses, GetProductErrors, ThrowOnError>({ url: '/products/{id}', ...options });
 
 /**
  * Check whether we serve a pincode

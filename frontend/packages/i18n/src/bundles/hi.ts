@@ -6,6 +6,7 @@ import auth from "../../locales/hi/features/auth.json";
 import booking from "../../locales/hi/features/booking.json";
 import jobs from "../../locales/hi/features/jobs.json";
 import catalog from "../../locales/hi/features/catalog.json";
+import store from "../../locales/hi/features/store.json";
 import address from "../../locales/hi/features/address.json";
 import account from "../../locales/hi/features/account.json";
 import live from "../../locales/hi/features/live.json";
@@ -23,6 +24,7 @@ import adminAnalytics from "../../locales/hi/features/admin-analytics.json";
 import adminCustomers from "../../locales/hi/features/admin-customers.json";
 import adminSettings from "../../locales/hi/features/admin-settings.json";
 import adminTickets from "../../locales/hi/features/admin-tickets.json";
+import adminProducts from "../../locales/hi/features/admin-products.json";
 
 export const hi = {
   common,
@@ -30,6 +32,7 @@ export const hi = {
   booking,
   jobs,
   catalog,
+  store,
   address,
   account,
   live,
@@ -47,4 +50,5 @@ export const hi = {
   adminCustomers,
   adminSettings,
   adminTickets,
+  adminProducts,
 } as const;

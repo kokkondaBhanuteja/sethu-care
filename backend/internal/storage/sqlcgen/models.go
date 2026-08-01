@@ -349,6 +349,14 @@ type PaymentGatewayEvent struct {
 	CreatedAt      pgtype.Timestamptz
 }
 
+type ProductImage struct {
+	ID             uuid.UUID
+	ProductModelID uuid.UUID
+	PublicID       string
+	SortOrder      int32
+	CreatedAt      pgtype.Timestamptz
+}
+
 type ProductModel struct {
 	ID             uuid.UUID
 	CategoryID     uuid.UUID
@@ -358,6 +366,9 @@ type ProductModel struct {
 	CreatedAt      pgtype.Timestamptz
 	UpdatedAt      pgtype.Timestamptz
 	Version        int64
+	ListPricePaise money.Money
+	IsSellable     bool
+	Description    string
 }
 
 type ProductUnit struct {

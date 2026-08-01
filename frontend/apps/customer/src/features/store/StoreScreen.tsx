@@ -1,0 +1,52 @@
+import { useNavigate } from "react-router";
+import { currentPlatform } from "@sethu/core";
+import { useTranslation } from "@sethu/i18n";
+import { AppBar, MobileShell } from "@sethu/ui-web";
+
+import { QueryBoundary } from "../../components/states/QueryBoundary";
+import { DesktopNav } from "../../layouts/DesktopNav";
+import { TabBar } from "../../layouts/TabBar";
+import { ROUTES } from "../../routes/routes.constants";
+import { StoreBody } from "./StoreBody";
+import { StoreEmpty } from "./StoreEmpty";
+import { StoreSkeleton } from "./StoreSkeleton";
+import { useStore } from "./useStore";
+
+/**
+ * The store browse screen: the data-owning half.
+ *
+ * Reachable with NO SESSION, mirroring ../catalog/CatalogScreen — `listProducts` carries no security
+ * requirement, so a customer can see what appliances are on sale before being asked to sign in. No
+ * buy button anywhere on this screen or the detail it hands off to: this is slice C1 (catalogue,
+ * images, browsing only).
+ */
+export function StoreScreen() {
+  const { t } = useTranslation("store");
+  const navigate = useNavigate();
+  const store = useStore();
+
+  return (
+    <MobileShell
+      appBar={
+        <AppBar title={t("browse.title")} actions={<DesktopNav className="hidden md:flex" />} />
+      }
+      platform={currentPlatform()}
+      tabBar={<TabBar />}
+    >
+      <QueryBoundary
+        isLoading={store.isLoading}
+        isError={store.isError}
+        error={store.error}
+        isEmpty={store.products.length === 0}
+        skeleton={<StoreSkeleton />}
+        empty={<StoreEmpty />}
+        onRetry={store.refetch}
+      >
+        <StoreBody
+          products={store.products}
+          onSelectProduct={(productId) => void navigate(ROUTES.product(productId))}
+        />
+      </QueryBoundary>
+    </MobileShell>
+  );
+}

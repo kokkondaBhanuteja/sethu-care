@@ -167,6 +167,7 @@ export const MORE_OPERATIONS_ITEMS: readonly MoreMenuItem[] = [
  * "deeper in this app" and these rows do not deliver that (spec §6.22).
  */
 export const MORE_DESKTOP_ITEMS: readonly MoreMenuItem[] = [
+  { to: ROUTES.products, labelKey: "more.itemProducts" },
   { to: ROUTES.services, labelKey: "more.itemServices" },
   { to: ROUTES.payouts, labelKey: "more.itemPayouts" },
   { to: ROUTES.reports, labelKey: "more.itemReports" },

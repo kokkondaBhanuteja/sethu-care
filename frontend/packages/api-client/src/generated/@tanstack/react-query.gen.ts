@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { adminAppVersion, adminBootstrap, adminGetNotificationSettings, adminGetProfile, adminGetSecuritySettings, adminListDevices, adminLogin, adminLogout, adminQueuedActionsCount, adminRefreshSession, adminResendOtp, adminRevokeDevice, adminSubmitDiagnostics, adminUnlock, adminUpdateNotificationSettings, adminUpdateProfile, adminUpdateSecuritySettings, adminVerifyOtp, assignBooking, assignmentQueue, bookingCandidates, capturePayment, cashReconciliation, checkServiceability, createAddress, createBooking, createCategory, createService, createVariant, deleteAccount, depositCash, getBooking, getJobByLink, getPayment, getService, listAddresses, listCategories, listMyBookings, listMyJobs, listPhotos, listServices, listTechnicians, myCashPosition, myProfile, mySubscription, opsAcknowledgeAlert, opsActivityFeed, opsAnalyticsSummary, opsApproveApplication, opsAssignContext, opsBlockCustomer, opsBlockProvider, opsCancelBooking, opsCancelContext, opsCreateAlertNote, opsCurrentPayoutCycle, opsDashboardAttention, opsDashboardBand, opsDashboardSummary, opsDepositCash, opsForceProviderOffline, opsGetAlert, opsGetApplication, opsGetAuditEntry, opsGetBooking, opsGetCustomer, opsGetProvider, opsGetTicket, opsGrantSubscription, opsListAlerts, opsListApplications, opsListAuditAdmins, opsListAuditEntries, opsListBookings, opsListCustomers, opsListProviders, opsListSubscriptionPlans, opsListTickets, opsLiveMap, opsLogCallAttempt, opsManualCompleteBooking, opsManualCompletionContext, opsProviderActiveJobs, opsReadAllAlerts, opsRedispatchBooking, opsRedispatchContext, opsRefundBooking, opsRefundContext, opsRejectApplication, opsReplyToTicket, opsRequestApplicationDocuments, opsRestoreProvider, opsRevokeSubscription, opsSuspendProvider, opsUndoAssign, opsUndoCancel, type Options, pendingPayments, recordPhoto, refreshSession, registerDevice, requestOtp, reviewBooking, setAvailability, shellCounters, signPhotoUpload, technicianLocation, transitionBooking, unregisterDevice, updateLocation, verifyOtp } from '../sdk.gen';
-import type { AdminAppVersionData, AdminAppVersionError, AdminAppVersionResponse, AdminBootstrapData, AdminBootstrapError, AdminBootstrapResponse, AdminGetNotificationSettingsData, AdminGetNotificationSettingsError, AdminGetNotificationSettingsResponse, AdminGetProfileData, AdminGetProfileError, AdminGetProfileResponse, AdminGetSecuritySettingsData, AdminGetSecuritySettingsError, AdminGetSecuritySettingsResponse, AdminListDevicesData, AdminListDevicesError, AdminListDevicesResponse, AdminLoginData, AdminLoginError, AdminLoginResponse, AdminLogoutData, AdminLogoutError, AdminLogoutResponse, AdminQueuedActionsCountData, AdminQueuedActionsCountError, AdminQueuedActionsCountResponse, AdminRefreshSessionData, AdminRefreshSessionError, AdminRefreshSessionResponse, AdminResendOtpData, AdminResendOtpError, AdminResendOtpResponse, AdminRevokeDeviceData, AdminRevokeDeviceError, AdminRevokeDeviceResponse, AdminSubmitDiagnosticsData, AdminSubmitDiagnosticsError, AdminSubmitDiagnosticsResponse, AdminUnlockData, AdminUnlockError, AdminUnlockResponse, AdminUpdateNotificationSettingsData, AdminUpdateNotificationSettingsError, AdminUpdateNotificationSettingsResponse, AdminUpdateProfileData, AdminUpdateProfileError, AdminUpdateProfileResponse, AdminUpdateSecuritySettingsData, AdminUpdateSecuritySettingsError, AdminUpdateSecuritySettingsResponse, AdminVerifyOtpData, AdminVerifyOtpError, AdminVerifyOtpResponse, AssignBookingData, AssignBookingError, AssignBookingResponse, AssignmentQueueData, AssignmentQueueError, AssignmentQueueResponse, BookingCandidatesData, BookingCandidatesError, BookingCandidatesResponse, CapturePaymentData, CapturePaymentError, CapturePaymentResponse, CashReconciliationData, CashReconciliationError, CashReconciliationResponse, CheckServiceabilityData, CheckServiceabilityError, CheckServiceabilityResponse, CreateAddressData, CreateAddressError, CreateAddressResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateServiceData, CreateServiceError, CreateServiceResponse, CreateVariantData, CreateVariantError, CreateVariantResponse, DeleteAccountData, DeleteAccountError, DeleteAccountResponse, DepositCashData, DepositCashError, DepositCashResponse, GetBookingData, GetBookingError, GetBookingResponse, GetJobByLinkData, GetJobByLinkError, GetJobByLinkResponse, GetPaymentData, GetPaymentError, GetPaymentResponse, GetServiceData, GetServiceError, GetServiceResponse, ListAddressesData, ListAddressesError, ListAddressesResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyBookingsData, ListMyBookingsError, ListMyBookingsResponse, ListMyJobsData, ListMyJobsError, ListMyJobsResponse, ListPhotosData, ListPhotosError, ListPhotosResponse, ListServicesData, ListServicesError, ListServicesResponse, ListTechniciansData, ListTechniciansError, ListTechniciansResponse, MyCashPositionData, MyCashPositionError, MyCashPositionResponse, MyProfileData, MyProfileError, MyProfileResponse, MySubscriptionData, MySubscriptionError, MySubscriptionResponse, OpsAcknowledgeAlertData, OpsAcknowledgeAlertError, OpsAcknowledgeAlertResponse, OpsActivityFeedData, OpsActivityFeedError, OpsActivityFeedResponse, OpsAnalyticsSummaryData, OpsAnalyticsSummaryError, OpsAnalyticsSummaryResponse, OpsApproveApplicationData, OpsApproveApplicationError, OpsApproveApplicationResponse, OpsAssignContextData, OpsAssignContextError, OpsAssignContextResponse, OpsBlockCustomerData, OpsBlockCustomerError, OpsBlockCustomerResponse, OpsBlockProviderData, OpsBlockProviderError, OpsBlockProviderResponse, OpsCancelBookingData, OpsCancelBookingError, OpsCancelBookingResponse, OpsCancelContextData, OpsCancelContextError, OpsCancelContextResponse, OpsCreateAlertNoteData, OpsCreateAlertNoteError, OpsCreateAlertNoteResponse, OpsCurrentPayoutCycleData, OpsCurrentPayoutCycleError, OpsCurrentPayoutCycleResponse, OpsDashboardAttentionData, OpsDashboardAttentionError, OpsDashboardAttentionResponse, OpsDashboardBandData, OpsDashboardBandError, OpsDashboardBandResponse, OpsDashboardSummaryData, OpsDashboardSummaryError, OpsDashboardSummaryResponse, OpsDepositCashData, OpsDepositCashError, OpsDepositCashResponse, OpsForceProviderOfflineData, OpsForceProviderOfflineError, OpsForceProviderOfflineResponse, OpsGetAlertData, OpsGetAlertError, OpsGetAlertResponse, OpsGetApplicationData, OpsGetApplicationError, OpsGetApplicationResponse, OpsGetAuditEntryData, OpsGetAuditEntryError, OpsGetAuditEntryResponse, OpsGetBookingData, OpsGetBookingError, OpsGetBookingResponse, OpsGetCustomerData, OpsGetCustomerError, OpsGetCustomerResponse, OpsGetProviderData, OpsGetProviderError, OpsGetProviderResponse, OpsGetTicketData, OpsGetTicketError, OpsGetTicketResponse, OpsGrantSubscriptionData, OpsGrantSubscriptionError, OpsGrantSubscriptionResponse, OpsListAlertsData, OpsListAlertsError, OpsListAlertsResponse, OpsListApplicationsData, OpsListApplicationsError, OpsListApplicationsResponse, OpsListAuditAdminsData, OpsListAuditAdminsError, OpsListAuditAdminsResponse, OpsListAuditEntriesData, OpsListAuditEntriesError, OpsListAuditEntriesResponse, OpsListBookingsData, OpsListBookingsError, OpsListBookingsResponse, OpsListCustomersData, OpsListCustomersError, OpsListCustomersResponse, OpsListProvidersData, OpsListProvidersError, OpsListProvidersResponse, OpsListSubscriptionPlansData, OpsListSubscriptionPlansError, OpsListSubscriptionPlansResponse, OpsListTicketsData, OpsListTicketsError, OpsListTicketsResponse, OpsLiveMapData, OpsLiveMapError, OpsLiveMapResponse, OpsLogCallAttemptData, OpsLogCallAttemptError, OpsLogCallAttemptResponse, OpsManualCompleteBookingData, OpsManualCompleteBookingError, OpsManualCompleteBookingResponse, OpsManualCompletionContextData, OpsManualCompletionContextError, OpsManualCompletionContextResponse, OpsProviderActiveJobsData, OpsProviderActiveJobsError, OpsProviderActiveJobsResponse, OpsReadAllAlertsData, OpsReadAllAlertsError, OpsReadAllAlertsResponse, OpsRedispatchBookingData, OpsRedispatchBookingError, OpsRedispatchBookingResponse, OpsRedispatchContextData, OpsRedispatchContextError, OpsRedispatchContextResponse, OpsRefundBookingData, OpsRefundBookingError, OpsRefundBookingResponse, OpsRefundContextData, OpsRefundContextError, OpsRefundContextResponse, OpsRejectApplicationData, OpsRejectApplicationError, OpsRejectApplicationResponse, OpsReplyToTicketData, OpsReplyToTicketError, OpsReplyToTicketResponse, OpsRequestApplicationDocumentsData, OpsRequestApplicationDocumentsError, OpsRequestApplicationDocumentsResponse, OpsRestoreProviderData, OpsRestoreProviderError, OpsRestoreProviderResponse, OpsRevokeSubscriptionData, OpsRevokeSubscriptionError, OpsRevokeSubscriptionResponse, OpsSuspendProviderData, OpsSuspendProviderError, OpsSuspendProviderResponse, OpsUndoAssignData, OpsUndoAssignError, OpsUndoAssignResponse, OpsUndoCancelData, OpsUndoCancelError, OpsUndoCancelResponse, PendingPaymentsData, PendingPaymentsError, PendingPaymentsResponse, RecordPhotoData, RecordPhotoError, RecordPhotoResponse, RefreshSessionData, RefreshSessionError, RefreshSessionResponse, RegisterDeviceData, RegisterDeviceError, RegisterDeviceResponse, RequestOtpData, RequestOtpError, RequestOtpResponse, ReviewBookingData, ReviewBookingError, ReviewBookingResponse, SetAvailabilityData, SetAvailabilityError, SetAvailabilityResponse, ShellCountersData, ShellCountersError, ShellCountersResponse, SignPhotoUploadData, SignPhotoUploadError, SignPhotoUploadResponse, TechnicianLocationData, TechnicianLocationError, TechnicianLocationResponse2, TransitionBookingData, TransitionBookingError, TransitionBookingResponse, UnregisterDeviceData, UnregisterDeviceError, UnregisterDeviceResponse, UpdateLocationData, UpdateLocationError, UpdateLocationResponse, VerifyOtpData, VerifyOtpError, VerifyOtpResponse } from '../types.gen';
+import { adminAppVersion, adminBootstrap, adminGetNotificationSettings, adminGetProfile, adminGetSecuritySettings, adminListDevices, adminLogin, adminLogout, adminQueuedActionsCount, adminRefreshSession, adminResendOtp, adminRevokeDevice, adminSubmitDiagnostics, adminUnlock, adminUpdateNotificationSettings, adminUpdateProfile, adminUpdateSecuritySettings, adminVerifyOtp, assignBooking, assignmentQueue, bookingCandidates, capturePayment, cashReconciliation, checkServiceability, createAddress, createBooking, createCategory, createService, createVariant, deleteAccount, depositCash, getBooking, getJobByLink, getPayment, getProduct, getService, listAddresses, listCategories, listMyBookings, listMyJobs, listPhotos, listProducts, listServices, listTechnicians, myCashPosition, myProfile, mySubscription, opsAcknowledgeAlert, opsActivityFeed, opsAnalyticsSummary, opsApproveApplication, opsAssignContext, opsBlockCustomer, opsBlockProvider, opsCancelBooking, opsCancelContext, opsCreateAlertNote, opsCreateProduct, opsCurrentPayoutCycle, opsDashboardAttention, opsDashboardBand, opsDashboardSummary, opsDepositCash, opsForceProviderOffline, opsGetAlert, opsGetApplication, opsGetAuditEntry, opsGetBooking, opsGetCustomer, opsGetProduct, opsGetProvider, opsGetTicket, opsGrantSubscription, opsListAlerts, opsListApplications, opsListAuditAdmins, opsListAuditEntries, opsListBookings, opsListCustomers, opsListProducts, opsListProviders, opsListStock, opsListSubscriptionPlans, opsListTickets, opsLiveMap, opsLogCallAttempt, opsManualCompleteBooking, opsManualCompletionContext, opsProviderActiveJobs, opsReadAllAlerts, opsReceiveStock, opsRecordProductImage, opsRedispatchBooking, opsRedispatchContext, opsRefundBooking, opsRefundContext, opsRejectApplication, opsReplyToTicket, opsRequestApplicationDocuments, opsRestoreProvider, opsRevokeSubscription, opsSignProductImageUpload, opsSuspendProvider, opsUndoAssign, opsUndoCancel, opsUpdateProduct, type Options, pendingPayments, recordPhoto, refreshSession, registerDevice, requestOtp, reviewBooking, setAvailability, shellCounters, signPhotoUpload, technicianLocation, transitionBooking, unregisterDevice, updateLocation, verifyOtp } from '../sdk.gen';
+import type { AdminAppVersionData, AdminAppVersionError, AdminAppVersionResponse, AdminBootstrapData, AdminBootstrapError, AdminBootstrapResponse, AdminGetNotificationSettingsData, AdminGetNotificationSettingsError, AdminGetNotificationSettingsResponse, AdminGetProfileData, AdminGetProfileError, AdminGetProfileResponse, AdminGetSecuritySettingsData, AdminGetSecuritySettingsError, AdminGetSecuritySettingsResponse, AdminListDevicesData, AdminListDevicesError, AdminListDevicesResponse, AdminLoginData, AdminLoginError, AdminLoginResponse, AdminLogoutData, AdminLogoutError, AdminLogoutResponse, AdminQueuedActionsCountData, AdminQueuedActionsCountError, AdminQueuedActionsCountResponse, AdminRefreshSessionData, AdminRefreshSessionError, AdminRefreshSessionResponse, AdminResendOtpData, AdminResendOtpError, AdminResendOtpResponse, AdminRevokeDeviceData, AdminRevokeDeviceError, AdminRevokeDeviceResponse, AdminSubmitDiagnosticsData, AdminSubmitDiagnosticsError, AdminSubmitDiagnosticsResponse, AdminUnlockData, AdminUnlockError, AdminUnlockResponse, AdminUpdateNotificationSettingsData, AdminUpdateNotificationSettingsError, AdminUpdateNotificationSettingsResponse, AdminUpdateProfileData, AdminUpdateProfileError, AdminUpdateProfileResponse, AdminUpdateSecuritySettingsData, AdminUpdateSecuritySettingsError, AdminUpdateSecuritySettingsResponse, AdminVerifyOtpData, AdminVerifyOtpError, AdminVerifyOtpResponse, AssignBookingData, AssignBookingError, AssignBookingResponse, AssignmentQueueData, AssignmentQueueError, AssignmentQueueResponse, BookingCandidatesData, BookingCandidatesError, BookingCandidatesResponse, CapturePaymentData, CapturePaymentError, CapturePaymentResponse, CashReconciliationData, CashReconciliationError, CashReconciliationResponse, CheckServiceabilityData, CheckServiceabilityError, CheckServiceabilityResponse, CreateAddressData, CreateAddressError, CreateAddressResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateServiceData, CreateServiceError, CreateServiceResponse, CreateVariantData, CreateVariantError, CreateVariantResponse, DeleteAccountData, DeleteAccountError, DeleteAccountResponse, DepositCashData, DepositCashError, DepositCashResponse, GetBookingData, GetBookingError, GetBookingResponse, GetJobByLinkData, GetJobByLinkError, GetJobByLinkResponse, GetPaymentData, GetPaymentError, GetPaymentResponse, GetProductData, GetProductError, GetProductResponse, GetServiceData, GetServiceError, GetServiceResponse, ListAddressesData, ListAddressesError, ListAddressesResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyBookingsData, ListMyBookingsError, ListMyBookingsResponse, ListMyJobsData, ListMyJobsError, ListMyJobsResponse, ListPhotosData, ListPhotosError, ListPhotosResponse, ListProductsData, ListProductsError, ListProductsResponse, ListServicesData, ListServicesError, ListServicesResponse, ListTechniciansData, ListTechniciansError, ListTechniciansResponse, MyCashPositionData, MyCashPositionError, MyCashPositionResponse, MyProfileData, MyProfileError, MyProfileResponse, MySubscriptionData, MySubscriptionError, MySubscriptionResponse, OpsAcknowledgeAlertData, OpsAcknowledgeAlertError, OpsAcknowledgeAlertResponse, OpsActivityFeedData, OpsActivityFeedError, OpsActivityFeedResponse, OpsAnalyticsSummaryData, OpsAnalyticsSummaryError, OpsAnalyticsSummaryResponse, OpsApproveApplicationData, OpsApproveApplicationError, OpsApproveApplicationResponse, OpsAssignContextData, OpsAssignContextError, OpsAssignContextResponse, OpsBlockCustomerData, OpsBlockCustomerError, OpsBlockCustomerResponse, OpsBlockProviderData, OpsBlockProviderError, OpsBlockProviderResponse, OpsCancelBookingData, OpsCancelBookingError, OpsCancelBookingResponse, OpsCancelContextData, OpsCancelContextError, OpsCancelContextResponse, OpsCreateAlertNoteData, OpsCreateAlertNoteError, OpsCreateAlertNoteResponse, OpsCreateProductData, OpsCreateProductError, OpsCreateProductResponse, OpsCurrentPayoutCycleData, OpsCurrentPayoutCycleError, OpsCurrentPayoutCycleResponse, OpsDashboardAttentionData, OpsDashboardAttentionError, OpsDashboardAttentionResponse, OpsDashboardBandData, OpsDashboardBandError, OpsDashboardBandResponse, OpsDashboardSummaryData, OpsDashboardSummaryError, OpsDashboardSummaryResponse, OpsDepositCashData, OpsDepositCashError, OpsDepositCashResponse, OpsForceProviderOfflineData, OpsForceProviderOfflineError, OpsForceProviderOfflineResponse, OpsGetAlertData, OpsGetAlertError, OpsGetAlertResponse, OpsGetApplicationData, OpsGetApplicationError, OpsGetApplicationResponse, OpsGetAuditEntryData, OpsGetAuditEntryError, OpsGetAuditEntryResponse, OpsGetBookingData, OpsGetBookingError, OpsGetBookingResponse, OpsGetCustomerData, OpsGetCustomerError, OpsGetCustomerResponse, OpsGetProductData, OpsGetProductError, OpsGetProductResponse, OpsGetProviderData, OpsGetProviderError, OpsGetProviderResponse, OpsGetTicketData, OpsGetTicketError, OpsGetTicketResponse, OpsGrantSubscriptionData, OpsGrantSubscriptionError, OpsGrantSubscriptionResponse, OpsListAlertsData, OpsListAlertsError, OpsListAlertsResponse, OpsListApplicationsData, OpsListApplicationsError, OpsListApplicationsResponse, OpsListAuditAdminsData, OpsListAuditAdminsError, OpsListAuditAdminsResponse, OpsListAuditEntriesData, OpsListAuditEntriesError, OpsListAuditEntriesResponse, OpsListBookingsData, OpsListBookingsError, OpsListBookingsResponse, OpsListCustomersData, OpsListCustomersError, OpsListCustomersResponse, OpsListProductsData, OpsListProductsError, OpsListProductsResponse, OpsListProvidersData, OpsListProvidersError, OpsListProvidersResponse, OpsListStockData, OpsListStockError, OpsListStockResponse, OpsListSubscriptionPlansData, OpsListSubscriptionPlansError, OpsListSubscriptionPlansResponse, OpsListTicketsData, OpsListTicketsError, OpsListTicketsResponse, OpsLiveMapData, OpsLiveMapError, OpsLiveMapResponse, OpsLogCallAttemptData, OpsLogCallAttemptError, OpsLogCallAttemptResponse, OpsManualCompleteBookingData, OpsManualCompleteBookingError, OpsManualCompleteBookingResponse, OpsManualCompletionContextData, OpsManualCompletionContextError, OpsManualCompletionContextResponse, OpsProviderActiveJobsData, OpsProviderActiveJobsError, OpsProviderActiveJobsResponse, OpsReadAllAlertsData, OpsReadAllAlertsError, OpsReadAllAlertsResponse, OpsReceiveStockData, OpsReceiveStockError, OpsReceiveStockResponse, OpsRecordProductImageData, OpsRecordProductImageError, OpsRecordProductImageResponse, OpsRedispatchBookingData, OpsRedispatchBookingError, OpsRedispatchBookingResponse, OpsRedispatchContextData, OpsRedispatchContextError, OpsRedispatchContextResponse, OpsRefundBookingData, OpsRefundBookingError, OpsRefundBookingResponse, OpsRefundContextData, OpsRefundContextError, OpsRefundContextResponse, OpsRejectApplicationData, OpsRejectApplicationError, OpsRejectApplicationResponse, OpsReplyToTicketData, OpsReplyToTicketError, OpsReplyToTicketResponse, OpsRequestApplicationDocumentsData, OpsRequestApplicationDocumentsError, OpsRequestApplicationDocumentsResponse, OpsRestoreProviderData, OpsRestoreProviderError, OpsRestoreProviderResponse, OpsRevokeSubscriptionData, OpsRevokeSubscriptionError, OpsRevokeSubscriptionResponse, OpsSignProductImageUploadData, OpsSignProductImageUploadError, OpsSignProductImageUploadResponse, OpsSuspendProviderData, OpsSuspendProviderError, OpsSuspendProviderResponse, OpsUndoAssignData, OpsUndoAssignError, OpsUndoAssignResponse, OpsUndoCancelData, OpsUndoCancelError, OpsUndoCancelResponse, OpsUpdateProductData, OpsUpdateProductError, OpsUpdateProductResponse, PendingPaymentsData, PendingPaymentsError, PendingPaymentsResponse, RecordPhotoData, RecordPhotoError, RecordPhotoResponse, RefreshSessionData, RefreshSessionError, RefreshSessionResponse, RegisterDeviceData, RegisterDeviceError, RegisterDeviceResponse, RequestOtpData, RequestOtpError, RequestOtpResponse, ReviewBookingData, ReviewBookingError, ReviewBookingResponse, SetAvailabilityData, SetAvailabilityError, SetAvailabilityResponse, ShellCountersData, ShellCountersError, ShellCountersResponse, SignPhotoUploadData, SignPhotoUploadError, SignPhotoUploadResponse, TechnicianLocationData, TechnicianLocationError, TechnicianLocationResponse2, TransitionBookingData, TransitionBookingError, TransitionBookingResponse, UnregisterDeviceData, UnregisterDeviceError, UnregisterDeviceResponse, UpdateLocationData, UpdateLocationError, UpdateLocationResponse, VerifyOtpData, VerifyOtpError, VerifyOtpResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1871,6 +1871,145 @@ export const opsCurrentPayoutCycleInfiniteOptions = (options?: Options<OpsCurren
     return opts as Omit<typeof opts, 'initialData'>;
 };
 
+export const opsListProductsQueryKey = (options?: Options<OpsListProductsData>) => createQueryKey('opsListProducts', options);
+
+/**
+ * List every product, sellable or draft
+ */
+export const opsListProductsOptions = (options?: Options<OpsListProductsData>) => queryOptions<OpsListProductsResponse, OpsListProductsError, OpsListProductsResponse, ReturnType<typeof opsListProductsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await opsListProducts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: opsListProductsQueryKey(options)
+});
+
+/**
+ * Create a product (draft, not yet sellable)
+ */
+export const opsCreateProductMutation = (options?: Partial<Options<OpsCreateProductData>>): UseMutationOptions<OpsCreateProductResponse, OpsCreateProductError, Options<OpsCreateProductData>> => {
+    const mutationOptions: UseMutationOptions<OpsCreateProductResponse, OpsCreateProductError, Options<OpsCreateProductData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await opsCreateProduct({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const opsGetProductQueryKey = (options: Options<OpsGetProductData>) => createQueryKey('opsGetProduct', options);
+
+/**
+ * Get one product, sellable or draft
+ */
+export const opsGetProductOptions = (options: Options<OpsGetProductData>) => queryOptions<OpsGetProductResponse, OpsGetProductError, OpsGetProductResponse, ReturnType<typeof opsGetProductQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await opsGetProduct({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: opsGetProductQueryKey(options)
+});
+
+/**
+ * Edit a product, including marking it sellable
+ */
+export const opsUpdateProductMutation = (options?: Partial<Options<OpsUpdateProductData>>): UseMutationOptions<OpsUpdateProductResponse, OpsUpdateProductError, Options<OpsUpdateProductData>> => {
+    const mutationOptions: UseMutationOptions<OpsUpdateProductResponse, OpsUpdateProductError, Options<OpsUpdateProductData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await opsUpdateProduct({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Record an uploaded product image
+ */
+export const opsRecordProductImageMutation = (options?: Partial<Options<OpsRecordProductImageData>>): UseMutationOptions<OpsRecordProductImageResponse, OpsRecordProductImageError, Options<OpsRecordProductImageData>> => {
+    const mutationOptions: UseMutationOptions<OpsRecordProductImageResponse, OpsRecordProductImageError, Options<OpsRecordProductImageData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await opsRecordProductImage({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Sign a product image upload
+ */
+export const opsSignProductImageUploadMutation = (options?: Partial<Options<OpsSignProductImageUploadData>>): UseMutationOptions<OpsSignProductImageUploadResponse, OpsSignProductImageUploadError, Options<OpsSignProductImageUploadData>> => {
+    const mutationOptions: UseMutationOptions<OpsSignProductImageUploadResponse, OpsSignProductImageUploadError, Options<OpsSignProductImageUploadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await opsSignProductImageUpload({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const opsListStockQueryKey = (options: Options<OpsListStockData>) => createQueryKey('opsListStock', options);
+
+/**
+ * List a product's units
+ */
+export const opsListStockOptions = (options: Options<OpsListStockData>) => queryOptions<OpsListStockResponse, OpsListStockError, OpsListStockResponse, ReturnType<typeof opsListStockQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await opsListStock({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: opsListStockQueryKey(options)
+});
+
+/**
+ * Receive serial-numbered stock
+ */
+export const opsReceiveStockMutation = (options?: Partial<Options<OpsReceiveStockData>>): UseMutationOptions<OpsReceiveStockResponse, OpsReceiveStockError, Options<OpsReceiveStockData>> => {
+    const mutationOptions: UseMutationOptions<OpsReceiveStockResponse, OpsReceiveStockError, Options<OpsReceiveStockData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await opsReceiveStock({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const opsListProvidersQueryKey = (options?: Options<OpsListProvidersData>) => createQueryKey('opsListProviders', options);
 
 /**
@@ -2176,6 +2315,42 @@ export const capturePaymentMutation = (options?: Partial<Options<CapturePaymentD
     };
     return mutationOptions;
 };
+
+export const listProductsQueryKey = (options?: Options<ListProductsData>) => createQueryKey('listProducts', options);
+
+/**
+ * Browse sellable appliances
+ */
+export const listProductsOptions = (options?: Options<ListProductsData>) => queryOptions<ListProductsResponse, ListProductsError, ListProductsResponse, ReturnType<typeof listProductsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listProducts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listProductsQueryKey(options)
+});
+
+export const getProductQueryKey = (options: Options<GetProductData>) => createQueryKey('getProduct', options);
+
+/**
+ * Get a sellable appliance
+ */
+export const getProductOptions = (options: Options<GetProductData>) => queryOptions<GetProductResponse, GetProductError, GetProductResponse, ReturnType<typeof getProductQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getProduct({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getProductQueryKey(options)
+});
 
 export const checkServiceabilityQueryKey = (options: Options<CheckServiceabilityData>) => createQueryKey('checkServiceability', options);
 

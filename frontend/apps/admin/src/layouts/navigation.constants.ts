@@ -9,6 +9,7 @@ import {
   Map,
   MessageSquare,
   Menu,
+  Package,
   Settings,
   Siren,
   Tags,
@@ -126,6 +127,9 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
     // every one of these items works, and the old label read as "disabled" (audit W2-7).
     titleKey: "nav.groupFinance",
     items: [
+      // Real, unlike its siblings here — the appliance store catalogue (slice C1) has a working
+      // backend and a working screen, so it carries no `comingSoon` flag and no version pill.
+      { to: ROUTES.products, labelKey: "nav.products", icon: Package, end: true },
       { to: ROUTES.services, labelKey: "nav.services", icon: Tags },
       { to: ROUTES.payouts, labelKey: "nav.payouts", icon: Landmark },
       { to: ROUTES.reports, labelKey: "nav.reports", icon: Download },

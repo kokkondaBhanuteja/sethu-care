@@ -51,6 +51,14 @@ export const ADMIN_ACTIONS = {
   revokeDevice: "device.revoke",
   grantSubscription: "subscription.grant",
   revokeSubscription: "subscription.revoke",
+  // The appliance store catalogue (slice C1). Back-office catalogue maintenance, not a
+  // customer-facing or financial action of its own — no step-up, no reason, no undo, the same
+  // tier as addNote/contactParty. (Receiving stock is included here rather than treated as
+  // separate: it is still just catalogue upkeep, and only ever affects rows with no owner yet.)
+  createProduct: "product.create",
+  updateProduct: "product.update",
+  uploadProductImage: "product.upload_image",
+  receiveStock: "product.receive_stock",
 } as const;
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[keyof typeof ADMIN_ACTIONS];
@@ -63,6 +71,22 @@ export const ACTION_POLICIES: Readonly<Record<AdminAction, ActionPolicy>> = {
   [ADMIN_ACTIONS.acknowledgeAlert]: policy(ADMIN_ACTIONS.acknowledgeAlert, RISK_LEVELS.low, {}),
   [ADMIN_ACTIONS.addNote]: policy(ADMIN_ACTIONS.addNote, RISK_LEVELS.low, {}),
   [ADMIN_ACTIONS.contactParty]: policy(ADMIN_ACTIONS.contactParty, RISK_LEVELS.low, {}),
+  // NOT audited (honestly): unlike every other mutation below, the backend for slice C1
+  // (internal/httpapi/admin_products.go) writes no audit_logs entry for these — there is no
+  // audit.Record call anywhere in that handler. Marking `audited: true` here would claim an
+  // accountability trail that does not exist; `permissions.test.ts` pins this list.
+  [ADMIN_ACTIONS.createProduct]: policy(ADMIN_ACTIONS.createProduct, RISK_LEVELS.low, {
+    audited: false,
+  }),
+  [ADMIN_ACTIONS.updateProduct]: policy(ADMIN_ACTIONS.updateProduct, RISK_LEVELS.low, {
+    audited: false,
+  }),
+  [ADMIN_ACTIONS.uploadProductImage]: policy(ADMIN_ACTIONS.uploadProductImage, RISK_LEVELS.low, {
+    audited: false,
+  }),
+  [ADMIN_ACTIONS.receiveStock]: policy(ADMIN_ACTIONS.receiveStock, RISK_LEVELS.low, {
+    audited: false,
+  }),
 
   [ADMIN_ACTIONS.assignProvider]: policy(ADMIN_ACTIONS.assignProvider, RISK_LEVELS.medium, {
     undoWindowMs: 30 * SECONDS,

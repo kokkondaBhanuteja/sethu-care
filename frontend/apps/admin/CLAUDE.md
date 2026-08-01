@@ -71,8 +71,12 @@ Almost the whole console runs on real endpoints: dashboard, bookings, the rescue
 live map, audit, providers, applications, auth, settings, **customers** (`internal/customerops`,
 including the quiet subscription's grant/revoke — `internal/subscription`, surfaced on the
 customer profile only, docs/superpowers/specs/2026-08-01-quiet-subscription-design.md — see
-`features/customers/CLAUDE.md`) and **analytics** (`internal/ops/analytics.go`). Every one keeps
-its mock branch behind `env.useMocks`, so dev and the e2e suite need no backend.
+`features/customers/CLAUDE.md`), **analytics** (`internal/ops/analytics.go`) and **products**
+(`internal/catalog`'s appliance-store slice C1 — `/ops/products*`, see
+`features/products/CLAUDE.md`). Every one keeps its mock branch behind `env.useMocks`, so dev and
+the e2e suite need no backend. Products is desktop-only by product rule, same tier as Payouts and
+Services (§1.5) — the one entry in the "Finance & config" sidebar group that is real rather than a
+placeholder.
 
 Two families are still 501 and stay mock-backed on both branches: **payouts**, and **support
 tickets** — the latter has no table, domain service or intake flow anywhere in the system, so

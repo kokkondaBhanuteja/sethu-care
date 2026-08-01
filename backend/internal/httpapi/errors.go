@@ -103,8 +103,21 @@ func classify(err error) (int, string) {
 		errors.Is(err, reviews.ErrBookingNotFound),
 		errors.Is(err, verification.ErrBookingNotFound),
 		errors.Is(err, alert.ErrAlertNotFound),
-		errors.Is(err, audit.ErrEntryNotFound):
+		errors.Is(err, audit.ErrEntryNotFound),
+		errors.Is(err, catalog.ErrProductModelNotFound):
 		return http.StatusNotFound, err.Error()
+
+	case errors.Is(err, catalog.ErrProductModelDuplicate),
+		errors.Is(err, catalog.ErrSerialNumberTaken):
+		// The record already exists — retriable by choosing a different brand/model or
+		// serial number, not a client bug.
+		return http.StatusConflict, err.Error()
+
+	case errors.Is(err, catalog.ErrProductRequiresImage):
+		// Well-formed request the domain refuses: the product_models_sellable_requires_image
+		// trigger (00031_product_catalogue_and_images.sql) is the actual enforcement point;
+		// this is its status-code mapping.
+		return http.StatusUnprocessableEntity, err.Error()
 
 	case errors.Is(err, address.ErrInvalidCoordinates),
 		errors.Is(err, address.ErrInvalidAddress):

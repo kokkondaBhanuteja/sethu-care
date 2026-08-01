@@ -1,5 +1,5 @@
 import { NavLink } from "react-router";
-import { CalendarDays, Home, User } from "lucide-react";
+import { CalendarDays, Home, ShoppingBag, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 import { cn } from "@sethu/ui-web";
@@ -10,6 +10,7 @@ import { TABS } from "../routes/routes.constants";
 // presentation — the constants file must stay importable by a guard without pulling in lucide.
 const TAB_ICONS: Readonly<Record<string, LucideIcon>> = {
   "nav.home": Home,
+  "nav.store": ShoppingBag,
   "nav.bookings": CalendarDays,
   "nav.account": User,
 };

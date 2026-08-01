@@ -17,6 +17,8 @@ import { PaymentScreen } from "./features/payment/PaymentScreen";
 import { PushOptInPrompt } from "./features/push/PushOptInPrompt";
 import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
 import { ReviewScreen } from "./features/review/ReviewScreen";
+import { ProductDetailScreen } from "./features/store/ProductDetailScreen";
+import { StoreScreen } from "./features/store/StoreScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
 import { RequireAuth } from "./routes/RequireAuth";
 import { ROUTE_PATTERNS } from "./routes/routes.constants";
@@ -62,6 +64,13 @@ export default function App() {
         <Route path={ROUTE_PATTERNS.home} element={<CatalogScreen />} />
         <Route path={ROUTE_PATTERNS.services} element={<CatalogScreen />} />
         <Route path={ROUTE_PATTERNS.service} element={<ServiceDetailScreen />} />
+
+        {/* The appliance store (slice C1): browse + detail only, no session required — same
+          reasoning as the service catalogue above. No cart/checkout route exists yet on purpose
+          (C2), so there is nothing past detail to guard. */}
+        <Route path={ROUTE_PATTERNS.store} element={<StoreScreen />} />
+        <Route path={ROUTE_PATTERNS.product} element={<ProductDetailScreen />} />
+
         <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
 
         {/* The tail of the funnel and the account tab need a customer; browsing does not. */}

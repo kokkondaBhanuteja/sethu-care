@@ -76,6 +76,17 @@ export const ROUTES = {
   payouts: "/payouts",
   reports: "/reports",
   platformSettings: "/settings/platform",
+
+  /**
+   * The appliance store catalogue (slice C1 — catalogue, images, browsing; no cart/checkout, see
+   * docs/superpowers/specs/2026-08-01-appliance-store-design.md). Desktop-only like Services and
+   * Payouts (`SURFACES.desktopOnly` below): creating a product, uploading photos and typing a
+   * batch of serial numbers is desk work, not phone work (spec §1.5's own reasoning for this
+   * whole "Finance & config" group).
+   */
+  products: "/products",
+  productNew: "/products/new",
+  productDetail: (productId: string) => `/products/${productId}`,
 } as const;
 
 /** Route-path patterns as React Router sees them — with `:param` rather than a built value. */
@@ -92,6 +103,7 @@ export const ROUTE_PATTERNS = {
   alertDetail: "/alerts/:alertId",
   customerDetail: "/customers/:customerId",
   ticketDetail: "/tickets/:ticketId",
+  productDetail: "/products/:productId",
 } as const;
 
 export interface RouteMeta {
@@ -176,6 +188,9 @@ export const ROUTE_TABLE: readonly RouteMeta[] = [
   { pattern: ROUTES.payouts, tab: null, surface: SURFACES.desktopOnly },
   { pattern: ROUTES.reports, tab: null, surface: SURFACES.desktopOnly },
   { pattern: ROUTES.platformSettings, tab: null, surface: SURFACES.desktopOnly },
+  { pattern: ROUTES.products, tab: null, surface: SURFACES.desktopOnly },
+  { pattern: ROUTES.productNew, tab: null, surface: SURFACES.desktopOnly },
+  { pattern: ROUTE_PATTERNS.productDetail, tab: null, surface: SURFACES.desktopOnly },
 
   { pattern: ROUTES.unlock, tab: null, surface: SURFACES.mobileOnly },
 ];

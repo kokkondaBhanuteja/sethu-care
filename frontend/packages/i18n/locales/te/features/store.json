@@ -1,0 +1,17 @@
+{
+  "browse": {
+    "title": "స్టోర్",
+    "emptyTitle": "ఇంకా అమ్మకానికి ఏమీ లేదు",
+    "emptySubtitle": "త్వరలో మళ్లీ చూడండి — మేము స్టోర్‌కు ఉపకరణాలను జోడిస్తున్నాము."
+  },
+  "card": {
+    "inStock": "స్టాక్‌లో ఉంది",
+    "outOfStock": "స్టాక్ లేదు"
+  },
+  "image": {
+    "productAlt": "{{brand}} {{model}} ఫోటో"
+  },
+  "detail": {
+    "warranty": "{{count}}-నెలల వారంటీ"
+  }
+}

@@ -7,9 +7,24 @@ Owns the HSOS service tree: categories, skills, services, priced variants, and t
 - Public reads: `ListCategories`, `ListServices` (services + active variants, assembled from two queries), `GetService` (variants + booking-time questions).
 - Admin writes: `CreateCategory`, `CreateService`, `CreateVariant`.
 - Validate `AssignmentMode` and non-negative prices before hitting the DB; translate FK violations (23503) into `ErrCategoryNotFound`/`ErrServiceNotFound`.
+- The appliance store catalogue (slice C1 — `products.go`, see
+  `docs/superpowers/specs/2026-08-01-appliance-store-design.md`): `CreateProductModel`/
+  `UpdateProductModel`/`GetProductModel`/`ListProductModels` (admin, any sellable state) and
+  `GetSellableProductModel`/`ListSellableProductModels` (customer, `is_sellable` only), plus
+  `AddProductImage`/`ListProductImages`, `ReceiveStock`/`ListStock`, and `CountAvailableUnits` — the
+  one exported read that exists specifically so a test can assert availability is a live count of
+  `product_units` with `sold_at IS NULL`, never a cached field.
 
 ## Owns
 `categories`, `skills`, `services`, `service_variants`, `question_defs`, `product_*`.
+
+**`product_models_sellable_requires_image` is a DATABASE TRIGGER, not a Go check**
+(`db/migrations/00031_product_catalogue_and_images.sql`) — it fires on every INSERT and on any
+UPDATE that touches `is_sellable`, and refuses (SQLSTATE `check_violation`) unless a
+`product_images` row already exists for that model. `UpdateProductModel` does NOT re-implement this
+rule in Go; it only translates the trigger's refusal into `ErrProductRequiresImage`
+(`isCheckViolation`, `storage.IsSQLState(err, "23514")`). Putting the rule only in Go would let a
+seed script or a future handler bypass it — the trigger is the one place nothing can.
 
 ## Allowed Dependencies
 `money`, `storage` (+`sqlcgen`), stdlib, `pgx`, `google/uuid`.
@@ -20,6 +35,7 @@ Any consumer (`ledger`/`notifications`/`ops`/`verification`/`reviews`/`media`) a
 ## Contains
 - `catalog.go` — the application service is named `Catalog` (the domain noun `Service` is a bookable service, so `catalog.Service` would collide). `New(pool)`; `Category`/`Service`/`Variant`/`Question` types; reads and writes above; `ErrServiceNotFound`, `ErrCategoryNotFound`.
 - `enums.go` — `AssignmentMode` (AUTO/MANUAL) and `QuestionKind` (TEXT/SINGLE_CHOICE/PHOTO, with `RequiresOptions`). Full enum pattern + DB CHECK + drift test.
+- `products.go` — the appliance store catalogue (slice C1). `ProductModel`/`ProductImage`/`ProductUnit` types; `ErrProductModelNotFound`/`ErrProductModelDuplicate`/`ErrProductRequiresImage`/`ErrSerialNumberTaken`. No new enum-backed column shipped here (`is_sellable` is a plain bool), so `internal/schema/drift_test.go` needed no new case — that test only guards TEXT-column-plus-CHECK vocabularies. `ProductModel.Images`/`AvailableUnits`/`TotalUnits` are populated by `attachImagesAndAvailability`, a batch loader (one query for every model's images, one for every model's available-unit count) shared by every LIST/GET read, the same shape `ListServices` already uses for variants.
 
 ## Examples
 ```go

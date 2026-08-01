@@ -85,11 +85,20 @@ describe("the risk register", () => {
     expect(withoutReason).toEqual([ADMIN_ACTIONS.revokeDevice]);
   });
 
-  it("audits everything except search", () => {
+  it("audits everything except search and the C1 product-catalogue actions", () => {
     const unaudited = Object.values(ACTION_POLICIES)
       .filter((policy) => !policy.audited)
       .map((policy) => policy.id);
-    expect(unaudited).toEqual([ADMIN_ACTIONS.search]);
+    // The product actions are honestly unaudited: internal/httpapi/admin_products.go (slice C1)
+    // writes no audit_logs entry for create/update/upload-image/receive-stock — see the comment
+    // on those policies in actions.ts.
+    expect(unaudited).toEqual([
+      ADMIN_ACTIONS.search,
+      ADMIN_ACTIONS.createProduct,
+      ADMIN_ACTIONS.updateProduct,
+      ADMIN_ACTIONS.uploadProductImage,
+      ADMIN_ACTIONS.receiveStock,
+    ]);
   });
 
   it("never marks an action step-up-required without also making it high risk or worse", () => {

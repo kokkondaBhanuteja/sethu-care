@@ -218,6 +218,43 @@ components:
         - defaultLandingRoute
         - haptics
       type: object
+    AdminProductResponse:
+      additionalProperties: false
+      properties:
+        available_units:
+          format: int32
+          type: integer
+        brand:
+          type: string
+        category_id:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        images:
+          items:
+            $ref: "#/components/schemas/ProductImageResponse"
+          type:
+            - array
+            - "null"
+        is_sellable:
+          type: boolean
+        list_price:
+          description: Rupees, e.g. "15999.00"
+          type: string
+        list_price_paise:
+          format: int64
+          type: integer
+        model:
+          type: string
+        total_units:
+          format: int32
+          type: integer
+        warranty_months:
+          format: int32
+          type: integer
+      type: object
     AdminProfile:
       additionalProperties: false
       properties:
@@ -2410,6 +2447,24 @@ components:
           format: int32
           type: integer
       type: object
+    CreateProductRequest:
+      additionalProperties: false
+      properties:
+        brand:
+          type: string
+        category_id:
+          type: string
+        description:
+          type: string
+        list_price:
+          description: Rupees, e.g. "15999" or "15999.00"
+          type: string
+        model:
+          type: string
+        warranty_months:
+          format: int32
+          type: integer
+      type: object
     CreateRequest:
       additionalProperties: false
       properties:
@@ -3045,6 +3100,16 @@ components:
             - array
             - "null"
       type: object
+    ListAdminProductsOutputBody:
+      additionalProperties: false
+      properties:
+        products:
+          items:
+            $ref: "#/components/schemas/AdminProductResponse"
+          type:
+            - array
+            - "null"
+      type: object
     ListCategoriesOutputBody:
       additionalProperties: false
       properties:
@@ -3065,12 +3130,32 @@ components:
             - array
             - "null"
       type: object
+    ListProductsOutputBody:
+      additionalProperties: false
+      properties:
+        products:
+          items:
+            $ref: "#/components/schemas/ProductResponse"
+          type:
+            - array
+            - "null"
+      type: object
     ListServicesOutputBody:
       additionalProperties: false
       properties:
         services:
           items:
             $ref: "#/components/schemas/ServiceResponse"
+          type:
+            - array
+            - "null"
+      type: object
+    ListStockOutputBody:
+      additionalProperties: false
+      properties:
+        units:
+          items:
+            $ref: "#/components/schemas/StockUnitResponse"
           type:
             - array
             - "null"
@@ -3855,6 +3940,48 @@ components:
         url:
           type: string
       type: object
+    ProductImageResponse:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        sort_order:
+          format: int32
+          type: integer
+        url:
+          type: string
+      type: object
+    ProductResponse:
+      additionalProperties: false
+      properties:
+        brand:
+          type: string
+        category_id:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+        images:
+          items:
+            $ref: "#/components/schemas/ProductImageResponse"
+          type:
+            - array
+            - "null"
+        in_stock:
+          type: boolean
+        list_price:
+          description: Rupees, e.g. "15999.00" — the SEND format, never for display.
+          type: string
+        list_price_paise:
+          format: int64
+          type: integer
+        model:
+          type: string
+        warranty_months:
+          format: int32
+          type: integer
+      type: object
     ProviderActiveJob:
       additionalProperties: false
       properties:
@@ -4519,6 +4646,26 @@ components:
       required:
         - markedRead
       type: object
+    ReceiveStockOutputBody:
+      additionalProperties: false
+      properties:
+        units:
+          items:
+            $ref: "#/components/schemas/StockUnitResponse"
+          type:
+            - array
+            - "null"
+      type: object
+    ReceiveStockRequest:
+      additionalProperties: false
+      properties:
+        serial_numbers:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      type: object
     ReconciliationOutputBody:
       additionalProperties: false
       properties:
@@ -4535,6 +4682,16 @@ components:
         kind:
           type: string
         status:
+          type: string
+      type: object
+    RecordProductImageRequest:
+      additionalProperties: false
+      properties:
+        public_id:
+          type: string
+        signature:
+          type: string
+        version:
           type: string
       type: object
     RecordRequest:
@@ -5197,6 +5354,22 @@ components:
         status:
           type: string
       type: object
+    StockUnitResponse:
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        owner_user_id:
+          type: string
+        serial_number:
+          type: string
+        sold:
+          type: boolean
+        sold_at:
+          type: string
+        warranty_expires_at:
+          type: string
+      type: object
     SubscriptionPlanItem:
       additionalProperties: false
       properties:
@@ -5622,6 +5795,24 @@ components:
         - digestTime
         - quietHours
         - vibrate
+      type: object
+    UpdateProductRequest:
+      additionalProperties: false
+      properties:
+        brand:
+          type: string
+        description:
+          type: string
+        is_sellable:
+          type: boolean
+        list_price:
+          description: Rupees, e.g. "15999" or "15999.00"
+          type: string
+        model:
+          type: string
+        warranty_months:
+          format: int32
+          type: integer
       type: object
     UpdateSecuritySettingsRequest:
       additionalProperties: false
@@ -8912,6 +9103,249 @@ paths:
       summary: The open settlement cycle
       tags:
         - Ops Payouts
+  /ops/products:
+    get:
+      operationId: opsListProducts
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListAdminProductsOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: List every product, sellable or draft
+      tags:
+        - Products
+    post:
+      operationId: opsCreateProduct
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProductResponse"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Create a product (draft, not yet sellable)
+      tags:
+        - Products
+  /ops/products/{id}:
+    get:
+      operationId: opsGetProduct
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProductResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Get one product, sellable or draft
+      tags:
+        - Products
+    patch:
+      operationId: opsUpdateProduct
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProductResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Edit a product, including marking it sellable
+      tags:
+        - Products
+  /ops/products/{id}/images:
+    post:
+      operationId: opsRecordProductImage
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordProductImageRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductImageResponse"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Record an uploaded product image
+      tags:
+        - Products
+  /ops/products/{id}/images/signature:
+    post:
+      operationId: opsSignProductImageUpload
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignatureResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Sign a product image upload
+      tags:
+        - Products
+  /ops/products/{id}/stock:
+    get:
+      operationId: opsListStock
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListStockOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: List a product's units
+      tags:
+        - Products
+    post:
+      operationId: opsReceiveStock
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiveStockRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiveStockOutputBody"
+          description: Created
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: Receive serial-numbered stock
+      tags:
+        - Products
   /ops/providers:
     get:
       operationId: opsListProviders
@@ -9485,6 +9919,53 @@ paths:
       summary: Confirm a UPI payment landed
       tags:
         - Payments
+  /products:
+    get:
+      operationId: listProducts
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListProductsOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Browse sellable appliances
+      tags:
+        - Products
+  /products/{id}:
+    get:
+      operationId: getProduct
+      parameters:
+        - description: Product model id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Product model id
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Get a sellable appliance
+      tags:
+        - Products
   /serviceability/{pincode}:
     get:
       operationId: checkServiceability

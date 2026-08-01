@@ -130,6 +130,24 @@ export type AdminPreferences = {
     haptics: boolean;
 };
 
+export type AdminProductResponse = {
+    available_units?: number;
+    brand?: string;
+    category_id?: string;
+    description?: string;
+    id?: string;
+    images?: Array<ProductImageResponse> | null;
+    is_sellable?: boolean;
+    /**
+     * Rupees, e.g. "15999.00"
+     */
+    list_price?: string;
+    list_price_paise?: number;
+    model?: string;
+    total_units?: number;
+    warranty_months?: number;
+};
+
 export type AdminProfile = {
     activity: AdminActivitySummary;
     adminId: string;
@@ -1132,6 +1150,18 @@ export type CreateCategoryRequest = {
     sort_order?: number;
 };
 
+export type CreateProductRequest = {
+    brand?: string;
+    category_id?: string;
+    description?: string;
+    /**
+     * Rupees, e.g. "15999" or "15999.00"
+     */
+    list_price?: string;
+    model?: string;
+    warranty_months?: number;
+};
+
 export type CreateRequest = {
     address_id?: string;
     quantity?: number;
@@ -1447,6 +1477,10 @@ export type ListAddressesOutputBody = {
     addresses?: Array<AddressResponse> | null;
 };
 
+export type ListAdminProductsOutputBody = {
+    products?: Array<AdminProductResponse> | null;
+};
+
 export type ListCategoriesOutputBody = {
     categories?: Array<CategoryResponse> | null;
 };
@@ -1455,8 +1489,16 @@ export type ListPhotosOutputBody = {
     photos?: Array<PhotoResponse> | null;
 };
 
+export type ListProductsOutputBody = {
+    products?: Array<ProductResponse> | null;
+};
+
 export type ListServicesOutputBody = {
     services?: Array<ServiceResponse> | null;
+};
+
+export type ListStockOutputBody = {
+    units?: Array<StockUnitResponse> | null;
 };
 
 export type LiveMapSnapshot = {
@@ -1812,6 +1854,28 @@ export type PhotoResponse = {
     url?: string;
 };
 
+export type ProductImageResponse = {
+    id?: string;
+    sort_order?: number;
+    url?: string;
+};
+
+export type ProductResponse = {
+    brand?: string;
+    category_id?: string;
+    description?: string;
+    id?: string;
+    images?: Array<ProductImageResponse> | null;
+    in_stock?: boolean;
+    /**
+     * Rupees, e.g. "15999.00" — the SEND format, never for display.
+     */
+    list_price?: string;
+    list_price_paise?: number;
+    model?: string;
+    warranty_months?: number;
+};
+
 export type ProviderActiveJob = {
     amountPaise: number;
     bookingId: string;
@@ -2067,6 +2131,14 @@ export type ReadAllAlertsResult = {
     markedRead: number;
 };
 
+export type ReceiveStockOutputBody = {
+    units?: Array<StockUnitResponse> | null;
+};
+
+export type ReceiveStockRequest = {
+    serial_numbers?: Array<string> | null;
+};
+
 export type ReconciliationOutputBody = {
     reconciliation?: Array<CashPositionResponse> | null;
 };
@@ -2074,6 +2146,12 @@ export type ReconciliationOutputBody = {
 export type RecordPhotoOutputBody = {
     kind?: string;
     status?: string;
+};
+
+export type RecordProductImageRequest = {
+    public_id?: string;
+    signature?: string;
+    version?: string;
 };
 
 export type RecordRequest = {
@@ -2372,6 +2450,15 @@ export type StatusOutputBody = {
     status?: string;
 };
 
+export type StockUnitResponse = {
+    id?: string;
+    owner_user_id?: string;
+    serial_number?: string;
+    sold?: boolean;
+    sold_at?: string;
+    warranty_expires_at?: string;
+};
+
 export type SubscriptionPlanItem = {
     /**
      * Basis points; 1000 = 10%.
@@ -2552,6 +2639,18 @@ export type UpdateNotificationSettingsRequest = {
     digestTime: ClockTime;
     quietHours: QuietHours;
     vibrate: boolean;
+};
+
+export type UpdateProductRequest = {
+    brand?: string;
+    description?: string;
+    is_sellable?: boolean;
+    /**
+     * Rupees, e.g. "15999" or "15999.00"
+     */
+    list_price?: string;
+    model?: string;
+    warranty_months?: number;
 };
 
 export type UpdateSecuritySettingsRequest = {
@@ -5581,6 +5680,236 @@ export type OpsCurrentPayoutCycleResponses = {
 
 export type OpsCurrentPayoutCycleResponse = OpsCurrentPayoutCycleResponses[keyof OpsCurrentPayoutCycleResponses];
 
+export type OpsListProductsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ops/products';
+};
+
+export type OpsListProductsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsListProductsError = OpsListProductsErrors[keyof OpsListProductsErrors];
+
+export type OpsListProductsResponses = {
+    /**
+     * OK
+     */
+    200: ListAdminProductsOutputBody;
+};
+
+export type OpsListProductsResponse = OpsListProductsResponses[keyof OpsListProductsResponses];
+
+export type OpsCreateProductData = {
+    body: CreateProductRequest;
+    path?: never;
+    query?: never;
+    url: '/ops/products';
+};
+
+export type OpsCreateProductErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsCreateProductError = OpsCreateProductErrors[keyof OpsCreateProductErrors];
+
+export type OpsCreateProductResponses = {
+    /**
+     * Created
+     */
+    201: AdminProductResponse;
+};
+
+export type OpsCreateProductResponse = OpsCreateProductResponses[keyof OpsCreateProductResponses];
+
+export type OpsGetProductData = {
+    body?: never;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}';
+};
+
+export type OpsGetProductErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsGetProductError = OpsGetProductErrors[keyof OpsGetProductErrors];
+
+export type OpsGetProductResponses = {
+    /**
+     * OK
+     */
+    200: AdminProductResponse;
+};
+
+export type OpsGetProductResponse = OpsGetProductResponses[keyof OpsGetProductResponses];
+
+export type OpsUpdateProductData = {
+    body: UpdateProductRequest;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}';
+};
+
+export type OpsUpdateProductErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsUpdateProductError = OpsUpdateProductErrors[keyof OpsUpdateProductErrors];
+
+export type OpsUpdateProductResponses = {
+    /**
+     * OK
+     */
+    200: AdminProductResponse;
+};
+
+export type OpsUpdateProductResponse = OpsUpdateProductResponses[keyof OpsUpdateProductResponses];
+
+export type OpsRecordProductImageData = {
+    body: RecordProductImageRequest;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}/images';
+};
+
+export type OpsRecordProductImageErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsRecordProductImageError = OpsRecordProductImageErrors[keyof OpsRecordProductImageErrors];
+
+export type OpsRecordProductImageResponses = {
+    /**
+     * Created
+     */
+    201: ProductImageResponse;
+};
+
+export type OpsRecordProductImageResponse = OpsRecordProductImageResponses[keyof OpsRecordProductImageResponses];
+
+export type OpsSignProductImageUploadData = {
+    body?: never;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}/images/signature';
+};
+
+export type OpsSignProductImageUploadErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsSignProductImageUploadError = OpsSignProductImageUploadErrors[keyof OpsSignProductImageUploadErrors];
+
+export type OpsSignProductImageUploadResponses = {
+    /**
+     * OK
+     */
+    200: SignatureResponse;
+};
+
+export type OpsSignProductImageUploadResponse = OpsSignProductImageUploadResponses[keyof OpsSignProductImageUploadResponses];
+
+export type OpsListStockData = {
+    body?: never;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}/stock';
+};
+
+export type OpsListStockErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsListStockError = OpsListStockErrors[keyof OpsListStockErrors];
+
+export type OpsListStockResponses = {
+    /**
+     * OK
+     */
+    200: ListStockOutputBody;
+};
+
+export type OpsListStockResponse = OpsListStockResponses[keyof OpsListStockResponses];
+
+export type OpsReceiveStockData = {
+    body: ReceiveStockRequest;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/products/{id}/stock';
+};
+
+export type OpsReceiveStockErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OpsReceiveStockError = OpsReceiveStockErrors[keyof OpsReceiveStockErrors];
+
+export type OpsReceiveStockResponses = {
+    /**
+     * Created
+     */
+    201: ReceiveStockOutputBody;
+};
+
+export type OpsReceiveStockResponse = OpsReceiveStockResponses[keyof OpsReceiveStockResponses];
+
 export type OpsListProvidersData = {
     body?: never;
     path?: never;
@@ -6091,6 +6420,61 @@ export type CapturePaymentResponses = {
 };
 
 export type CapturePaymentResponse = CapturePaymentResponses[keyof CapturePaymentResponses];
+
+export type ListProductsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/products';
+};
+
+export type ListProductsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type ListProductsError = ListProductsErrors[keyof ListProductsErrors];
+
+export type ListProductsResponses = {
+    /**
+     * OK
+     */
+    200: ListProductsOutputBody;
+};
+
+export type ListProductsResponse = ListProductsResponses[keyof ListProductsResponses];
+
+export type GetProductData = {
+    body?: never;
+    path: {
+        /**
+         * Product model id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/products/{id}';
+};
+
+export type GetProductErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type GetProductError = GetProductErrors[keyof GetProductErrors];
+
+export type GetProductResponses = {
+    /**
+     * OK
+     */
+    200: ProductResponse;
+};
+
+export type GetProductResponse = GetProductResponses[keyof GetProductResponses];
 
 export type CheckServiceabilityData = {
     body?: never;

@@ -1,0 +1,17 @@
+{
+  "browse": {
+    "title": "स्टोर",
+    "emptyTitle": "अभी बिक्री के लिए कुछ नहीं है",
+    "emptySubtitle": "जल्द ही फिर देखें — हम स्टोर में उपकरण जोड़ रहे हैं।"
+  },
+  "card": {
+    "inStock": "स्टॉक में",
+    "outOfStock": "स्टॉक ख़त्म"
+  },
+  "image": {
+    "productAlt": "{{brand}} {{model}} की फ़ोटो"
+  },
+  "detail": {
+    "warranty": "{{count}}-महीने की वारंटी"
+  }
+}

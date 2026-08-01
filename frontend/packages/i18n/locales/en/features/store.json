@@ -1,0 +1,17 @@
+{
+  "browse": {
+    "title": "Store",
+    "emptyTitle": "Nothing on sale yet",
+    "emptySubtitle": "Check back soon — we're adding appliances to the store."
+  },
+  "card": {
+    "inStock": "In stock",
+    "outOfStock": "Out of stock"
+  },
+  "image": {
+    "productAlt": "Photo of {{brand}} {{model}}"
+  },
+  "detail": {
+    "warranty": "{{count}}-month warranty"
+  }
+}

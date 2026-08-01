@@ -5,6 +5,10 @@ export const ROUTES = {
   home: "/",
   services: "/services",
   service: (serviceId: string) => `/services/${serviceId}`,
+  /** The appliance store's browse screen (slice C1 — catalogue, images, browsing only: no cart,
+   *  no checkout, no buy button — see docs/superpowers/specs/2026-08-01-appliance-store-design.md). */
+  store: "/store",
+  product: (productId: string) => `/store/${productId}`,
   signIn: "/sign-in",
   address: "/address",
   confirm: "/confirm",
@@ -25,6 +29,8 @@ export const ROUTE_PATTERNS = {
   home: "/",
   services: "/services",
   service: "/services/:serviceId",
+  store: "/store",
+  product: "/store/:productId",
   signIn: "/sign-in",
   address: "/address",
   confirm: "/confirm",
@@ -37,14 +43,16 @@ export const ROUTE_PATTERNS = {
 } as const;
 
 /**
- * The four tabs, in bar order.
+ * The tabs, in bar order.
  *
  * Deliberately not "Offers": there is no offers feature in slice 1, and a tab that opens an empty
  * screen is worse than one that is not there. `common:nav.*` still carries the key for when it is
- * real.
+ * real. "Store" is real as of slice C1 (browse + detail only — no buy button yet, see
+ * docs/superpowers/specs/2026-08-01-appliance-store-design.md).
  */
 export const TABS = [
   { path: ROUTES.home, labelKey: "nav.home" },
+  { path: ROUTES.store, labelKey: "nav.store" },
   { path: ROUTES.bookings, labelKey: "nav.bookings" },
   { path: ROUTES.account, labelKey: "nav.account" },
 ] as const;
@@ -59,6 +67,7 @@ export type TabDefinition = (typeof TABS)[number];
 export const PUBLIC_ROUTES: readonly string[] = [
   ROUTES.home,
   ROUTES.services,
+  ROUTES.store,
   ROUTES.signIn,
   // Account is public because it owns the LANGUAGE switch. Someone who cannot read English needs to
   // change language before they can get through sign-in, so gating this tab would strand exactly the

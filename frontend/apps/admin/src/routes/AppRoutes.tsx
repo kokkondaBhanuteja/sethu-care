@@ -59,6 +59,9 @@ const TicketDetailPage = lazy(() => import("../pages/TicketDetailPage"));
 const AnalyticsPage = lazy(() => import("../pages/AnalyticsPage"));
 
 const PayoutsPage = lazy(() => import("../pages/PayoutsPage"));
+const ProductsPage = lazy(() => import("../pages/ProductsPage"));
+const ProductNewPage = lazy(() => import("../pages/ProductNewPage"));
+const ProductDetailPage = lazy(() => import("../pages/ProductDetailPage"));
 const ServicesPage = lazy(() => import("../pages/ServicesPage"));
 const PricingPage = lazy(() => import("../pages/PricingPage"));
 const ReportsPage = lazy(() => import("../pages/ReportsPage"));
@@ -150,6 +153,11 @@ export function AppRoutes() {
                 }
               >
                 <Route path={ROUTES.payouts} element={<PayoutsPage />} />
+              </Route>
+              <Route element={<SurfaceGuard destinationLabelKey="nav.products" />}>
+                <Route path={ROUTES.products} element={<ProductsPage />} />
+                <Route path={ROUTES.productNew} element={<ProductNewPage />} />
+                <Route path={ROUTE_PATTERNS.productDetail} element={<ProductDetailPage />} />
               </Route>
               <Route
                 element={

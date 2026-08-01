@@ -75,6 +75,8 @@ type Dependencies struct {
 func RegisterAll(api huma.API, deps Dependencies) {
 	NewAuthHandler(deps.Identity, deps.Signer, deps.OTPSender, deps.Logger, deps.DevEchoOTP).RegisterHuma(api)
 	NewCatalogHandler(deps.Catalog, deps.Logger).RegisterHuma(api)
+	NewProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
+	NewAdminProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewServiceabilityHandler(deps.ServiceAreas, deps.Logger).RegisterHuma(api)
 	NewAddressHandler(deps.Address, deps.Logger).RegisterHuma(api)
 	NewOpsHandler(deps.Ops, deps.Logger).RegisterHuma(api)
