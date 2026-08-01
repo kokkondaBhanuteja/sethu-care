@@ -36,7 +36,9 @@ here, because it is backend + contract + client work well beyond this task's fro
 next person to touch this: that is the decision to make, not an accident to discover.
 
 Contents: src/ enum/type modules + barrel — `booking.ts` (the thirteen states, terminal and
-committed sets, the D4 history grouping, `parseBookingState`), `ids.ts`, `money.ts`.
+committed sets, the D4 history grouping, `parseBookingState`), `ids.ts`, `money.ts`, `order.ts`
+(slice C2 — the appliance store's `order.Status`: PENDING/PAID/REFUNDED/CANCELLED,
+`isTerminalOrderStatus`, `parseOrderStatus`).
 
 The booking module holds PRESENTATION vocabulary only. The backend's state machine is the sole
 authority on what transition is legal, and every action button in every app is driven by the
@@ -44,6 +46,14 @@ server's `allowed_actions` — never by a table in here. Two entries earn their 
 counter-intuitive: CANCELLED is **not** terminal (the rescue console's cancel-undo compensates
 CANCELLED → ESCALATED), and `bookingHistoryGroup` returns `"hidden"` for CANCELLED/FAILED because
 D4 says a customer never sees a graveyard of cancellations.
+
+`order.ts` is the much smaller counterpart for a product order's money-side status (mirrors
+`backend/internal/order`'s `Status` — distinct from `booking.State`/`BookingState` exactly the way
+the backend's own two enums are, see that package's CLAUDE.md). Unlike booking's CANCELLED,
+`isTerminalOrderStatus` treats PAID/REFUNDED/CANCELLED as ALL terminal — there is no undo-cancel
+compensation on the order side (yet; C4 is returns, not this), so once an order leaves PENDING
+there is nothing left to poll for. Consumed by
+`apps/customer/src/features/cart/OrderPaymentScreen.tsx`'s poll predicate.
 
 `parseBookingState` exists because huma runs with `FieldsOptionalByDefault = true`, so every field
 on every generated response — `state` included — is optional. It returns null rather than guessing

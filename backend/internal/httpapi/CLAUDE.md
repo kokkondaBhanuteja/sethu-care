@@ -46,7 +46,14 @@ Domain services (`booking`, `ledger`, `catalog`, `order`, `identity`, `ops`, `ad
   CUSTOMER, 201) prices the caller's cart via `internal/order.Service.Checkout`, then EAGERLY
   opens the payment (`ledger.OpenProductOrderPayment`) and its Razorpay link in the same
   response — unlike a booking's collection (created lazily on first `GET
-  /bookings/{id}/payment`), a product order has nothing else to wait for. `GET /orders/{id}`
+  /bookings/{id}/payment`), a product order has nothing else to wait for. **Carries an
+  `Idempotency-Key`, added in C2 review** — checkout shipped without one, so a retry or a
+  double-tap created a second product order with its own payment link.
+  `bookings.go`'s `createBooking` is the template, followed exactly: `audit.ActionKeyID` derives
+  the replay key, `audit.ReplayCustomerAction`/`RecordCustomerAction` are the durable Postgres
+  half (works even with Redis absent), `flow.LockWait` only serialises truly simultaneous
+  requests carrying the same key. `OrderHandler` therefore also takes `*audit.Service` and
+  `*flow.Controller` now — see `NewOrderHandler`'s updated signature. `GET /orders/{id}`
   (any authenticated role, ownership enforced in `mayView`: the order's own customer or an
   admin — a technician is refused, a stranger customer is refused) reads the order back with its
   payment status. `paymentLink`/`upiLink` are a byte-for-byte mirror of `PaymentHandler`'s own

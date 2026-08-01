@@ -79,7 +79,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewCatalogHandler(deps.Catalog, deps.Logger).RegisterHuma(api)
 	NewProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewAdminProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
-	NewOrderHandler(deps.Order, deps.Ledger, deps.Razorpay, deps.UPIVPA, deps.UPIPayee, deps.Logger).RegisterHuma(api)
+	NewOrderHandler(deps.Order, deps.Ledger, deps.Razorpay, deps.Audit, deps.Flow, deps.UPIVPA, deps.UPIPayee, deps.Logger).RegisterHuma(api)
 	NewServiceabilityHandler(deps.ServiceAreas, deps.Logger).RegisterHuma(api)
 	NewAddressHandler(deps.Address, deps.Logger).RegisterHuma(api)
 	NewOpsHandler(deps.Ops, deps.Logger).RegisterHuma(api)

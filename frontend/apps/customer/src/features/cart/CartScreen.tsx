@@ -41,9 +41,20 @@ export function CartScreen() {
   );
 
   const checkout = useMutation({
-    mutationFn: () => submitCheckout(lines),
+    // submitCheckout returns null only if the (successful, 2xx) response could not be mapped — a
+    // REAL failure, not "nothing to do". Throwing here, instead of a silent early return in
+    // onSuccess, is what makes TanStack Query treat it as a failed mutation: the app-wide
+    // mutation-error toast (lib/query/queryClient.ts) fires, and — just as important — the cart is
+    // NOT cleared and the customer is NOT navigated away from an order that may already exist
+    // server-side with nothing on screen to show for it.
+    mutationFn: async () => {
+      const placed = await submitCheckout(lines);
+      if (!placed) {
+        throw new Error("Checkout succeeded but the order response could not be read");
+      }
+      return placed;
+    },
     onSuccess: (order) => {
-      if (!order) return;
       // The order is placed; the cart has done its job. Cleared BEFORE navigating, same ordering
       // ../booking/ConfirmScreen.tsx uses once a booking exists — nothing left to lose on the way.
       clear();

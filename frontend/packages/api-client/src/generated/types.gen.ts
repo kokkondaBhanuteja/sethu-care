@@ -6425,6 +6425,9 @@ export type OpsReplyToTicketResponse = OpsReplyToTicketResponses[keyof OpsReplyT
 
 export type CheckoutData = {
     body: CheckoutRequest;
+    headers?: {
+        'Idempotency-Key'?: string;
+    };
     path?: never;
     query?: never;
     url: '/orders/checkout';

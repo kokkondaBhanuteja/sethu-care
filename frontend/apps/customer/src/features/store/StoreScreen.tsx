@@ -17,9 +17,9 @@ import { useStore } from "./useStore";
  * The store browse screen: the data-owning half.
  *
  * Reachable with NO SESSION, mirroring ../catalog/CatalogScreen — `listProducts` carries no security
- * requirement, so a customer can see what appliances are on sale before being asked to sign in. No
- * buy button anywhere on this screen or the detail it hands off to: this is slice C1 (catalogue,
- * images, browsing only).
+ * requirement, so a customer can see what appliances are on sale before being asked to sign in.
+ * "Add to cart" and checkout live one screen deeper (ProductDetailScreen and ../cart) — a session
+ * is only ever required there, at checkout itself.
  */
 export function StoreScreen() {
   const { t } = useTranslation("store");

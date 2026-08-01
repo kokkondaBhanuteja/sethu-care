@@ -1,18 +1,14 @@
 import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { currentPlatform } from "@sethu/core";
+import { isTerminalOrderStatus } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
 
 import { QueryBoundary } from "../../components/states/QueryBoundary";
-import { CART_QUERY_KEYS } from "./cart.constants";
+import { CART_QUERY_KEYS, ORDER_PAYMENT_POLL_MS } from "./cart.constants";
 import { fetchOrder } from "./cart.api";
 import { OrderPaymentBody } from "./OrderPaymentBody";
-
-/** How often to re-check payment status while it is still PENDING — a fixed, short interval, not
- *  ../live's staleness-aware backoff curve: an order's payment either lands within a few polls or
- *  the customer leaves and comes back later, unlike a booking a customer watches for minutes. */
-const POLL_MS = 4000;
 
 /** Payment for a placed PRODUCT order — the appliance-store counterpart of
  *  ../payment/PaymentScreen.tsx. Reachable only via checkout's own navigation (CartScreen), behind
@@ -29,7 +25,13 @@ export function OrderPaymentScreen() {
     queryKey: CART_QUERY_KEYS.order(orderId),
     queryFn: () => fetchOrder(orderId),
     enabled: orderId.length > 0,
-    refetchInterval: ({ state }) => (state.data?.payment?.isPaid ? false : POLL_MS),
+    // Stops on the ORDER's own status, not only OrderPayment.isPaid — a REFUNDED/CANCELLED order
+    // (C4) has no payment left to land, and `!state.data` (no data yet, OR a response the mapper
+    // could not read at all) also stops rather than polling forever on a permanently-unreadable
+    // result. isTerminalOrderStatus (@sethu/domain) is the one place "is this order done" is
+    // decided, mirroring ../../features/live/usePollInterval.ts's isTerminalBookingState.
+    refetchInterval: ({ state }) =>
+      state.data && !isTerminalOrderStatus(state.data.status) ? ORDER_PAYMENT_POLL_MS : false,
     refetchIntervalInBackground: false,
   });
 

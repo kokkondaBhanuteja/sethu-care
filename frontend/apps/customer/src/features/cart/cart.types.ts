@@ -1,6 +1,8 @@
-// The shapes this feature works in. OrderPlaced/OrderLine/OrderPayment are POST-MAPPER shapes for
-// what checkout/getOrder return — same "every field required, huma's FieldsOptionalByDefault
-// narrowed once at the boundary" rule ../store/store.types.ts follows.
+import type { OrderStatus } from "@sethu/domain";
+
+// The shapes this feature works in. OrderPlaced/OrderPayment are POST-MAPPER shapes for what
+// checkout/getOrder return — same "every field required, huma's FieldsOptionalByDefault narrowed
+// once at the boundary" rule ../store/store.types.ts follows.
 //
 // CartLine itself is NOT defined here — it is app-shared (../../queries/cart.types.ts), because
 // ../store/ProductDetailScreen.tsx adds to the cart and this feature owns every screen that reads
@@ -9,13 +11,11 @@
 // other types.
 export type { CartLine } from "../../queries/cart.types";
 
-export interface OrderLine {
-  productModelId: string;
-  quantity: number;
-  /** The FROZEN price checkout captured — the authoritative number, unlike CartLine's preview. */
-  unitPricePaise: number;
-  lineTotalPaise: number;
-}
+// NOTE: OrderResponse's `lines`/`total_paise` are NOT modelled here. Every screen this feature
+// renders after checkout shows the PAYMENT'S own amount (OrderPayment.amount, the authoritative
+// figure the customer actually owes) — never a second, redundant total computed from the order's
+// line items. Add an OrderLine shape back only once a screen genuinely needs to render the order's
+// contents (a receipt/order-history view, say) — until then it is dead code no test can catch.
 
 export interface OrderPayment {
   reference: string;
@@ -33,9 +33,11 @@ export interface OrderPayment {
 
 export interface OrderPlaced {
   id: string;
-  status: string;
-  totalPaise: number;
-  lines: OrderLine[];
+  /** @sethu/domain's OrderStatus, never a raw string — see cart.api.map.ts's toOrderPlaced, which
+   *  parses it and defaults to PENDING on an unparseable value. OrderPaymentScreen's poll
+   *  predicate reads this (via isTerminalOrderStatus), not just OrderPayment.isPaid, so a
+   *  REFUNDED/CANCELLED order stops polling too. */
+  status: OrderStatus;
   /** Null only if checkout's own response carried no payment sub-object — should not happen in
    *  practice (checkout always opens one), but the mapper does not assume it. */
   payment: OrderPayment | null;

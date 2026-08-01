@@ -6,10 +6,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/order"
@@ -30,13 +34,23 @@ type OrderHandler struct {
 	orders   *order.Service
 	ledger   *ledger.Service
 	razorpay *razorpay.Client
+	// audit backs the DURABLE half of checkout's Idempotency-Key dedupe — the same mechanism
+	// bookings.go's createBooking uses (C2 review: checkout had shipped with none, so a retry or a
+	// double-tap created a second PRODUCT order with its own payment link). Required, not
+	// optional: without it a replayed key would check out twice.
+	audit *audit.Service
+	// flow only serialises simultaneous requests carrying one key. Optional — Redis may be absent.
+	flow     *flow.Controller
 	upiVPA   string
 	upiPayee string
 	log      *slog.Logger
 }
 
-func NewOrderHandler(orderService *order.Service, ledgerService *ledger.Service, razorpayClient *razorpay.Client, upiVPA, upiPayee string, log *slog.Logger) *OrderHandler {
-	return &OrderHandler{orders: orderService, ledger: ledgerService, razorpay: razorpayClient, upiVPA: upiVPA, upiPayee: upiPayee, log: log}
+func NewOrderHandler(orderService *order.Service, ledgerService *ledger.Service, razorpayClient *razorpay.Client, auditor *audit.Service, control *flow.Controller, upiVPA, upiPayee string, log *slog.Logger) *OrderHandler {
+	return &OrderHandler{
+		orders: orderService, ledger: ledgerService, razorpay: razorpayClient,
+		audit: auditor, flow: control, upiVPA: upiVPA, upiPayee: upiPayee, log: log,
+	}
 }
 
 func (handler *OrderHandler) RegisterHuma(api huma.API) {
@@ -64,7 +78,11 @@ type checkoutRequest struct {
 }
 
 type checkoutInput struct {
-	Body checkoutRequest
+	// IdempotencyKey lets a client safely retry (or double-tap) checkout without buying twice: the
+	// same key returns the first result. Optional, but mirrors createBooking's own header exactly
+	// (bookings.go) — same two-layer defence, same reasoning: this is a purchase, not a read.
+	IdempotencyKey string `header:"Idempotency-Key"`
+	Body           checkoutRequest
 }
 
 type orderLineResponse struct {
@@ -115,6 +133,14 @@ type checkoutOutput struct {
 // booking's collection (created lazily on first GET /bookings/{id}/payment, once the job
 // completes), a product order has nothing else to wait for, so checkout returns the link in the
 // same response.
+//
+// IDEMPOTENCY mirrors createBooking (bookings.go) exactly — same two layers, same reasoning:
+// Postgres (via internal/audit's customer replay store) is the DURABLE record, so a replayed key
+// returns the original order whether or not Redis exists; the flow lock only serialises
+// SIMULTANEOUS requests carrying the same key, which the lookup-then-insert replay store cannot
+// do on its own. Without this, a network-level retry or a double-tapped Checkout button created a
+// SECOND product order with its own payment link — order_items_order_model_idx and
+// payments_order_id_unique_idx guarantee properties WITHIN one order, never "one order per cart".
 func (handler *OrderHandler) checkout(ctx context.Context, input *checkoutInput) (*checkoutOutput, error) {
 	caller, ok := userFromContext(ctx)
 	if !ok {
@@ -132,6 +158,35 @@ func (handler *OrderHandler) checkout(ctx context.Context, input *checkoutInput)
 		lines[index] = order.Line{ProductModelID: productID, Quantity: line.Quantity}
 	}
 
+	var keyID uuid.UUID
+	haveKey := input.IdempotencyKey != ""
+	if haveKey {
+		keyID = audit.ActionKeyID("checkout", caller.ID.String(), input.IdempotencyKey)
+
+		if handler.flow != nil {
+			release, _, lockErr := handler.flow.LockWait(ctx,
+				"checkout:"+caller.ID.String()+":"+input.IdempotencyKey, 10*time.Second, 3*time.Second)
+			if lockErr != nil {
+				return nil, toHumaError(handler.log, lockErr)
+			}
+			defer release()
+		}
+
+		stored, found, replayErr := handler.audit.ReplayCustomerAction(ctx, keyID)
+		if replayErr != nil {
+			return nil, toHumaError(handler.log, replayErr)
+		}
+		if found {
+			var resp orderResponse
+			if err := audit.UnmarshalReceipt(stored, &resp); err != nil {
+				// The row exists but cannot be decoded. Refuse rather than fall through and check
+				// out a second time, which is the one outcome the header exists to prevent.
+				return nil, toHumaError(handler.log, err)
+			}
+			return &checkoutOutput{Body: resp}, nil
+		}
+	}
+
 	placed, err := handler.orders.Checkout(ctx, order.CheckoutInput{CustomerID: caller.ID, Lines: lines})
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
@@ -144,6 +199,15 @@ func (handler *OrderHandler) checkout(ctx context.Context, input *checkoutInput)
 
 	response := toOrderResponse(placed)
 	response.Payment = handler.paymentResponse(ctx, payment)
+
+	// Recorded AFTER the order is committed, and logged rather than returned on failure: the order
+	// exists and the customer must be told so. A failure here costs deduplication of a later
+	// retry, which is strictly better than reporting an error for a purchase that succeeded.
+	if haveKey {
+		if err := handler.audit.RecordCustomerAction(ctx, caller.ID, "checkout", keyID, response); err != nil {
+			handler.log.Error("recording checkout idempotency receipt", "err", err, "order_id", placed.ID)
+		}
+	}
 	return &checkoutOutput{Body: response}, nil
 }
 

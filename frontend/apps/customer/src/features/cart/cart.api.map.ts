@@ -1,19 +1,11 @@
-import type { OrderLineResponse, OrderPaymentResponse, OrderResponse } from "@sethu/api-client";
+import type { OrderPaymentResponse, OrderResponse } from "@sethu/api-client";
+import { parseOrderStatus } from "@sethu/domain";
 
-import type { OrderLine, OrderPayment, OrderPlaced } from "./cart.types";
+import type { OrderPayment, OrderPlaced } from "./cart.types";
 
 // PURE mappers: wire shapes in, screen shapes out, no I/O — same rule ../store/store.api.map.ts
-// follows.
-
-export function toOrderLine(raw: OrderLineResponse): OrderLine | null {
-  if (!raw.product_model_id) return null;
-  return {
-    productModelId: raw.product_model_id,
-    quantity: raw.quantity ?? 0,
-    unitPricePaise: raw.unit_price_paise ?? 0,
-    lineTotalPaise: raw.line_total_paise ?? 0,
-  };
-}
+// follows. OrderResponse's `lines`/`total_paise` are deliberately NOT mapped — see cart.types.ts's
+// own note on why.
 
 export function toOrderPayment(raw: OrderPaymentResponse | undefined): OrderPayment | null {
   if (!raw?.reference) return null;
@@ -29,16 +21,11 @@ export function toOrderPayment(raw: OrderPaymentResponse | undefined): OrderPaym
 
 export function toOrderPlaced(raw: OrderResponse): OrderPlaced | null {
   if (!raw.id) return null;
-  const lines = (raw.lines ?? []).map(toOrderLine).filter(isPresent);
   return {
     id: raw.id,
-    status: raw.status ?? "PENDING",
-    totalPaise: raw.total_paise ?? 0,
-    lines,
+    // Defaults to PENDING on an unparseable/missing value — the conservative direction: a status
+    // this mapper cannot read stays "there might still be something to poll for", not "done".
+    status: parseOrderStatus(raw.status) ?? "PENDING",
     payment: toOrderPayment(raw.payment),
   };
-}
-
-function isPresent<Value>(value: Value | null): value is Value {
-  return value !== null;
 }

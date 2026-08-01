@@ -61,9 +61,11 @@ feature still never imports a sibling feature's files directly, the boundary rul
 unchanged in spirit.
 
 `CartLink.tsx` (shared by `StoreScreen.tsx` and `ProductDetailScreen.tsx`'s `AppBar`s) is a PLAIN
-route reference — `<Link to={ROUTES.cart}>` plus a static icon, no item-count badge. A badge would
-need this feature to read the cart store for a count, which the boundary below still refuses;
-left as a deliberate simplification, not an oversight.
+route reference — `<Link to={ROUTES.cart}>` plus a static icon, no item-count badge. This is a
+SCOPE decision, not a boundary one: `ProductDetailScreen.tsx` already imports `useCartStore` for
+`addLine`, so reading `lines.length` for a badge from that same import would be exactly as
+legitimate as `../booking/ConfirmScreen.tsx` reading `queries/useSubscription` — nothing in the
+boundary below stops it. Left unbadged only because nothing in this slice needed it yet.
 
 ## Navigation
 

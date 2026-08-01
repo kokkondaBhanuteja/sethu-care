@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { formatRupeeString } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
@@ -28,6 +28,15 @@ export interface OrderPaymentBodyProps {
 export function OrderPaymentBody({ payment, canOpenUpi }: OrderPaymentBodyProps) {
   const { t } = useTranslation("cart");
   const [copied, setCopied] = useState(false);
+  // Tracks the pending "revert to Copy" timer so it can be cleared on unmount — a customer who
+  // copies the reference and immediately taps Pay (navigating away) must not have setCopied fire
+  // on a component that is no longer mounted.
+  const revertTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (revertTimeoutRef.current) clearTimeout(revertTimeoutRef.current);
+    };
+  }, []);
 
   const isUpiLink = payment.paymentLink.startsWith("upi://");
   const canOpenLink = payment.paymentLink.length > 0 && (!isUpiLink || canOpenUpi);
@@ -36,7 +45,8 @@ export function OrderPaymentBody({ payment, canOpenUpi }: OrderPaymentBodyProps)
     try {
       await navigator.clipboard.writeText(payment.reference);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (revertTimeoutRef.current) clearTimeout(revertTimeoutRef.current);
+      revertTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard access can be refused — the reference is already on screen and selectable, same
       // tolerance PaymentBody applies.

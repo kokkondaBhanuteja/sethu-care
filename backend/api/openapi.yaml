@@ -9956,6 +9956,11 @@ paths:
   /orders/checkout:
     post:
       operationId: checkout
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema:
+            type: string
       requestBody:
         content:
           application/json:

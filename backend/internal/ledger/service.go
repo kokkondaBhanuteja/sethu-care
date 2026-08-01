@@ -508,16 +508,45 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 			return fmt.Errorf("checking existing revenue: %w", err)
 		}
 		if !alreadyBooked {
+			// A SAVEPOINT, not the outer tx directly: ledger_entries_one_revenue_per_order_idx
+			// (00033_ledger_revenue_unique.sql) can refuse THIS insert under a genuine concurrent
+			// capture — but Postgres aborts the WHOLE transaction on any failed statement, not just
+			// the one that failed. Without a savepoint to roll back to, MarkPaymentCaptured/
+			// MarkOrderPaid below would then fail too, with an unrelated "current transaction is
+			// aborted" error, even though the concurrent conflict itself is entirely expected and
+			// already handled. Caught this the hard way: an early version without the savepoint
+			// passed a low-concurrency version of TestCaptureUPIPaymentIsSafeUnderConcurrentDelivery
+			// by accident (the race never actually fired at 8 goroutines) and only failed once that
+			// test was strengthened to 40, with exactly this "transaction is aborted" error.
+			savepoint, spErr := tx.Begin(ctx)
+			if spErr != nil {
+				return fmt.Errorf("opening revenue savepoint: %w", spErr)
+			}
 			methodStr := string(PaymentUPI)
-			if err := inTx.InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
+			insertErr := sqlcgen.New(savepoint).InsertLedgerEntry(ctx, sqlcgen.InsertLedgerEntryParams{
 				Kind:        string(EntryRevenue),
 				AmountPaise: payment.AmountPaise,
 				OrderID:     &payment.OrderID,
 				CustomerID:  &customerID,
 				Method:      &methodStr,
 				Memo:        "upi payment captured",
-			}); err != nil {
-				return fmt.Errorf("recording revenue: %w", err)
+			})
+			if insertErr != nil {
+				if rollbackErr := savepoint.Rollback(ctx); rollbackErr != nil {
+					return fmt.Errorf("rolling back revenue savepoint: %w", rollbackErr)
+				}
+				// CompletionLedgerExists is check-then-insert: two GENUINELY CONCURRENT captures of
+				// the same reference (a webhook and the replay sweep, say) can both pass that check
+				// before either commits. The unique index is the structural backstop — the loser's
+				// INSERT fails here with a unique violation, not a lost update. That is the WINNER
+				// having already booked the money, so this call has nothing left to do for the
+				// ledger and falls through to mark ITS OWN payment/order rows, same as the
+				// alreadyBooked branch.
+				if !storage.IsSQLState(insertErr, "23505") {
+					return fmt.Errorf("recording revenue: %w", insertErr)
+				}
+			} else if commitErr := savepoint.Commit(ctx); commitErr != nil {
+				return fmt.Errorf("committing revenue savepoint: %w", commitErr)
 			}
 		}
 

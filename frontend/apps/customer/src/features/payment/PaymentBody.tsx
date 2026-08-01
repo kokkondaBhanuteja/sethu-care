@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 import { formatRupeeString } from "@sethu/domain";
@@ -41,13 +41,23 @@ export interface PaymentBodyProps {
 export function PaymentBody({ payment, canOpenUpi }: PaymentBodyProps) {
   const { t } = useTranslation("booking");
   const [copied, setCopied] = useState(false);
+  // Tracks the pending "revert to Copy" timer so it can be cleared on unmount — a customer who
+  // copies the reference and immediately navigates away (e.g. to a UPI app) must not have
+  // setCopied fire on a component that is no longer mounted.
+  const revertTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (revertTimeoutRef.current) clearTimeout(revertTimeoutRef.current);
+    };
+  }, []);
 
   async function copyReference() {
     try {
       await navigator.clipboard.writeText(payment.reference);
       setCopied(true);
       // Reverts, so the affordance is obviously available again — a permanently ticked button looks spent.
-      setTimeout(() => setCopied(false), 2000);
+      if (revertTimeoutRef.current) clearTimeout(revertTimeoutRef.current);
+      revertTimeoutRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard access can be refused (insecure context, denied permission). The reference is already
       // on screen and selectable, so the customer is no worse off than before they tapped, and an error

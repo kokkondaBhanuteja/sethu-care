@@ -244,3 +244,128 @@ func TestCustomerCannotViewSomeoneElsesOrder(t *testing.T) {
 		t.Errorf("admin GET = %d, want 200: %s", r.code, r.body)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// 6. C2 review, IMPORTANT 3: a cart of several DISTINCT products. FAILS against code that only
+// ever exercised (or only ever worked for) a single line — e.g. an order.Service.Checkout that
+// dropped everything past the first line, or a handler that built order_items in a way that could
+// trip order_items_order_model_idx's UNIQUE(order_id, product_model_id) on two genuinely
+// different products (which must never conflict — the index is scoped per product, not per order).
+// ---------------------------------------------------------------------------
+func TestCheckoutMultiLineCart(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+	washerID := env.seedSellableProductWithStock(t, adminToken, "15999.00", 2)
+	fridgeID := env.seedSellableProductWithStock(t, adminToken, "31999.00", 1)
+
+	customer, _ := env.seedCustomerAndAddress(t)
+	customerToken := env.token(t, customer, identity.RoleCustomer)
+
+	body := fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity":2},{"product_id":%q,"quantity":1}]}`, washerID, fridgeID)
+	resp := env.do(t, http.MethodPost, "/orders/checkout", body, customerToken)
+	if resp.code != http.StatusCreated {
+		t.Fatalf("checkout = %d, want 201: %s", resp.code, resp.body)
+	}
+
+	// 2 x 1599900 (washer) + 1 x 3199900 (fridge) = 6399700.
+	if got := resp.json["total_paise"]; got != float64(6399700) {
+		t.Errorf("total_paise = %v, want 6399700", got)
+	}
+
+	lines := asArray(t, resp.json["lines"])
+	if len(lines) != 2 {
+		t.Fatalf("lines = %v, want exactly 2", lines)
+	}
+	byProduct := map[string]map[string]any{}
+	for _, raw := range lines {
+		line := asObject(t, raw)
+		byProduct[mustString(t, line, "product_model_id")] = line
+	}
+	washerLine, ok := byProduct[washerID]
+	if !ok {
+		t.Fatalf("no line for the washer (%s) in %v", washerID, lines)
+	}
+	if got := washerLine["quantity"]; got != float64(2) {
+		t.Errorf("washer quantity = %v, want 2", got)
+	}
+	if got := washerLine["line_total_paise"]; got != float64(3199800) {
+		t.Errorf("washer line_total_paise = %v, want 3199800 (2 x 1599900)", got)
+	}
+	fridgeLine, ok := byProduct[fridgeID]
+	if !ok {
+		t.Fatalf("no line for the fridge (%s) in %v", fridgeID, lines)
+	}
+	if got := fridgeLine["quantity"]; got != float64(1) {
+		t.Errorf("fridge quantity = %v, want 1", got)
+	}
+	if got := fridgeLine["line_total_paise"]; got != float64(3199900) {
+		t.Errorf("fridge line_total_paise = %v, want 3199900", got)
+	}
+
+	// Both order_items rows genuinely landed, one per distinct product — the UNIQUE index that
+	// protects "no duplicate product in one order" must not have been mistaken for "one line per
+	// order".
+	orderID := mustString(t, resp.json, "id")
+	var itemCount int
+	if err := env.pool.QueryRow(context.Background(), "SELECT count(*) FROM order_items WHERE order_id=$1", orderID).Scan(&itemCount); err != nil {
+		t.Fatal(err)
+	}
+	if itemCount != 2 {
+		t.Errorf("order_items rows = %d, want 2", itemCount)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 7. C2 review, IMPORTANT 1: a replayed Idempotency-Key returns the ORIGINAL order rather than
+// checking out a second time. FAILS against the pre-review code, which had no Idempotency-Key
+// handling at all: two POSTs with the same key/body created two DIFFERENT orders (two different
+// ids, two payment links) — exactly the double-order-on-retry bug this test exists to catch, the
+// same class of bug slice 1 already fixed for POST /bookings.
+// ---------------------------------------------------------------------------
+func TestCheckoutIdempotencyKeyReplayReturnsOriginalOrder(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+	productID := env.seedSellableProductWithStock(t, adminToken, "9999.00", 5)
+
+	customer, _ := env.seedCustomerAndAddress(t)
+	customerToken := env.token(t, customer, identity.RoleCustomer)
+
+	body := checkoutBody(productID, 1)
+	key := "checkout-" + uuid.NewString()
+
+	first := doWithIdempotency(t, env, http.MethodPost, "/orders/checkout", body, customerToken, key)
+	if first.code != http.StatusCreated {
+		t.Fatalf("first checkout = %d, want 201: %s", first.code, first.body)
+	}
+	firstOrderID := mustString(t, first.json, "id")
+
+	// The retry: SAME key, SAME body — a network-level retry or a double-tapped Checkout button.
+	replay := doWithIdempotency(t, env, http.MethodPost, "/orders/checkout", body, customerToken, key)
+	if replay.code != http.StatusCreated {
+		t.Fatalf("replayed checkout = %d, want 201: %s", replay.code, replay.body)
+	}
+	replayOrderID := mustString(t, replay.json, "id")
+
+	if replayOrderID != firstOrderID {
+		t.Errorf("replayed checkout returned order %s, want the ORIGINAL %s", replayOrderID, firstOrderID)
+	}
+
+	var orderCount int
+	if err := env.pool.QueryRow(context.Background(), "SELECT count(*) FROM orders WHERE customer_id=$1 AND kind='PRODUCT'", uuid.MustParse(customer)).
+		Scan(&orderCount); err != nil {
+		t.Fatal(err)
+	}
+	if orderCount != 1 {
+		t.Fatalf("PRODUCT orders for this customer after a replayed checkout = %d, want exactly 1", orderCount)
+	}
+
+	// A genuinely DIFFERENT key is a genuinely different checkout — must NOT be deduped against
+	// the first, or the header would be swallowing every checkout after the first forever.
+	differentKey := doWithIdempotency(t, env, http.MethodPost, "/orders/checkout", body, customerToken, "checkout-"+uuid.NewString())
+	if differentKey.code != http.StatusCreated {
+		t.Fatalf("checkout with a different key = %d, want 201: %s", differentKey.code, differentKey.body)
+	}
+	if mustString(t, differentKey.json, "id") == firstOrderID {
+		t.Errorf("a different Idempotency-Key returned the FIRST order — keys are not actually distinguishing requests")
+	}
+}

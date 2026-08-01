@@ -14,9 +14,10 @@ export interface StoreBodyProps {
  * ../catalog/CatalogBody follows, for the same reason: every state here is reviewable in Storybook
  * from a fixture, including the ones awkward to reach live (no stock, a product with one photo only).
  *
- * NO BUY BUTTON. This is slice C1 (catalogue, images, browsing) — cart and checkout are C2, and
- * building them into this card would make this change unreviewable on its own
- * (docs/superpowers/specs/2026-08-01-appliance-store-design.md).
+ * NO BUY BUTTON ON THE GRID CARD, still — deliberately, not a leftover. "Add to cart" lives on the
+ * detail screen this hands off to (ProductDetailBody.tsx), one tap deeper: a browse card is for
+ * comparing options at a glance, and a buy affordance on every one of a dozen cards would compete
+ * with that (docs/superpowers/specs/2026-08-01-appliance-store-design.md).
  *
  * RESPONSIVE: mirrors CatalogBody's `max-w-7xl` + `sm:`/`lg:` grid.
  */

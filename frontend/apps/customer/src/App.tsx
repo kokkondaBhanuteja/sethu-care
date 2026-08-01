@@ -1,9 +1,8 @@
-import { useEffect } from "react";
-import { Route, Routes, useNavigate } from "react-router";
+import { useEffect, type ReactNode } from "react";
+import { Route, Routes } from "react-router";
 import { usePreferences, useSession, useStatusBarSync } from "@sethu/core";
-import { useTranslation } from "@sethu/i18n";
-import { AppBar, MobileShell } from "@sethu/ui-web";
 
+import { NotFoundScreen } from "./components/states/NotFoundScreen";
 import { Toaster } from "./components/states/Toaster";
 import { AccountScreen } from "./features/account/AccountScreen";
 import { CatalogScreen } from "./features/catalog/CatalogScreen";
@@ -79,79 +78,26 @@ export default function App() {
 
         <Route path={ROUTE_PATTERNS.signIn} element={<SignInScreen />} />
 
-        {/* Cart and checkout (slice C2) — the cart itself is client-side (queries/cart.store.ts)
-          and needs no session to build, but checkout is role CUSTOMER only, so the whole screen
-          sits behind RequireAuth: there is nothing useful to do on it signed out. */}
-        <Route
-          path={ROUTE_PATTERNS.cart}
-          element={
-            <RequireAuth>
-              <CartScreen />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path={ROUTE_PATTERNS.orderPayment}
-          element={
-            <RequireAuth>
-              <OrderPaymentScreen />
-            </RequireAuth>
-          }
-        />
-
-        {/* The tail of the funnel and the account tab need a customer; browsing does not. */}
-        <Route
-          path={ROUTE_PATTERNS.address}
-          element={
-            <RequireAuth>
-              <AddressScreen />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path={ROUTE_PATTERNS.confirm}
-          element={
-            <RequireAuth>
-              <ConfirmScreen />
-            </RequireAuth>
-          }
-        />
+        {/* Cart is client-side (queries/cart.store.ts) and needs no session to build, but checkout
+          is role CUSTOMER only, so the whole screen sits behind `guarded` below — there is nothing
+          useful to do on it signed out. Everything through the end of the funnel is guarded the
+          same way; only account (further down) is deliberately not. */}
+        <Route path={ROUTE_PATTERNS.cart} element={guarded(<CartScreen />)} />
+        <Route path={ROUTE_PATTERNS.orderPayment} element={guarded(<OrderPaymentScreen />)} />
+        <Route path={ROUTE_PATTERNS.address} element={guarded(<AddressScreen />)} />
+        <Route path={ROUTE_PATTERNS.confirm} element={guarded(<ConfirmScreen />)} />
         <Route
           path={ROUTE_PATTERNS.booking}
-          element={
-            <RequireAuth>
-              {/* PushOptInPrompt composed HERE, not inside features/live: features must not import
-                  sibling features, and App.tsx (the composition root) is what is allowed to see
-                  both. See features/push/CLAUDE.md. */}
-              <LiveBookingScreen notificationsBanner={<PushOptInPrompt />} />
-            </RequireAuth>
-          }
+          // PushOptInPrompt composed HERE, not inside features/live: features must not import
+          // sibling features, and App.tsx (the composition root) is what is allowed to see both.
+          // See features/push/CLAUDE.md.
+          element={guarded(<LiveBookingScreen notificationsBanner={<PushOptInPrompt />} />)}
         />
-        <Route
-          path={ROUTE_PATTERNS.bookings}
-          element={
-            <RequireAuth>
-              <HistoryScreen />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path={ROUTE_PATTERNS.payment}
-          element={
-            <RequireAuth>
-              <PaymentScreen />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path={ROUTE_PATTERNS.review}
-          element={
-            <RequireAuth>
-              <ReviewScreen />
-            </RequireAuth>
-          }
-        />
-        {/* NOT behind RequireAuth, unlike the rest of the tail. Choosing a language must not require an
+        <Route path={ROUTE_PATTERNS.bookings} element={guarded(<HistoryScreen />)} />
+        <Route path={ROUTE_PATTERNS.payment} element={guarded(<PaymentScreen />)} />
+        <Route path={ROUTE_PATTERNS.review} element={guarded(<ReviewScreen />)} />
+
+        {/* NOT guarded, unlike the rest of the tail. Choosing a language must not require an
           account — someone who cannot read English needs the language switch BEFORE they can get
           through sign-in. AccountScreen renders the anonymous variant when there is no session. */}
         <Route path={ROUTE_PATTERNS.account} element={<AccountScreen />} />
@@ -166,24 +112,8 @@ export default function App() {
   );
 }
 
-function NotFoundScreen() {
-  const { t } = useTranslation("common");
-  const navigate = useNavigate();
-  return (
-    <MobileShell
-      appBar={
-        <AppBar
-          title={t("notFound.title")}
-          showBack
-          backLabel={t("actions.back")}
-          onBack={() => void navigate(-1)}
-        />
-      }
-    >
-      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-        <p className="text-base font-semibold text-ink">{t("notFound.title")}</p>
-        <p className="max-w-xs text-sm text-muted">{t("notFound.subtitle")}</p>
-      </div>
-    </MobileShell>
-  );
+/** RequireAuth as a one-line route wrapper — the route table's own 150-line cap is what this
+ *  buys back: eight guarded routes at ~7 lines each versus one line. */
+function guarded(element: ReactNode) {
+  return <RequireAuth>{element}</RequireAuth>;
 }

@@ -5,8 +5,9 @@ export const ROUTES = {
   home: "/",
   services: "/services",
   service: (serviceId: string) => `/services/${serviceId}`,
-  /** The appliance store's browse screen (slice C1 — catalogue, images, browsing only: no cart,
-   *  no checkout, no buy button — see docs/superpowers/specs/2026-08-01-appliance-store-design.md). */
+  /** The appliance store's browse screen — unauthenticated (see PUBLIC_ROUTES below); cart and
+   *  checkout are a separate route (`cart`, below), reached from the "Add to cart" button on the
+   *  detail screen this hands off to (see docs/superpowers/specs/2026-08-01-appliance-store-design.md). */
   store: "/store",
   product: (productId: string) => `/store/${productId}`,
   /** The appliance store's cart — slice C2 (cart, checkout, payment — see
@@ -58,8 +59,8 @@ export const ROUTE_PATTERNS = {
  *
  * Deliberately not "Offers": there is no offers feature in slice 1, and a tab that opens an empty
  * screen is worse than one that is not there. `common:nav.*` still carries the key for when it is
- * real. "Store" is real as of slice C1 (browse + detail only — no buy button yet, see
- * docs/superpowers/specs/2026-08-01-appliance-store-design.md).
+ * real. "Store" is real (browse + detail, with cart/checkout reached from the detail screen's own
+ * "Add to cart" — see docs/superpowers/specs/2026-08-01-appliance-store-design.md).
  */
 export const TABS = [
   { path: ROUTES.home, labelKey: "nav.home" },
