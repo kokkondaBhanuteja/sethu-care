@@ -9,9 +9,10 @@ describe("getServiceImageUrl", () => {
   });
 
   it("falls back to the default photo for a slug with no entry, never returning nothing", () => {
-    // air-cooler is the one seeded slug still unmapped — see the comment above
-    // DEFAULT_SERVICE_IMAGE_BASE_URL for why, and don't "fix" this test by adding a mismatched entry.
-    const url = getServiceImageUrl("air-cooler", { width: 400, height: 225 });
+    // Every currently-active seeded service has its own entry now — see the comment above
+    // SERVICE_IMAGE_BASE_URLS. A slug this map has never been taught (or a retired one, like the
+    // deactivated `air-cooler`) still has to land somewhere, which is what this pins.
+    const url = getServiceImageUrl("not-a-real-service", { width: 400, height: 225 });
     expect(url).toContain("photo-1581621293775-7aac902d7032");
   });
 

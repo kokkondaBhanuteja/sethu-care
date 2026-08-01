@@ -8,7 +8,7 @@ import type { CatalogSection } from "./catalog.types";
 
 export const catalogSections: CatalogSection[] = [
   {
-    category: { id: "cat-ac", name: "AC & Appliances", slug: "ac-appliances", sortOrder: 1 },
+    category: { id: "cat-ac", name: "Appliance Repair", slug: "appliance-repair", sortOrder: 1 },
     services: [
       {
         id: "svc-ac-service",
@@ -45,7 +45,12 @@ export const catalogSections: CatalogSection[] = [
     ],
   },
   {
-    category: { id: "cat-plumbing", name: "Plumbing", slug: "plumbing", sortOrder: 2 },
+    category: {
+      id: "cat-plumbing",
+      name: "Home Maintenance",
+      slug: "home-maintenance",
+      sortOrder: 2,
+    },
     services: [
       {
         id: "svc-tap",

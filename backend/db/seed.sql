@@ -1,72 +1,116 @@
 -- Dev seed data: the full demo catalog so the customer app has something to browse.
 -- Idempotent + non-destructive (upserts): safe to re-run even when bookings already reference
--- services/variants. Slugs match the app's clay-icon / photo registry (features/catalog/images.ts).
+-- services/variants. Slugs match the app's client-side photo registry
+-- (frontend/apps/customer/src/features/catalog/catalog.images.ts) — a slug added here needs a
+-- matching entry there, or it falls back to the shared default photo.
 BEGIN;
 
+-- Three categories, not one: ROADMAP.md's two customer segments (owners of appliances we
+-- manufacture; the open market) need the browse screen to say so, not bury everything under one
+-- "Home Services" heading with no rhythm. "Appliance Repair" and "Home Maintenance" restore the
+-- split PLAN-P0.md originally specified (category("Appliance Repair", ...) /
+-- category("Home Maintenance", ...)). "Installation" is new: it is segment 1's other differentiator
+-- (ROADMAP.md:14 — "warranty service, installation, AMC") that the old single-category seed never
+-- expressed, and it earns its own heading with three services (tv-install, ac-installation,
+-- appliance-installation) — enough that the catalog mapper's "drop empty categories" rule
+-- (features/catalog/CLAUDE.md) never fires on it.
+--
+-- NOT a fourth "AMC" category: an annual maintenance CONTRACT is a subscription with multiple
+-- future visits, and `bookings` (backend/db/migrations/00006_orders_and_bookings.sql) models one
+-- scheduled job, not a plan with a lifecycle of its own. Forcing AMC into a single bookable line
+-- item would be a schema-shaped shortcut for a demo, not a real product decision, and — the more
+-- immediate reason — no free, non-misleading photo for it turned up either (see
+-- catalog.images.ts). Left for a real product pass once Ledger/Subscriptions has a seam for it.
 INSERT INTO categories (name, slug, sort_order)
-VALUES ('Home Services', 'home-services', 1)
-ON CONFLICT (slug) DO NOTHING;
+VALUES
+  ('Appliance Repair', 'appliance-repair', 1),
+  ('Home Maintenance',  'home-maintenance', 2),
+  ('Installation',      'installation',     3)
+ON CONFLICT (slug) DO UPDATE
+  SET name = EXCLUDED.name,
+      sort_order = EXCLUDED.sort_order,
+      is_active = TRUE;
 
--- All 15 services under one category. estimated_minutes in minutes.
+-- The old single-bucket category is retired, not deleted: bookings may still reference services
+-- that (until the UPDATE below re-parents them) point at it, and categories carries no ON DELETE
+-- CASCADE from services on purpose. Deactivating removes it from ListActiveCategories without
+-- touching a single foreign key.
+UPDATE categories SET is_active = FALSE WHERE slug = 'home-services';
+
+-- 16 active services across the three categories above, plus one retired below.
+-- assignment_mode follows ROADMAP.md §4.5: repair jobs are AUTO (the offer engine dispatches a
+-- technician); installation is MANUAL (an admin assigns deliberately — stock, a vehicle, a
+-- staircase). estimated_minutes in minutes.
 INSERT INTO services (category_id, name, slug, description, assignment_mode, estimated_minutes)
-SELECT c.id, v.name, v.slug, v.description, 'MANUAL', v.mins
+SELECT c.id, v.name, v.slug, v.description, v.mode, v.mins
 FROM categories c
-CROSS JOIN (
+JOIN (
   VALUES
-    ('AC Repair & Service', 'ac-repair',       'Cooling issues, gas refill, and deep clean.', 60),
-    ('Electrical',          'electrical',      'Wiring, switches, fans, and fixtures.',        45),
-    ('Plumbing',            'plumbing',        'Leaks, blockages, taps, and fittings.',        45),
-    ('Air Cooler Service',  'air-cooler',      'Cooling pads, pump, and deep cleaning.',       45),
-    ('Ceiling Fan',         'ceiling-fan',     'Install, repair, and regulator fixes.',        30),
-    ('Kitchen Chimney',     'chimney',         'Deep clean, filter, and suction fixes.',       60),
-    ('Gas Stove',           'gas-stove',       'Burner, ignition, and leak checks.',           45),
-    ('Geyser / Water Heater','geyser',         'Heating element, thermostat, and leaks.',      60),
-    ('Handyman',            'handyman',        'Mounting, fixes, and odd jobs.',               60),
-    ('Inverter & Battery',  'inverter',        'Backup, wiring, and battery checks.',          60),
-    ('Microwave Oven',      'microwave',       'Heating, turntable, and door fixes.',          45),
-    ('Refrigerator Repair', 'refrigerator',    'Cooling, gas refill, and compressor.',         60),
-    ('TV Installation',     'tv-install',      'Wall-mount, setup, and calibration.',          45),
-    ('Washing Machine',     'washing-machine', 'Drainage, spin, and drum issues.',             60),
-    ('Water Purifier (RO)', 'water-purifier',  'Filter, membrane, and RO service.',            45)
-) AS v(name, slug, description, mins)
-WHERE c.slug = 'home-services'
+    -- Appliance Repair — repairs for appliances we manufacture and the open market alike.
+    ('appliance-repair', 'AC Repair & Service',          'ac-repair',       'Cooling issues, gas refill, and deep clean.',      'AUTO', 60),
+    ('appliance-repair', 'Refrigerator Repair',          'refrigerator',    'Cooling, gas refill, and compressor.',             'AUTO', 60),
+    ('appliance-repair', 'Washing Machine Repair',       'washing-machine', 'Drainage, spin, and drum issues.',                 'AUTO', 60),
+    ('appliance-repair', 'Microwave Repair',             'microwave',       'Heating, turntable, and door fixes.',              'AUTO', 45),
+    ('appliance-repair', 'Geyser & Water Heater Repair', 'geyser',          'Heating element, thermostat, and leaks.',          'AUTO', 60),
+    ('appliance-repair', 'Water Purifier (RO) Service',  'water-purifier',  'Filter, membrane, and RO service.',                'AUTO', 45),
+    ('appliance-repair', 'Kitchen Chimney Service',      'chimney',         'Deep clean, filter, and suction fixes.',           'AUTO', 60),
+    ('appliance-repair', 'Inverter & Battery Service',   'inverter',        'Backup, wiring, and battery checks.',              'AUTO', 60),
+    -- Home Maintenance — general home upkeep, not tied to an appliance line we manufacture.
+    ('home-maintenance', 'Electrical Repair',            'electrical',      'Wiring, switches, fans, and fixtures.',            'AUTO', 45),
+    ('home-maintenance', 'Plumbing Repair',               'plumbing',        'Leaks, blockages, taps, and fittings.',            'AUTO', 45),
+    ('home-maintenance', 'Ceiling Fan Install & Repair', 'ceiling-fan',     'Install, repair, and regulator fixes.',            'AUTO', 30),
+    ('home-maintenance', 'Gas Stove Repair',             'gas-stove',       'Burner, ignition, and leak checks.',               'AUTO', 45),
+    ('home-maintenance', 'Handyman',                     'handyman',        'Mounting, fixes, and odd jobs.',                   'AUTO', 60),
+    -- Installation — scheduled, logistics-heavy work; a human assigns it deliberately.
+    ('installation', 'TV Wall Installation',      'tv-install',            'Wall-mount, setup, and calibration.',                    'MANUAL', 45),
+    ('installation', 'AC Installation',           'ac-installation',       'New AC installation and setup, window or split.',        'MANUAL', 90),
+    ('installation', 'Appliance Installation',    'appliance-installation','Delivery-day setup for a new appliance we manufacture.', 'MANUAL', 60)
+) AS v(cat_slug, name, slug, description, mode, mins) ON c.slug = v.cat_slug
 ON CONFLICT (slug) DO UPDATE
   SET category_id = EXCLUDED.category_id,
       name = EXCLUDED.name,
       description = EXCLUDED.description,
+      assignment_mode = EXCLUDED.assignment_mode,
       estimated_minutes = EXCLUDED.estimated_minutes,
       is_active = TRUE;
 
--- One or two variants per service, priced in paise.
+-- Retired from the demo catalogue: deactivated, never deleted (bookings may hold an FK to it).
+-- `listServices`/`listCategories` both filter `WHERE is_active` (backend/db/queries/catalog.sql), so
+-- this is enough to remove it from the app without touching booking/ledger history. Dropped rather
+-- than kept because no free (non-Unsplash+) hands-on photo of an evaporative cooler being serviced
+-- was ever found for it (frontend/apps/customer/src/features/catalog/catalog.images.ts) — after two
+-- passes of searching, a thin, unphotographed service is worse than one fewer service.
+UPDATE services SET is_active = FALSE WHERE slug = 'air-cooler';
+
+-- One or two variants per service, priced in paise. A second variant appears only where it
+-- genuinely changes the job — window vs. split AC installs/repairs cost and take different labour
+-- — not invented for symmetry with services that have only one honest price point.
 INSERT INTO service_variants (service_id, name, base_price_paise)
 SELECT s.id, x.vname, x.price
 FROM services s
 JOIN (
   VALUES
-    ('ac-repair',       'Standard Service', 59900),
-    ('ac-repair',       'Deep Clean',       99900),
-    ('electrical',      'Standard Visit',   49900),
-    ('plumbing',        'Standard Visit',   49900),
-    ('air-cooler',      'Standard Service', 39900),
-    ('ceiling-fan',     'Install / Repair', 29900),
-    ('chimney',         'Deep Clean',       69900),
-    ('gas-stove',       'Standard Service', 39900),
-    ('geyser',          'Standard Service', 49900),
-    ('handyman',        'Hourly Visit',     39900),
-    ('inverter',        'Standard Service', 49900),
-    ('microwave',       'Standard Service', 39900),
-    ('refrigerator',    'Standard Service', 59900),
-    ('tv-install',      'Wall Mount',       49900),
-    ('washing-machine', 'Standard Service', 59900),
-    ('water-purifier',  'Standard Service', 39900)
+    ('ac-repair',       'Window AC Service',                    59900),
+    ('ac-repair',       'Split AC Service',                      79900),
+    ('refrigerator',    'Standard Service',                      59900),
+    ('washing-machine', 'Standard Service',                      59900),
+    ('microwave',       'Standard Service',                      39900),
+    ('geyser',          'Standard Service',                      49900),
+    ('water-purifier',  'Standard Service',                      39900),
+    ('chimney',         'Deep Clean',                            69900),
+    ('inverter',        'Standard Service',                      49900),
+    ('electrical',      'Standard Visit',                        49900),
+    ('plumbing',        'Standard Visit',                        49900),
+    ('ceiling-fan',     'Install / Repair',                      29900),
+    ('gas-stove',       'Standard Service',                      39900),
+    ('handyman',        'Hourly Visit',                          39900),
+    ('tv-install',      'Wall Mount',                            49900),
+    ('ac-installation', 'Window AC Installation',                89900),
+    ('ac-installation', 'Split AC Installation',                179900),
+    ('appliance-installation', 'Standard Installation',          69900)
 ) AS x(slug, vname, price) ON s.slug = x.slug
 ON CONFLICT (service_id, name) DO UPDATE
   SET base_price_paise = EXCLUDED.base_price_paise;
-
--- Drop the old demo category if nothing references it anymore.
-DELETE FROM categories
-WHERE slug = 'appliance-repair'
-  AND NOT EXISTS (SELECT 1 FROM services WHERE category_id = categories.id);
 
 -- ---------------------------------------------------------------------------
 -- ADMIN CONSOLE PHASE-2 FIXTURES (additive, idempotent — fixed UUIDs, ON CONFLICT guards).
@@ -112,7 +156,7 @@ SELECT 'a5000000-0000-4000-8000-000000000001', 'a4000000-0000-4000-8000-00000000
        sv.service_id, sv.id, 1, 59900
 FROM service_variants sv
 JOIN services s ON s.id = sv.service_id
-WHERE s.slug = 'ac-repair' AND sv.name = 'Standard Service'
+WHERE s.slug = 'ac-repair' AND sv.name = 'Window AC Service'
 ON CONFLICT DO NOTHING;
 
 -- The escalation trail the alert detail's history and trigger read (append-only table;
@@ -172,7 +216,7 @@ SELECT 'b1000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-00000000
        v.service_id, v.id, 1, 59900
 FROM service_variants v
 JOIN services s ON s.id = v.service_id
-WHERE s.slug = 'ac-repair' AND v.name = 'Standard Service'
+WHERE s.slug = 'ac-repair' AND v.name = 'Window AC Service'
   AND NOT EXISTS (SELECT 1 FROM booking_items WHERE booking_id = 'b0000000-0000-4000-8000-000000000001');
 
 -- The event trail behind the escalation, so the timeline, undo windows and attention
@@ -341,7 +385,6 @@ UPDATE services s
     ('ac-repair', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Indoor and outdoor unit deep clean", "hi": "इनडोर और आउटडोर यूनिट की गहरी सफाई", "te": "ఇండోర్ మరియు అవుట్‌డోర్ యూనిట్ లోతైన శుభ్రత"}, {"en": "Gas pressure check and drainage flush", "hi": "गैस प्रेशर जाँच और ड्रेनेज फ्लश", "te": "గ్యాస్ ప్రెషర్ తనిఖీ మరియు డ్రైనేజీ ఫ్లష్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
     ('electrical', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Switches, sockets and fixture wiring checked", "hi": "स्विच, सॉकेट और फिटिंग की वायरिंग जाँच", "te": "స్విచ్‌లు, సాకెట్లు మరియు ఫిక్చర్ వైరింగ్ తనిఖీ"}, {"en": "Earthing and load safety check", "hi": "अर्थिंग और लोड सुरक्षा जाँच", "te": "ఎర్తింగ్ మరియు లోడ్ భద్రత తనిఖీ"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
     ('plumbing', '[{"en": "Leak diagnosis across taps, joints and pipes", "hi": "नल, जोड़ और पाइप में रिसाव की जाँच", "te": "కుళాయిలు, జాయింట్లు మరియు పైపులలో లీక్ నిర్ధారణ"}, {"en": "Standard washers and sealants included", "hi": "सामान्य वॉशर और सीलेंट शामिल", "te": "సాధారణ వాషర్లు మరియు సీలెంట్లు కలిపి"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
-    ('air-cooler', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Cooling pads and water tank cleaned", "hi": "कूलिंग पैड और पानी की टंकी की सफाई", "te": "కూలింగ్ ప్యాడ్లు మరియు నీటి ట్యాంక్ శుభ్రత"}, {"en": "Pump and motor performance check", "hi": "पंप और मोटर की जाँच", "te": "పంప్ మరియు మోటార్ పనితీరు తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
     ('ceiling-fan', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Mounting, balancing and blade alignment", "hi": "माउंटिंग, बैलेंसिंग और ब्लेड संरेखण", "te": "మౌంటింగ్, బ్యాలెన్సింగ్ మరియు బ్లేడ్ అమరిక"}, {"en": "Regulator and capacitor check", "hi": "रेगुलेटर और कैपेसिटर की जाँच", "te": "రెగ్యులేటర్ మరియు కెపాసిటర్ తనిఖీ"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
     ('chimney', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Filters, mesh and oil collector degreased", "hi": "फिल्टर, जाली और ऑयल कलेक्टर की सफाई", "te": "ఫిల్టర్లు, మెష్ మరియు ఆయిల్ కలెక్టర్ శుభ్రత"}, {"en": "Suction and duct airflow check", "hi": "सक्शन और डक्ट एयरफ्लो जाँच", "te": "సక్షన్ మరియు డక్ట్ గాలి ప్రవాహ తనిఖీ"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
     ('gas-stove', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Gas leak check on hose and regulator", "hi": "होज़ और रेगुलेटर पर गैस लीक जाँच", "te": "హోస్ మరియు రెగ్యులేటర్‌పై గ్యాస్ లీక్ తనిఖీ"}, {"en": "Burners and ignition cleaned and tested", "hi": "बर्नर और इग्निशन की सफाई और जाँच", "te": "బర్నర్లు మరియు ఇగ్నిషన్ శుభ్రత మరియు పరీక్ష"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
@@ -352,7 +395,9 @@ UPDATE services s
     ('refrigerator', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Cooling, compressor and gas level checked", "hi": "कूलिंग, कंप्रेसर और गैस स्तर की जाँच", "te": "కూలింగ్, కంప్రెసర్ మరియు గ్యాస్ స్థాయి తనిఖీ"}, {"en": "Door seal and defrost drain cleared", "hi": "डोर सील और डीफ्रॉस्ट ड्रेन साफ", "te": "డోర్ సీల్ మరియు డీఫ్రాస్ట్ డ్రెయిన్ క్లియర్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
     ('tv-install', '[{"en": "Wall survey before drilling", "hi": "ड्रिलिंग से पहले दीवार की जाँच", "te": "డ్రిల్లింగ్‌కు ముందు గోడ పరిశీలన"}, {"en": "Bracket mounting and levelling", "hi": "ब्रैकेट माउंटिंग और लेवलिंग", "te": "బ్రాకెట్ మౌంటింగ్ మరియు లెవలింగ్"}, {"en": "Cable routing and picture setup", "hi": "केबल रूटिंग और पिक्चर सेटअप", "te": "కేబుల్ రూటింగ్ మరియు పిక్చర్ సెటప్"}, {"en": "Work area cleaned before we leave", "hi": "जाने से पहले काम की जगह साफ", "te": "వెళ్ళే ముందు పని ప్రదేశం శుభ్రం"}]'::jsonb),
     ('washing-machine', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Drain, inlet and spin cycle tested", "hi": "ड्रेन, इनलेट और स्पिन साइकिल की जाँच", "te": "డ్రెయిన్, ఇన్‌లెట్ మరియు స్పిన్ సైకిల్ పరీక్ష"}, {"en": "Drum and filter cleaned", "hi": "ड्रम और फिल्टर की सफाई", "te": "డ్రమ్ మరియు ఫిల్టర్ శుభ్రత"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
-    ('water-purifier', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Filter and RO membrane condition checked", "hi": "फिल्टर और आरओ मेम्ब्रेन की स्थिति जाँच", "te": "ఫిల్టర్ మరియు RO మెంబ్రేన్ స్థితి తనిఖీ"}, {"en": "TDS reading taken before and after", "hi": "पहले और बाद में टीडीएस रीडिंग", "te": "ముందు మరియు తరువాత TDS రీడింగ్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb)
+    ('water-purifier', '[{"en": "Full diagnosis before any work begins", "hi": "काम शुरू करने से पहले पूरी जाँच", "te": "పని ప్రారంభించే ముందు పూర్తి తనిఖీ"}, {"en": "Filter and RO membrane condition checked", "hi": "फिल्टर और आरओ मेम्ब्रेन की स्थिति जाँच", "te": "ఫిల్టర్ మరియు RO మెంబ్రేన్ స్థితి తనిఖీ"}, {"en": "TDS reading taken before and after", "hi": "पहले और बाद में टीडीएस रीडिंग", "te": "ముందు మరియు తరువాత TDS రీడింగ్"}, {"en": "30-day service warranty", "hi": "30 दिन की सर्विस वारंटी", "te": "30 రోజుల సర్వీస్ వారంటీ"}]'::jsonb),
+    ('ac-installation', '[{"en": "Site survey before installation", "hi": "इंस्टॉलेशन से पहले साइट सर्वे", "te": "ఇన్‌స్టాలేషన్‌కు ముందు సైట్ సర్వే"}, {"en": "Standard mounting kit and stabiliser wiring included", "hi": "मानक माउंटिंग किट और स्टेबलाइज़र वायरिंग शामिल", "te": "ప్రామాణిక మౌంటింగ్ కిట్ మరియు స్టెబిలైజర్ వైరింగ్ చేర్చబడింది"}, {"en": "Gas charge and cooling check after fitting", "hi": "फिटिंग के बाद गैस चार्ज और कूलिंग जाँच", "te": "ఫిట్టింగ్ తర్వాత గ్యాస్ ఛార్జ్ మరియు కూలింగ్ తనిఖీ"}, {"en": "30-day installation warranty", "hi": "30 दिन की इंस्टॉलेशन वारंटी", "te": "30 రోజుల ఇన్‌స్టాలేషన్ వారంటీ"}]'::jsonb),
+    ('appliance-installation', '[{"en": "Unboxing, levelling and placement", "hi": "अनबॉक्सिंग, लेवलिंग और सही जगह रखना", "te": "అన్‌బాక్సింగ్, లెవలింగ్ మరియు సరైన స్థానంలో అమర్చడం"}, {"en": "Power and plumbing connection check", "hi": "पावर और प्लंबिंग कनेक्शन की जाँच", "te": "పవర్ మరియు ప్లంబింగ్ కనెక్షన్ తనిఖీ"}, {"en": "First-use demo of every mode and setting", "hi": "हर मोड और सेटिंग का पहला डेमो", "te": "ప్రతి మోడ్ మరియు సెట్టింగ్ యొక్క మొదటి డెమో"}, {"en": "30-day installation warranty", "hi": "30 दिन की इंस्टॉलेशन वारंटी", "te": "30 రోజుల ఇన్‌స్టాలేషన్ వారంటీ"}]'::jsonb)
   ) AS v(slug, bullets)
  WHERE s.slug = v.slug;
 

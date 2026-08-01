@@ -63,12 +63,16 @@ never a blank card. `sparseSection`'s `svc-bare` fixture carries `slug: ""` spec
 path in Storybook. Card thumbnails render lazily (`AspectImage`'s `loading="lazy"` default); the
 service-detail hero is `loading="eager"` since it is the one image above the fold on that screen.
 
-14 of `backend/db/seed.sql`'s 15 seeded services now have a distinct, verified photo. `air-cooler` is
-the one exception, and stays on the shared default deliberately — every free (non-`Unsplash+`)
-candidate found for "servicing an evaporative/desert cooler" was either a white-background product
-shot or gated behind Unsplash's paid tier; see the comment above `DEFAULT_SERVICE_IMAGE_BASE_URL` in
-`catalog.images.ts` for the specific search terms tried. A forced, mismatched photo would be worse
-than the honest fallback.
+All 16 of `backend/db/seed.sql`'s currently-active services have a distinct, verified photo — no
+active service relies on the shared default today. `air-cooler` was the previous pass's one
+exception (every free, non-`Unsplash+` candidate for "servicing an evaporative/desert cooler" was
+either a white-background product shot or paid-tier-gated); rather than keep shipping it unphotographed,
+this pass deactivated it in `backend/db/seed.sql` (`is_active = FALSE`, not deleted — bookings may
+hold an FK to it) and dropped it from the browse screen entirely. The two services added for the new
+Installation category (`ac-installation`, `appliance-installation`) hit the same wall searching for a
+free "hands mid-install" shot, so both use a photo of the INSTALLED result in a real room instead of a
+white-background product shot — see the comments in `catalog.images.ts` for the exact search terms
+tried. A forced, mismatched photo would be worse than either choice.
 
 ## Responsive — `max-w-7xl` grid on the browse screen, `max-w-3xl` reading column on detail
 
