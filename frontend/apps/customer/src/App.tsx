@@ -14,6 +14,8 @@ import { ConfirmScreen } from "./features/booking/ConfirmScreen";
 import { HistoryScreen } from "./features/history/HistoryScreen";
 import { LiveBookingScreen } from "./features/live/LiveBookingScreen";
 import { PaymentScreen } from "./features/payment/PaymentScreen";
+import { PushOptInPrompt } from "./features/push/PushOptInPrompt";
+import { usePushNotificationListeners } from "./features/push/usePushNotificationListeners";
 import { ReviewScreen } from "./features/review/ReviewScreen";
 import { useBookingDraft } from "./features/booking/draft.store";
 import { RequireAuth } from "./routes/RequireAuth";
@@ -47,6 +49,10 @@ export default function App() {
   // for why this is a hook (re-applies on resume, since the OS resets the tint on its own schedule).
   useStatusBarSync("light");
 
+  // App-lifetime, not per-route — see features/push/usePushNotificationListeners.ts's own comment
+  // on why this must not attach/detach on every navigation.
+  usePushNotificationListeners();
+
   return (
     <>
       <Routes>
@@ -79,7 +85,10 @@ export default function App() {
           path={ROUTE_PATTERNS.booking}
           element={
             <RequireAuth>
-              <LiveBookingScreen />
+              {/* PushOptInPrompt composed HERE, not inside features/live: features must not import
+                  sibling features, and App.tsx (the composition root) is what is allowed to see
+                  both. See features/push/CLAUDE.md. */}
+              <LiveBookingScreen notificationsBanner={<PushOptInPrompt />} />
             </RequireAuth>
           }
         />

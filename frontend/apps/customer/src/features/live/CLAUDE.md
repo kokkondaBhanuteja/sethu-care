@@ -14,7 +14,7 @@ Purpose: The spine of the product. Everything else in the app exists to get here
 | `live.api.map.ts`               | Pure mapper off `BookingResponse`                                   |
 | `useAppResume.ts`               | Refetch when the app returns to the foreground                      |
 | `useLiveBooking.ts`             | The read, the polling, the clock, the transitions                   |
-| `LiveBookingBody.tsx`           | The screen body — props only, including `now`                        |
+| `LiveBookingBody.tsx`           | The screen body — props only, including `now`. Also takes an optional `notificationsBanner` slot (a `ReactNode`) for `features/push/PushOptInPrompt`, suppressed once the booking has nothing left to do — see that feature's own CLAUDE.md. |
 | `CancelCountdown.tsx` · `TechnicianCard.tsx` | The two pieces with rules of their own          |
 | `LiveBookingScreen.tsx`         | Data-owning screen                                                  |
 | `live.fixtures.ts` · `*.stories.tsx` | 14 states, deterministic `now`                                 |
@@ -85,11 +85,14 @@ with the channel.**
 - `LiveBookingBody` takes `now` as a prop. Reading the clock inside it would make every story and every
   future test non-deterministic.
 - `usePollInterval` stays pure — that is what makes each interval boundary checkable at any instant.
-- No sibling-feature imports.
+- No sibling-feature imports. The `notificationsBanner` slot is how `App.tsx` composes
+  `features/push/PushOptInPrompt` in without this feature importing that one directly — see
+  `LiveBookingScreen.tsx`'s own doc comment on the prop.
 
 ## Impacted modules
 
-`App.tsx`'s `/bookings/:bookingId` route, the `live` i18n namespace (**English placeholders in hi/te**
-under the recorded Part 15 exception — `i18n:check` cannot catch that, it compares key sets not
-languages), and the backend's `GetFor` ownership check, which is what stops a guessed id returning
-another customer's address and technician.
+`App.tsx`'s `/bookings/:bookingId` route (also supplies `notificationsBanner={<PushOptInPrompt />}`
+now), the `live` i18n namespace (**English placeholders in hi/te** under the recorded Part 15
+exception — `i18n:check` cannot catch that, it compares key sets not languages — now including the
+new `pushOptIn.*` keys), and the backend's `GetFor` ownership check, which is what stops a guessed id
+returning another customer's address and technician.

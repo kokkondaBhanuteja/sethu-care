@@ -2,7 +2,7 @@
 
 Scope: The customer-facing SPA — web (customer website) and the Capacitor iOS/Android customer app from one responsive codebase. Nothing admin/provider-specific belongs here.
 Purpose: Book on-demand home services, track the job live, verify via dual OTP, pay, review. Flows: docs/workflows/customer-workflow.md (60s cancel window; history = Booked + Completed only).
-Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table), src/lib/ (env, query client, errorCopy, toast.ts — see rule 5), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary, Toaster — see rule 5), src/index.css (safe-area properties only), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects).
+Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), src/App.tsx (the route table — also mounts `usePushNotificationListeners()` app-lifetime and composes `features/push/PushOptInPrompt` into the live-booking route), src/lib/ (env, query client, errorCopy, toast.ts, signOut.ts — see rule 5 and src/lib/CLAUDE.md), src/routes/ (routes.constants + RequireAuth), src/layouts/ (TabBar only — MobileShell/AppBar/ActionBar moved to @sethu/ui-web, see rule 4), src/components/states/ (ErrorState, QueryBoundary, Toaster — see rule 5), src/features/push/ (device push registration — a CONVENIENCE, never a gate; see its own CLAUDE.md for how this differs from apps/provider's hard permission gate), src/index.css (safe-area properties only), vitest.config.ts (new — this app had no test runner before the push feature), .storybook/, capacitor.config.ts (in.sethucare.customer), ios/ android/ (committed Capacitor projects, now including @capacitor/push-notifications).
 
 ## The five rules this shell is built on
 
@@ -57,6 +57,17 @@ Contents: src/main.tsx (boot: platform stamp, api client, i18n, query client), s
   Android handset.
 - **No haptics here.** The three moments that earn one (OTP accepted, going online, job completed)
   are all `apps/provider`-specific — see `packages/core/src/native/haptics.ts`.
+
+## Push notifications — a CONVENIENCE, never a gate (unlike apps/provider)
+
+`src/features/push/` registers this device for push and offers a soft, dismissible opt-in on the
+live-booking screen — never a blocking screen, never a route guard. A customer books, watches the
+live screen, and gets SMS regardless of what they decide about notifications; push only ever ADDS a
+channel. The channel-selection rule itself (push when the customer has a device that accepts it, SMS
+otherwise, never both) lives entirely in the backend (`internal/notifications`'s `Notify`) — this app
+only ever registers a device, it never decides how a given event reaches the customer. See
+`src/features/push/CLAUDE.md` for the full contrast with `apps/provider`'s hard gate, including why
+`push.api.ts` and the native listener hook are duplicated rather than shared.
 
 ## No mock transport, deliberately
 

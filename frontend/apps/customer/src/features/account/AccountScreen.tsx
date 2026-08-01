@@ -5,6 +5,7 @@ import { AppBar, MobileShell } from "@sethu/ui-web";
 
 import { TabBar } from "../../layouts/TabBar";
 import { APP_BUILD } from "../../lib/env";
+import { signOutAndUnregisterDevice } from "../../lib/signOut";
 import { AccountBody } from "./AccountBody";
 import { LanguageSheet } from "./LanguageSheet";
 import { useLanguage } from "./useLanguage";
@@ -20,7 +21,6 @@ export function AccountScreen() {
   const { t } = useTranslation("account");
   const user = useSession((state) => state.user);
   const status = useSession((state) => state.status);
-  const signOut = useSession((state) => state.signOut);
   const { current, change } = useLanguage();
   const [languageOpen, setLanguageOpen] = useState(false);
 
@@ -36,7 +36,11 @@ export function AccountScreen() {
         onOpenLanguage={() => setLanguageOpen(true)}
         // No session, no sign-out affordance. The language row still works, which is the point of
         // reaching this tab while anonymous: choosing a language must not require an account.
-        onSignOut={status === "authenticated" ? () => void signOut() : undefined}
+        //
+        // signOutAndUnregisterDevice, not useSession's signOut directly: it unregisters this
+        // device's push token BEFORE clearing the session, so a shared/returned handset does not go
+        // on receiving a former customer's booking notifications. See src/lib/signOut.ts.
+        onSignOut={status === "authenticated" ? () => void signOutAndUnregisterDevice() : undefined}
         versionLabel={APP_BUILD.label}
       />
       <LanguageSheet

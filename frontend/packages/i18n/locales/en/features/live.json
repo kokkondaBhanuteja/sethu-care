@@ -43,5 +43,11 @@
     "startHint": "Share this with your technician to begin.",
     "completionHeading": "Completion code",
     "completionHint": "Share this once the work is done."
+  },
+  "pushOptIn": {
+    "title": "Get notified without watching this screen",
+    "body": "We'll let you know the moment your technician is assigned or on the way.",
+    "enable": "Enable notifications",
+    "dismiss": "Not now"
   }
 }

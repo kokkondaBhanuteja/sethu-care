@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "@sethu/i18n";
 import { AppBar, MobileShell, Skeleton } from "@sethu/ui-web";
@@ -6,13 +7,19 @@ import { QueryBoundary } from "../../components/states/QueryBoundary";
 import { LiveBookingBody } from "./LiveBookingBody";
 import { useLiveBooking } from "./useLiveBooking";
 
+export interface LiveBookingScreenProps {
+  /** See `LiveBookingBody`'s own doc comment on this slot — `App.tsx` is what actually supplies
+   *  `features/push/PushOptInPrompt` here, since this feature must not import that one directly. */
+  notificationsBanner?: ReactNode;
+}
+
 /**
  * The live booking screen — the data-owning half.
  *
  * Guarded, and the ownership check is server-side too: `getBooking` goes through `GetFor`, so guessing
  * another customer's booking id returns 403 rather than their address and their technician's identity.
  */
-export function LiveBookingScreen() {
+export function LiveBookingScreen({ notificationsBanner }: LiveBookingScreenProps) {
   const { bookingId = "" } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("live");
@@ -47,6 +54,7 @@ export function LiveBookingScreen() {
             onVerifyStart={() => live.act("VERIFY_START")}
             onVerifyCompletion={() => live.act("VERIFY_COMPLETION")}
             isActing={live.isActing}
+            notificationsBanner={notificationsBanner}
           />
         ) : (
           // Read succeeded but produced nothing renderable — an unknown id, or a state the mapper could

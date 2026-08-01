@@ -38,4 +38,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- @capacitor/push-notifications: Android 13 (API 33) made showing a notification a runtime
+         permission (POST_NOTIFICATIONS) — without this declaration, PushNotifications.
+         requestPermissions() has nothing to request and the OS prompt never appears. Unlike
+         apps/provider, this is a SOFT feature here (see src/features/push/CLAUDE.md) — the
+         declaration is still required for the OS prompt to exist at all, it just is never a hard
+         gate on using the rest of the app. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

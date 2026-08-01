@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, MapPin, Wrench } from "lucide-react";
 import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
@@ -19,6 +20,14 @@ export interface LiveBookingBodyProps {
   onVerifyCompletion: () => void;
   /** True while a transition is in flight — every action disables so a double tap cannot double-act. */
   isActing: boolean;
+  /**
+   * A slot for `features/push/PushOptInPrompt` — kept as a ReactNode rather than an import so this
+   * feature-pure Body never has to know push exists. `App.tsx` (the composition root, which is
+   * allowed to see every feature) is what actually supplies it; see that feature's own CLAUDE.md.
+   * Suppressed once the booking has nothing left to do — asking to be notified about a booking that
+   * is already finished is not a sensible moment.
+   */
+  notificationsBanner?: ReactNode;
 }
 
 /** Server action names. Compared against `allowed_actions`, never used to decide legality ourselves. */
@@ -44,6 +53,7 @@ export function LiveBookingBody({
   onVerifyStart,
   onVerifyCompletion,
   isActing,
+  notificationsBanner,
 }: LiveBookingBodyProps) {
   const { t } = useTranslation("live");
   const allows = (action: string) => booking.allowedActions.includes(action);
@@ -94,6 +104,8 @@ export function LiveBookingBody({
           </Button>
         </div>
       ) : null}
+
+      {notificationsBanner && !hasNothingLeftToDo(booking) ? notificationsBanner : null}
 
       <header className="flex flex-col gap-1">
         <h1 className="text-lg font-semibold text-ink">{stageTitle}</h1>

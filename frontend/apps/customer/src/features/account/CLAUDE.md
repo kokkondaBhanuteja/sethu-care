@@ -40,8 +40,17 @@ proves the locale toolbar and the language pipeline before any bigger screen dep
 ## Dependencies
 
 `@sethu/core` (`useSession`, `usePreferences`), `@sethu/i18n` (`supportedLanguages`,
-`isSupportedLanguage`, `loadLanguage`), `@sethu/ui-web` (Button, Sheet, cn), `layouts/`, `lib/env`.
-Sign-out copy comes from `common:actions.signOut` rather than a duplicate in this namespace.
+`isSupportedLanguage`, `loadLanguage`), `@sethu/ui-web` (Button, Sheet, cn), `layouts/`, `lib/env`,
+`lib/signOut` (`signOutAndUnregisterDevice` — see below). Sign-out copy comes from
+`common:actions.signOut` rather than a duplicate in this namespace.
+
+## Sign-out unregisters this device's push token first
+
+`AccountScreen.tsx`'s "Sign out" button calls `signOutAndUnregisterDevice()` (`../../lib/signOut`),
+not `useSession`'s `signOut` directly. `DELETE /me/devices/{token}` is scoped to `/me/` and needs a
+still-valid session token, so the unregister call must run BEFORE the session is cleared — otherwise
+a shared or returned handset keeps receiving the previous customer's booking notifications. See
+`src/lib/CLAUDE.md` for the full rationale and `src/lib/signOut.test.ts` for the order-pinning test.
 
 ## Boundaries
 
