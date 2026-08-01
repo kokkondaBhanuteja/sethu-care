@@ -60,6 +60,8 @@ type Detail struct {
 	ServiceName string
 	Address     string
 	QuotedTotal money.Money
+	// ListTotal is the pre-discount price — see Created.ListTotal for why it is always populated.
+	ListTotal money.Money
 
 	// Technician is nil until dispatch assigns one.
 	Technician *Technician
@@ -115,6 +117,7 @@ func (service *Service) DetailFor(ctx context.Context, bookingID, actorID uuid.U
 		ServiceName:      row.ServiceName,
 		Address:          joinAddress(row.AddressLine1, row.AddressLine2, row.AddressCity),
 		QuotedTotal:      row.QuotedTotalPaise,
+		ListTotal:        row.ListTotalPaise,
 		CreatedAt:        row.CreatedAt.Time,
 		PaymentReference: row.PaymentReference,
 		PaymentStatus:    row.PaymentStatus,

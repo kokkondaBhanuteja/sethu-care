@@ -18,7 +18,7 @@ Every enum package it verifies (`audit`, `catalog`, `gateway`, `identity`, `ledg
 
 ## Contains
 - `drift_test.go`:
-  - `TestEveryEnumColumnMatchesItsGoConstants` — table of `{table, column, want}` cases (`users.role`, `services.assignment_mode`, `question_defs.kind`, `orders.status`, `ledger_entries.kind`/`method`, `payments.status`, `otp_challenges.purpose`, `work_photos.kind`, `notification_log.channel`, `audit_logs.actor_kind`, `payment_gateway_events.status`, `provider_admin_states.standing`/`reason_code`, `provider_applications.status`/`decision_reason_code`, `provider_application_documents.document_type`/`validation`, `device_tokens.platform`), each comparing the DB CHECK set to `toStrings(pkg.AllX())`.
+  - `TestEveryEnumColumnMatchesItsGoConstants` — table of `{table, column, want}` cases (`users.role`, `services.assignment_mode`, `question_defs.kind`, `orders.status`, `ledger_entries.kind`/`method`, `payments.status`, `otp_challenges.purpose`, `work_photos.kind`, `notification_log.channel`, `audit_logs.actor_kind`, `payment_gateway_events.status`, `provider_admin_states.standing`/`reason_code`, `provider_applications.status`/`decision_reason_code`, `provider_application_documents.document_type`/`validation`, `device_tokens.platform`, `customer_subscriptions.status`), each comparing the DB CHECK set to `toStrings(pkg.AllX())`.
   - `TestBookingStateDeliberatelyHasNoCheckConstraint` — fails if `bookings.state` ever acquires a CHECK.
   - Helpers: `checkConstraintValues` (parses `pg_get_constraintdef`, picks the `ANY(ARRAY[...])` value list), `assertSameSet` (both directions, with actionable messages), `toStrings[T ~string]`.
 

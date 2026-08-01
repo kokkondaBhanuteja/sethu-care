@@ -117,17 +117,22 @@ type bookingResponse struct {
 	// CustomerPhone is absent once the customer has deleted their account — a scrubbed customer has
 	// no dialable number, and rendering the anonymisation's bookkeeping token as if it were one
 	// would be actively misleading rather than merely missing.
-	CustomerPhone    string             `json:"customer_phone,omitempty" doc:"The customer's phone, E.164. Absent if the customer has deleted their account."`
-	OrderID          uuid.UUID          `json:"order_id,omitempty"`
-	PaymentReference string             `json:"payment_reference,omitempty" doc:"Present only once a collection exists, which is after completion."`
-	PaymentStatus    string             `json:"payment_status,omitempty"`
-	QuotedTotalPaise int64              `json:"quoted_total_paise"`
-	ScheduledFor     *time.Time         `json:"scheduled_for,omitempty"`
-	ServiceName      string             `json:"service_name,omitempty"`
-	State            string             `json:"state"`
-	StateSince       *time.Time         `json:"state_since,omitempty" doc:"When the booking last entered this state — the client stamps each stage from it rather than keeping its own clock."`
-	Technician       *bookingTechnician `json:"technician,omitempty" doc:"Absent until dispatch assigns one."`
-	Version          int32              `json:"version" doc:"Echo it back on a transition to get optimistic-concurrency protection."`
+	CustomerPhone    string    `json:"customer_phone,omitempty" doc:"The customer's phone, E.164. Absent if the customer has deleted their account."`
+	OrderID          uuid.UUID `json:"order_id,omitempty"`
+	PaymentReference string    `json:"payment_reference,omitempty" doc:"Present only once a collection exists, which is after completion."`
+	PaymentStatus    string    `json:"payment_status,omitempty"`
+	QuotedTotalPaise int64     `json:"quoted_total_paise"`
+	// ListTotalPaise is the PRE-discount price — equal to QuotedTotalPaise for a customer with no
+	// subscription. Always present (never omitted) so the client can compare the two itself rather
+	// than infer a discount from a field's absence: render the strikethrough only when they differ.
+	// See docs/superpowers/specs/2026-08-01-quiet-subscription-design.md.
+	ListTotalPaise int64              `json:"list_total_paise"`
+	ScheduledFor   *time.Time         `json:"scheduled_for,omitempty"`
+	ServiceName    string             `json:"service_name,omitempty"`
+	State          string             `json:"state"`
+	StateSince     *time.Time         `json:"state_since,omitempty" doc:"When the booking last entered this state — the client stamps each stage from it rather than keeping its own clock."`
+	Technician     *bookingTechnician `json:"technician,omitempty" doc:"Absent until dispatch assigns one."`
+	Version        int32              `json:"version" doc:"Echo it back on a transition to get optimistic-concurrency protection."`
 }
 
 type bookingOutput struct {
@@ -211,6 +216,7 @@ func (handler *Handler) create(ctx context.Context, input *createBookingInput) (
 		OrderID:          created.OrderID,
 		State:            created.State.String(),
 		QuotedTotalPaise: created.QuotedTotal.Paise(),
+		ListTotalPaise:   created.ListTotal.Paise(),
 		AllowedActions:   actionStrings(booking.AllowedActions(created.State)),
 	}
 	// Recorded AFTER the booking is committed, and logged rather than returned on failure: the
@@ -260,6 +266,7 @@ func bookingDetailDTO(detail booking.Detail) bookingResponse {
 		PaymentReference: detail.PaymentReference,
 		PaymentStatus:    detail.PaymentStatus,
 		QuotedTotalPaise: detail.QuotedTotal.Paise(),
+		ListTotalPaise:   detail.ListTotal.Paise(),
 		ScheduledFor:     detail.ScheduledFor,
 		ServiceName:      detail.ServiceName,
 		State:            detail.State.String(),

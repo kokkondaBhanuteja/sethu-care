@@ -619,8 +619,8 @@ func (q *Queries) ApplyBookingTransition(ctx context.Context, arg ApplyBookingTr
 }
 
 const createBooking = `-- name: CreateBooking :one
-INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, duration_minutes)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, list_total_paise, duration_minutes)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, state, version
 `
 
@@ -629,6 +629,7 @@ type CreateBookingParams struct {
 	CustomerID       uuid.UUID
 	AddressID        uuid.UUID
 	QuotedTotalPaise money.Money
+	ListTotalPaise   money.Money
 	DurationMinutes  int32
 }
 
@@ -640,12 +641,18 @@ type CreateBookingRow struct {
 
 // duration_minutes seeds the technician's assigned window for the no-double-book EXCLUDE
 // constraint; it is copied from the service's estimated_minutes at creation.
+//
+// list_total_paise is the PRE-discount price; quoted_total_paise is what the customer actually
+// pays. They are equal for a customer with no subscription (booking.Service.Create passes the
+// same value for both when no WithDiscountResolver discount applied) — the two columns diverge
+// ONLY for a discounted booking, which is what makes revenue reconcilable later.
 func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (CreateBookingRow, error) {
 	row := q.db.QueryRow(ctx, createBooking,
 		arg.OrderID,
 		arg.CustomerID,
 		arg.AddressID,
 		arg.QuotedTotalPaise,
+		arg.ListTotalPaise,
 		arg.DurationMinutes,
 	)
 	var i CreateBookingRow
@@ -696,8 +703,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (uuid.
 }
 
 const getBooking = `-- name: GetBooking :one
-SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version,
-       cancellable_until
+SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise,
+       list_total_paise, version, cancellable_until
   FROM bookings
  WHERE id = $1
 `
@@ -710,6 +717,7 @@ type GetBookingRow struct {
 	TechnicianID     *uuid.UUID
 	State            string
 	QuotedTotalPaise money.Money
+	ListTotalPaise   money.Money
 	Version          int64
 	CancellableUntil pgtype.Timestamptz
 }
@@ -725,6 +733,7 @@ func (q *Queries) GetBooking(ctx context.Context, id uuid.UUID) (GetBookingRow, 
 		&i.TechnicianID,
 		&i.State,
 		&i.QuotedTotalPaise,
+		&i.ListTotalPaise,
 		&i.Version,
 		&i.CancellableUntil,
 	)
@@ -737,6 +746,7 @@ SELECT
   b.order_id,
   b.state,
   b.quoted_total_paise,
+  b.list_total_paise,
   b.scheduled_for,
   b.created_at,
   b.version,
@@ -778,6 +788,7 @@ type GetBookingDetailRow struct {
 	OrderID               uuid.UUID
 	State                 string
 	QuotedTotalPaise      money.Money
+	ListTotalPaise        money.Money
 	ScheduledFor          pgtype.Timestamptz
 	CreatedAt             pgtype.Timestamptz
 	Version               int64
@@ -830,6 +841,7 @@ func (q *Queries) GetBookingDetail(ctx context.Context, id uuid.UUID) (GetBookin
 		&i.OrderID,
 		&i.State,
 		&i.QuotedTotalPaise,
+		&i.ListTotalPaise,
 		&i.ScheduledFor,
 		&i.CreatedAt,
 		&i.Version,

@@ -36,6 +36,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
 
@@ -276,11 +277,12 @@ func TestConcurrentTransitionSurfacesAsConflictOr422(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 type testEnv struct {
-	srv      *httptest.Server
-	pool     *pgxpool.Pool
-	signer   *auth.Signer
-	verifier *verification.Service
-	jobLinks *joblink.Service
+	srv           *httptest.Server
+	pool          *pgxpool.Pool
+	signer        *auth.Signer
+	verifier      *verification.Service
+	jobLinks      *joblink.Service
+	subscriptions *subscription.Service
 }
 
 func newServer(t *testing.T) *testEnv {
@@ -292,7 +294,13 @@ func newServer(t *testing.T) *testEnv {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	bookingService := booking.NewService(pool)
+	subscriptionService := subscription.NewService(pool)
+	// WithDiscountResolver is wired into EVERY test server, not only the subscription-specific
+	// tests — this is what proves the seam is inert by default: a customer with no subscription
+	// row must be priced identically whether or not the resolver is wired at all. If wiring it
+	// unconditionally ever changed an existing test's expected total, that itself would be the
+	// bug this setup is designed to catch.
+	bookingService := booking.NewService(pool, booking.WithDiscountResolver(subscriptionService.ResolveDiscountBps))
 	identityService := identity.NewService(pool)
 	opsService := ops.New(pool, bookingService)
 	verifier := verification.NewService(pool)
@@ -317,6 +325,7 @@ func newServer(t *testing.T) *testEnv {
 		Verification:  verifier,
 		Booking:       bookingService,
 		Reviews:       reviewer,
+		Subscription:  subscriptionService,
 		Push:          push.NewService(pool, push.NoopSender{}, log),
 		Cloudinary:    media.NewCloudinary("democloud", "demokey", "demosecret"),
 		Signer:        signer,
@@ -328,7 +337,10 @@ func newServer(t *testing.T) *testEnv {
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &testEnv{srv: srv, pool: pool, signer: signer, verifier: verifier, jobLinks: jobLinkService}
+	return &testEnv{
+		srv: srv, pool: pool, signer: signer, verifier: verifier, jobLinks: jobLinkService,
+		subscriptions: subscriptionService,
+	}
 }
 
 // staffToken provisions a user of the given role and returns a token for them — for testing

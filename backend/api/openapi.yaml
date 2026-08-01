@@ -2000,6 +2000,9 @@ components:
         customer_phone:
           description: The customer's phone, E.164. Absent if the customer has deleted their account.
           type: string
+        list_total_paise:
+          format: int64
+          type: integer
         order_id:
           type: string
         payment_reference:
@@ -3498,6 +3501,21 @@ components:
             - BLOCKED
           type: string
         suspended_until:
+          format: date-time
+          type: string
+      type: object
+    MySubscriptionOutputBody:
+      additionalProperties: false
+      properties:
+        discount_bps:
+          description: Basis points; 1000 = 10%.
+          format: int32
+          type: integer
+        has_subscription:
+          type: boolean
+        plan_name:
+          type: string
+        valid_until:
           format: date-time
           type: string
       type: object
@@ -6851,6 +6869,27 @@ paths:
       summary: My availability and standing
       tags:
         - Auth
+  /me/subscription:
+    get:
+      operationId: mySubscription
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MySubscriptionOutputBody"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      security:
+        - bearer: []
+      summary: My subscription, if any
+      tags:
+        - Subscription
   /ops/activity:
     get:
       operationId: opsActivityFeed

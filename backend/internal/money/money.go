@@ -177,6 +177,42 @@ func (amount Money) Mul(quantity int) Money {
 	return product
 }
 
+// Discount applies a basis-points discount to a list (pre-discount) price and returns the final
+// amount to quote, rounding in the CUSTOMER'S favour. bps is basis points: 1000 = 10%, 10000 =
+// 100%. This is the ONLY discount arithmetic sanctioned in this codebase — see
+// internal/booking's WithDiscountResolver, the single hook a subscription discount is resolved
+// through.
+//
+// THE FORMULA: floor(list × (10000 − bps) / 10000). Any sub-paisa remainder is given away to the
+// customer rather than kept — it is a rounding error either way, and giving it away never
+// becomes a support ticket asking why the discount didn't quite match the advertised rate.
+//
+// bps = 10000 (100%) yields exactly Zero, never a negative — orders.total_paise carries
+// `CHECK (total_paise >= 0)`, so a full-discount plan must clamp, not violate it. The formula
+// clamps by construction: (10000 − 10000) = 0, and zero times anything is zero.
+//
+// Errors rather than silently misbehaving: a negative amount has no defined discount (it would
+// invert which direction "favours the customer" even means), and a bps outside 0..10000 is a
+// data error, not a valid plan — both return ErrInvalidAmount. The multiply is overflow-checked
+// BEFORE it runs, not after, so a bad result is never computed and then discarded.
+func (amount Money) Discount(bps int32) (Money, error) {
+	if amount.IsNegative() {
+		return 0, fmt.Errorf("%w: cannot discount a negative amount", ErrInvalidAmount)
+	}
+	if bps < 0 || bps > 10000 {
+		return 0, fmt.Errorf("%w: discount_bps must be within 0..10000, got %d", ErrInvalidAmount, bps)
+	}
+
+	listPaise := int64(amount)
+	remainingBps := int64(10000 - bps)
+	if remainingBps != 0 && listPaise > math.MaxInt64/remainingBps {
+		return 0, fmt.Errorf("%w: %d paise × %d bps remaining", ErrOverflow, listPaise, remainingBps)
+	}
+	// Both operands are non-negative, so Go's truncating integer division IS the floor this
+	// formula calls for — no separate rounding step needed.
+	return Money(listPaise * remainingBps / 10000), nil
+}
+
 // IsZero reports whether payment should be skipped entirely — a warranty job (ROADMAP §6).
 func (amount Money) IsZero() bool { return amount == 0 }
 

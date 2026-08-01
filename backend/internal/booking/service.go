@@ -163,6 +163,35 @@ type Service struct {
 	flow         *flow.Controller // optional; serialises ASSIGN per technician. nil = no locking.
 	cancelWindow time.Duration
 	hours        operatingHours
+	// discountResolver is optional (nil = no discount, see WithDiscountResolver). Asked exactly
+	// once, inside Create.
+	discountResolver DiscountResolver
+}
+
+// DiscountResolver resolves the discount a customer's OWN subscription earns them, in basis
+// points (1000 = 10%, 10000 = 100%), at a given instant. `booking` OWNS this function type —
+// depguard's cores-must-not-import-consumers forbids this package importing `subscription`
+// directly, so the seam is a small type booking declares rather than an interface bound to any
+// consumer's concrete type. `internal/subscription.Service.ResolveDiscountBps` has exactly this
+// signature and is passed as a method value; no adapter shim is needed on either side.
+//
+// A resolver returning (0, nil) and a nil resolver must be indistinguishable to Create's caller:
+// both mean full price. The resolver must NEVER be asked more than once per booking — see
+// Create's comment on why the price is fixed at booking time.
+type DiscountResolver func(ctx context.Context, customerID uuid.UUID, now time.Time) (discountBps int32, err error)
+
+// WithDiscountResolver wires a customer's subscription discount into Create's price hook.
+//
+// ABSENT MEANS NO DISCOUNT. Every existing NewService call site — every test harness, the
+// OpenAPI spec generator (which registers operations against services with no domain
+// dependencies wired at all) — must keep compiling and pricing at full list, unchanged. A nil
+// discountResolver is therefore not a degraded mode to guard against; it is the default this
+// whole package shipped with before subscriptions existed, and Create's nil check preserves it
+// exactly.
+func WithDiscountResolver(resolver DiscountResolver) Option {
+	return func(service *Service) {
+		service.discountResolver = resolver
+	}
 }
 
 // Option configures a Service.
@@ -207,10 +236,16 @@ type CreateInput struct {
 
 // Created is what Create returns: enough to drive the next step.
 type Created struct {
-	BookingID   uuid.UUID
-	OrderID     uuid.UUID
-	State       State
+	BookingID uuid.UUID
+	OrderID   uuid.UUID
+	State     State
+	// QuotedTotal is what the customer actually pays — the discounted amount when a subscription
+	// applied, otherwise equal to ListTotal.
 	QuotedTotal money.Money
+	// ListTotal is the pre-discount price, always recorded even when it equals QuotedTotal (a
+	// customer with no subscription), so the checkout screen can decide for itself whether there
+	// is anything to show struck through — never the other way around.
+	ListTotal money.Money
 }
 
 // Create places a booking: an order (the purchase), a booking (the visit) in DRAFT, its
@@ -265,10 +300,35 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		}
 
 		// The total is computed here, in Money, never taken from the client.
-		lineTotal := variant.BasePricePaise.Mul(int(in.Quantity))
+		listTotal := variant.BasePricePaise.Mul(int(in.Quantity))
+
+		// THE SUBSCRIPTION DISCOUNT HOOK. Resolved exactly ONCE, right here, from the customer's
+		// OWN subscription — never from anything the caller sent, and never re-resolved later: if
+		// the subscription lapses while this job is still open, the customer still pays what they
+		// were quoted at this instant (see internal/subscription's CLAUDE.md for the full rule).
+		//
+		// A nil discountResolver (the default — see WithDiscountResolver) and a resolver that
+		// returns (0, nil) must be indistinguishable: both leave lineTotal equal to listTotal, so a
+		// non-member's booking is byte-for-byte identical to what this package produced before
+		// subscriptions existed.
+		lineTotal := listTotal
+		if service.discountResolver != nil {
+			discountBps, err := service.discountResolver(ctx, in.CustomerID, time.Now())
+			if err != nil {
+				return fmt.Errorf("resolving subscription discount: %w", err)
+			}
+			discounted, err := listTotal.Discount(discountBps)
+			if err != nil {
+				return fmt.Errorf("applying subscription discount: %w", err)
+			}
+			lineTotal = discounted
+		}
 
 		orderID, err := queries.CreateOrder(ctx, sqlcgen.CreateOrderParams{
 			CustomerID: in.CustomerID,
+			// The order (and the booking_item below) carry what the customer actually pays — the
+			// DISCOUNTED total — so payment collection has one number to match against. The
+			// pre-discount price lives ONLY on bookings.list_total_paise; see that column's comment.
 			TotalPaise: lineTotal,
 		})
 		if err != nil {
@@ -280,6 +340,7 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 			CustomerID:       in.CustomerID,
 			AddressID:        in.AddressID,
 			QuotedTotalPaise: lineTotal,
+			ListTotalPaise:   listTotal,
 			DurationMinutes:  variant.EstimatedMinutes,
 		})
 		if err != nil {
@@ -318,7 +379,7 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		if err != nil {
 			return err
 		}
-		out = Created{BookingID: booking.ID, OrderID: orderID, State: state, QuotedTotal: lineTotal}
+		out = Created{BookingID: booking.ID, OrderID: orderID, State: state, QuotedTotal: lineTotal, ListTotal: listTotal}
 		return nil
 	})
 
@@ -352,6 +413,9 @@ type View struct {
 	CustomerID   uuid.UUID
 	TechnicianID *uuid.UUID
 	QuotedTotal  money.Money
+	// ListTotal is the pre-discount price — see Created.ListTotal for why it is always populated,
+	// not only when it differs from QuotedTotal.
+	ListTotal money.Money
 	// CancellableUntil is the customer's cancellation deadline, served so the app renders the
 	// countdown from the server's clock rather than its own. nil means no deadline was ever
 	// stamped, which reads as unrestricted — see customerCancelClosed.
@@ -378,6 +442,7 @@ func (service *Service) Get(ctx context.Context, bookingID uuid.UUID) (View, err
 		CustomerID:       row.CustomerID,
 		TechnicianID:     row.TechnicianID,
 		QuotedTotal:      row.QuotedTotalPaise,
+		ListTotal:        row.ListTotalPaise,
 		CancellableUntil: timePointer(row.CancellableUntil),
 		AllowedActions:   AllowedActions(state),
 	}, nil

@@ -53,6 +53,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/shared/response"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
 
@@ -120,8 +121,14 @@ func run() error {
 	}()
 	logger.Info("flow layer", "redis", flowControl.Enabled())
 
+	// subscriptionService is created before bookingService because bookingService's own
+	// construction wires it in — the quiet subscription's discount is asked for exactly once,
+	// inside booking.Create, through the DiscountResolver seam (booking owns the function type;
+	// subscription merely happens to satisfy it — see internal/booking/CLAUDE.md).
+	subscriptionService := subscription.NewService(pool)
 	bookingService := booking.NewService(pool, booking.WithFlow(flowControl), booking.WithCancelWindow(settings.CancelWindow),
-		booking.WithOperatingHours(int(settings.OperatingOpenMinute), int(settings.OperatingCloseMinute)))
+		booking.WithOperatingHours(int(settings.OperatingOpenMinute), int(settings.OperatingCloseMinute)),
+		booking.WithDiscountResolver(subscriptionService.ResolveDiscountBps))
 	var identityOptions []identity.Option
 	if settings.DemoPhone != "" && settings.DemoOTP != "" {
 		identityOptions = append(identityOptions, identity.WithDemoAccount(settings.DemoPhone, settings.DemoOTP))
@@ -274,6 +281,7 @@ func run() error {
 		bookingService:      bookingService,
 		verificationService: verificationService,
 		reviewService:       reviewService,
+		subscriptionService: subscriptionService,
 		ledgerService:       ledgerService,
 		identityService:     identityService,
 		catalogService:      catalogService,
@@ -357,6 +365,7 @@ type routerDependencies struct {
 	bookingService      *booking.Service
 	verificationService *verification.Service
 	reviewService       *reviews.Service
+	subscriptionService *subscription.Service
 	ledgerService       *ledger.Service
 	identityService     *identity.Service
 	catalogService      *catalog.Catalog
@@ -405,6 +414,7 @@ func buildRouter(dependencies routerDependencies) http.Handler {
 		Providers:     dependencies.providerService,
 		Customers:     dependencies.customerService,
 		Reviews:       dependencies.reviewService,
+		Subscription:  dependencies.subscriptionService,
 		Push:          dependencies.pushService,
 		Cloudinary:    dependencies.cloudinary,
 		Signer:        dependencies.signer,

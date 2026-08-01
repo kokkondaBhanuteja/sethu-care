@@ -113,6 +113,8 @@ linters:
               desc: "a core must not import a consumer — reviews consumes events"
             - pkg: "github.com/kokkondaBhanuteja/sethu-care/internal/media"
               desc: "a core must not import media"
+            - pkg: "github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
+              desc: "a core must not import a consumer — subscription consumes booking's Create hook via WithDiscountResolver, never the reverse"
 
         # money is the deepest leaf — a pure value object that depends on NOTHING else in
         # the domain. If money ever imports another internal package, a rule has leaked into

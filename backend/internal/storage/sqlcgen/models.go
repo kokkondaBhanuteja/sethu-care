@@ -162,6 +162,8 @@ type Booking struct {
 	ScheduledEnd     pgtype.Timestamptz
 	// Deadline for customer self-cancellation, stamped on CONFIRM from the database clock. NULL means unrestricted. Admin cancellation ignores it entirely.
 	CancellableUntil pgtype.Timestamptz
+	// The pre-discount price. Equal to quoted_total_paise unless a subscription discount applied at booking time (internal/booking's WithDiscountResolver).
+	ListTotalPaise money.Money
 }
 
 type BookingEvent struct {
@@ -220,6 +222,22 @@ type CustomerAdminState struct {
 	CreatedAt  pgtype.Timestamptz
 	UpdatedAt  pgtype.Timestamptz
 	Version    int64
+}
+
+// What a customer actually holds. discount_bps is snapshotted at grant time and never re-read from the plan.
+type CustomerSubscription struct {
+	ID          uuid.UUID
+	CustomerID  uuid.UUID
+	PlanID      uuid.UUID
+	DiscountBps int32
+	StartsAt    pgtype.Timestamptz
+	EndsAt      pgtype.Timestamptz
+	GrantedBy   *uuid.UUID
+	Note        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Version     int64
 }
 
 type DeviceToken struct {
@@ -484,6 +502,17 @@ type Skill struct {
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 	Version   int64
+}
+
+// The catalogue ops grants subscriptions from. discount_bps/duration_days are terms; grants snapshot them.
+type SubscriptionPlan struct {
+	ID           uuid.UUID
+	Name         string
+	DiscountBps  int32
+	DurationDays int32
+	IsActive     bool
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
 }
 
 type Technician struct {

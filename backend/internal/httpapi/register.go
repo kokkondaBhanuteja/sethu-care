@@ -25,6 +25,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/reviews"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/serviceability"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
 
@@ -46,6 +47,7 @@ type Dependencies struct {
 	Providers    *providerops.Service
 	Customers    *customerops.Service
 	Reviews      *reviews.Service
+	Subscription *subscription.Service
 	Push         *push.Service
 	Cloudinary   *media.Cloudinary
 	Signer       *auth.Signer
@@ -83,6 +85,7 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	NewProfileHandler(deps.Providers, deps.Logger).RegisterHuma(api)
 	NewDeviceHandler(deps.Push, deps.Logger).RegisterHuma(api)
 	New(deps.Booking, deps.Verification, deps.Reviews, deps.Audit, deps.Flow, deps.Logger).RegisterHuma(api)
+	NewSubscriptionHandler(deps.Subscription, deps.Logger).RegisterHuma(api)
 	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
 		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Flow,
 		deps.AdminAccounts, deps.Signer, deps.OTPSender, deps.DevEchoOTP, deps.Environment).RegisterHuma(api)

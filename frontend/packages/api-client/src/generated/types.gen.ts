@@ -926,6 +926,7 @@ export type BookingResponse = {
      * The customer's phone, E.164. Absent if the customer has deleted their account.
      */
     customer_phone?: string;
+    list_total_paise?: number;
     order_id?: string;
     /**
      * Present only once a collection exists, which is after completion.
@@ -1640,6 +1641,16 @@ export type MyProfileOutputBody = {
     online?: boolean;
     standing?: 'ACTIVE' | 'SUSPENDED' | 'BLOCKED';
     suspended_until?: string;
+};
+
+export type MySubscriptionOutputBody = {
+    /**
+     * Basis points; 1000 = 10%.
+     */
+    discount_bps?: number;
+    has_subscription?: boolean;
+    plan_name?: string;
+    valid_until?: string;
 };
 
 export type NotificationChannelSettings = {
@@ -3802,6 +3813,31 @@ export type MyProfileResponses = {
 };
 
 export type MyProfileResponse = MyProfileResponses[keyof MyProfileResponses];
+
+export type MySubscriptionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/subscription';
+};
+
+export type MySubscriptionErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type MySubscriptionError = MySubscriptionErrors[keyof MySubscriptionErrors];
+
+export type MySubscriptionResponses = {
+    /**
+     * OK
+     */
+    200: MySubscriptionOutputBody;
+};
+
+export type MySubscriptionResponse = MySubscriptionResponses[keyof MySubscriptionResponses];
 
 export type OpsActivityFeedData = {
     body?: never;

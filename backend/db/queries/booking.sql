@@ -49,8 +49,13 @@ RETURNING id;
 -- name: CreateBooking :one
 -- duration_minutes seeds the technician's assigned window for the no-double-book EXCLUDE
 -- constraint; it is copied from the service's estimated_minutes at creation.
-INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, duration_minutes)
-VALUES (@order_id, @customer_id, @address_id, @quoted_total_paise, @duration_minutes)
+--
+-- list_total_paise is the PRE-discount price; quoted_total_paise is what the customer actually
+-- pays. They are equal for a customer with no subscription (booking.Service.Create passes the
+-- same value for both when no WithDiscountResolver discount applied) — the two columns diverge
+-- ONLY for a discounted booking, which is what makes revenue reconcilable later.
+INSERT INTO bookings (order_id, customer_id, address_id, quoted_total_paise, list_total_paise, duration_minutes)
+VALUES (@order_id, @customer_id, @address_id, @quoted_total_paise, @list_total_paise, @duration_minutes)
 RETURNING id, state, version;
 
 -- name: CreateBookingItem :exec
@@ -68,8 +73,8 @@ SELECT v.id, v.service_id, v.base_price_paise, v.is_active, s.estimated_minutes
  WHERE v.id = $1;
 
 -- name: GetBooking :one
-SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise, version,
-       cancellable_until
+SELECT id, order_id, customer_id, address_id, technician_id, state, quoted_total_paise,
+       list_total_paise, version, cancellable_until
   FROM bookings
  WHERE id = $1;
 
@@ -390,6 +395,7 @@ SELECT
   b.order_id,
   b.state,
   b.quoted_total_paise,
+  b.list_total_paise,
   b.scheduled_for,
   b.created_at,
   b.version,
