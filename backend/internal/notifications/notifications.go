@@ -57,6 +57,7 @@ type Service struct {
 	pool   *pgxpool.Pool
 	sender Sender
 	otp    sms.Sender // optional: dedicated OTP transport (e.g. MSG91's DLT template)
+	push   PushSender // optional: push-first channel for push-worthy events (see WithPushSender)
 	log    *slog.Logger
 }
 
@@ -68,6 +69,37 @@ type Option func(*Service)
 // to the generic Sender (dev/logging).
 func WithOTPSender(sender sms.Sender) Option {
 	return func(service *Service) { service.otp = sender }
+}
+
+// WithPushSender lets Notify prefer a push notification over SMS for the small set of events worth
+// a lock-screen banner (see pushWorthyEvents), when the customer has at least one registered
+// device. Without it (nil push field, the zero value), every event is SMS-only — today's behavior,
+// and always the behavior for a customer who never installed the app or never granted permission.
+//
+// PushSender is declared here rather than importing internal/push's *push.Service directly: this
+// package's own CLAUDE.md forbids depending on another domain service — it is a leaf outbox
+// consumer, not a caller of one. internal/app (which is allowed to see every domain module) supplies
+// the concrete adapter around *push.Service.
+func WithPushSender(sender PushSender) Option {
+	return func(service *Service) { service.push = sender }
+}
+
+// PushNotification is one push-worthy customer event. Deliberately a local, minimal type (not
+// internal/push.Notification) — see WithPushSender's doc comment on why this package does not
+// import internal/push.
+type PushNotification struct {
+	Title     string
+	Body      string
+	BookingID uuid.UUID
+}
+
+// PushSender is the push half of Notify's channel-selection rule.
+type PushSender interface {
+	// NotifyUserIfRegistered delivers to every device the user has registered and reports whether
+	// at least one accepted it. false covers BOTH "no device registered" and "every device
+	// failed" — Notify treats them identically: fall back to SMS, so the customer is never left
+	// silent just because their push channel is stale or momentarily down.
+	NotifyUserIfRegistered(ctx context.Context, userID uuid.UUID, notification PushNotification) (bool, error)
 }
 
 func NewService(pool *pgxpool.Pool, sender Sender, log *slog.Logger, opts ...Option) *Service {
@@ -95,10 +127,36 @@ func (service *Service) Notify(ctx context.Context, eventType string, bookingID 
 		return fmt.Errorf("finding notification recipient: %w", err)
 	}
 
+	// CHANNEL SELECTION — one notification per event, never both: a customer with a live push
+	// device gets the free, immediate lock-screen banner; everyone else (no app, no permission, or
+	// a push that reached zero devices) gets the SMS that has always been the floor. Re-evaluated
+	// on every call rather than cached, because a customer's device set changes across a booking's
+	// lifetime (sign-out unregisters it, a fresh install re-registers it) — "SMS last time" must
+	// not pin "SMS forever", and vice versa.
+	channel := ChannelSMS
+	pushDelivered := false
+	if service.push != nil && isPushWorthy(eventType) {
+		delivered, pushErr := service.push.NotifyUserIfRegistered(ctx, recipient.ID, PushNotification{
+			Title:     pushTitleFor(eventType),
+			Body:      body,
+			BookingID: bookingID,
+		})
+		if pushErr != nil {
+			// A real infrastructure failure (e.g. the device_tokens read itself failed), not "no
+			// device"/"send failed" — those are folded into delivered=false by design (see
+			// PushSender's doc comment) and are handled by falling through to SMS below, not here.
+			return fmt.Errorf("checking push delivery: %w", pushErr)
+		}
+		if delivered {
+			channel = ChannelPush
+			pushDelivered = true
+		}
+	}
+
 	bookingRef := bookingID
 	inserted, err := sqlcgen.New(service.pool).InsertNotification(ctx, sqlcgen.InsertNotificationParams{
 		RecipientID: recipient.ID,
-		Channel:     string(ChannelSMS),
+		Channel:     string(channel),
 		EventType:   eventType,
 		BookingID:   &bookingRef,
 		Body:        body,
@@ -108,6 +166,9 @@ func (service *Service) Notify(ctx context.Context, eventType string, bookingID 
 	}
 	if inserted == 0 {
 		return nil // already sent (redelivery)
+	}
+	if pushDelivered {
+		return nil // delivered above — sending SMS too would double-notify the same event
 	}
 
 	// The row is committed; now hand it to the delivery port. A Send failure returns an error
@@ -182,6 +243,45 @@ var customerMessages = map[topics.EventName]string{
 func messageFor(eventType string) (string, bool) {
 	body, ok := customerMessages[topics.EventName(eventType)]
 	return body, ok
+}
+
+// pushWorthyEvents is the subset of customerMessages that also earns a lock-screen push when the
+// customer has a registered device. Deliberately small — an over-notifying app gets its
+// notifications turned off, which loses the channel for every future event, including the ones
+// that matter:
+//
+//   - BookingAssigned: the customer has been waiting on an empty search screen; a technician now
+//     exists for their job. Genuinely new, and worth interrupting them for.
+//   - TechnicianEnRoute: "get ready, they're close" — actionable in the next few minutes, unlike a
+//     status the customer can only watch happen on the live screen.
+//
+// Deliberately NOT pushed:
+//   - TechnicianArrived: fires in the same moment as the job START code SMS (SendJobCode, sent by a
+//     separate consumer in internal/app). The customer is about to get a lock-screen SMS with the
+//     one thing they actually need (the code); a push here is a second interruption for the same
+//     moment, not new information.
+//   - BookingStarted / BookingCompleted: the customer is standing WITH the technician when these
+//     fire. They already know.
+//   - BookingEscalated / BookingFailed / BookingCancelled / BookingRescheduled: rare edge paths
+//     where the customer is typically already looking at the app or on the phone with support; SMS
+//     is durable enough and does not need lock-screen urgency.
+var pushWorthyEvents = map[topics.EventName]bool{
+	topics.BookingAssigned:   true,
+	topics.TechnicianEnRoute: true,
+}
+
+func isPushWorthy(eventType string) bool {
+	return pushWorthyEvents[topics.EventName(eventType)]
+}
+
+// pushTitleFor is the lock-screen title for a push-worthy event. Kept separate from the SMS body
+// (messageFor): a push title is the bolded chrome above the body, so it names the update rather
+// than repeating the full sentence a second time.
+func pushTitleFor(eventType string) string {
+	if topics.EventName(eventType) == topics.TechnicianEnRoute {
+		return "Technician on the way"
+	}
+	return "Technician assigned"
 }
 
 // jobLinkEventType is the notification kind for the technician's job link.

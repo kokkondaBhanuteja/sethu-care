@@ -227,6 +227,141 @@ func TestBookingAssignedWithNilPushDoesNotPanic(t *testing.T) {
 	}
 }
 
+// A customer with a registered device gets booking.assigned by PUSH, through the real production
+// wiring: app.NewCustomerPushSender adapting the SAME *push.Service the technician assignment
+// consumer uses (device_tokens is role-agnostic — one registry, one Service, in main.go too). This
+// fails against the pre-feature code two ways: app.NewCustomerPushSender does not exist, and even
+// stubbed in, notifications.NewService would need WithPushSender wired to do anything but SMS.
+func TestBookingAssignedNotifiesCustomerByPushWhenDeviceRegistered(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	bookingService := booking.NewService(pool)
+	opsService := ops.New(pool, bookingService)
+	sender := &recordingSender{}
+	pushService := push.NewService(pool, sender, logger)
+	notificationService := notifications.NewService(pool, notifications.NewLogSender(logger), logger,
+		notifications.WithPushSender(app.NewCustomerPushSender(pushService)))
+
+	worker := newWorker(pool, app.ConsumerDeps{
+		Notifications: notificationService,
+		Ops:           opsService,
+		Verification:  verification.NewService(pool),
+		Ledger:        ledger.NewService(pool),
+		Identity:      identity.NewService(pool),
+		Alert:         alert.NewService(pool),
+		FailedCredit:  money.FromPaise(0),
+		Logger:        logger,
+		Push:          pushService,
+	})
+
+	bookingID, customerID := seedConfirmableBooking(t, pool, bookingService)
+	technicianID := seedTechnician(t, pool)
+	const customerDeviceToken = "customer-device-token"
+	exec(t, pool, "INSERT INTO device_tokens (user_id, platform, token) VALUES ($1, 'ios', $2)",
+		customerID, customerDeviceToken)
+
+	if _, err := bookingService.Apply(ctx, bookingID, booking.ActionConfirm, booking.TransitionInput{
+		Actor: &customerID, ActorRole: identity.RoleCustomer,
+	}); err != nil {
+		t.Fatalf("CONFIRM: %v", err)
+	}
+	if _, err := worker.Poll(ctx); err != nil {
+		t.Fatalf("Poll (confirm): %v", err)
+	}
+
+	adminID := uuid.New()
+	exec(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Admin', 'ADMIN')", adminID, "+9199"+adminID.String()[:8])
+	if _, err := opsService.Assign(ctx, bookingID, technicianID, adminID); err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+	if _, err := worker.Poll(ctx); err != nil {
+		t.Fatalf("Poll (assign): %v", err)
+	}
+
+	// The technician also gets a push for the same event (their own assignment banner, unrelated
+	// consumer) — assert on the customer's device specifically so the two are not conflated.
+	found := false
+	for _, send := range sender.sends {
+		if send.token == customerDeviceToken {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("customer device %q never received a push; sends=%+v", customerDeviceToken, sender.sends)
+	}
+
+	var channel string
+	if err := pool.QueryRow(ctx,
+		`SELECT channel FROM notification_log WHERE booking_id=$1 AND event_type='booking.assigned' AND recipient_id=$2`,
+		bookingID, customerID).Scan(&channel); err != nil {
+		t.Fatal(err)
+	}
+	if channel != "PUSH" {
+		t.Errorf("customer notification channel = %q, want PUSH", channel)
+	}
+}
+
+// The same wiring, but the customer never registered a device — the channel-selection rule must
+// fall back to SMS rather than leave them silent. This is what a naive "push if configured" (rather
+// than "push if it actually delivers") implementation would get wrong.
+func TestBookingAssignedNotifiesCustomerBySMSWithNoDeviceRegistered(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	bookingService := booking.NewService(pool)
+	opsService := ops.New(pool, bookingService)
+	sender := &recordingSender{}
+	pushService := push.NewService(pool, sender, logger)
+	notificationService := notifications.NewService(pool, notifications.NewLogSender(logger), logger,
+		notifications.WithPushSender(app.NewCustomerPushSender(pushService)))
+
+	worker := newWorker(pool, app.ConsumerDeps{
+		Notifications: notificationService,
+		Ops:           opsService,
+		Verification:  verification.NewService(pool),
+		Ledger:        ledger.NewService(pool),
+		Identity:      identity.NewService(pool),
+		Alert:         alert.NewService(pool),
+		FailedCredit:  money.FromPaise(0),
+		Logger:        logger,
+		Push:          pushService,
+	})
+
+	bookingID, customerID := seedConfirmableBooking(t, pool, bookingService)
+	technicianID := seedTechnician(t, pool) // no device_tokens row for the technician either
+
+	if _, err := bookingService.Apply(ctx, bookingID, booking.ActionConfirm, booking.TransitionInput{
+		Actor: &customerID, ActorRole: identity.RoleCustomer,
+	}); err != nil {
+		t.Fatalf("CONFIRM: %v", err)
+	}
+	if _, err := worker.Poll(ctx); err != nil {
+		t.Fatalf("Poll (confirm): %v", err)
+	}
+
+	adminID := uuid.New()
+	exec(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'Admin', 'ADMIN')", adminID, "+9199"+adminID.String()[:8])
+	if _, err := opsService.Assign(ctx, bookingID, technicianID, adminID); err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+	if _, err := worker.Poll(ctx); err != nil {
+		t.Fatalf("Poll (assign): %v", err)
+	}
+
+	var channel string
+	if err := pool.QueryRow(ctx,
+		`SELECT channel FROM notification_log WHERE booking_id=$1 AND event_type='booking.assigned' AND recipient_id=$2`,
+		bookingID, customerID).Scan(&channel); err != nil {
+		t.Fatal(err)
+	}
+	if channel != "SMS" {
+		t.Errorf("customer notification channel = %q, want SMS (no device registered)", channel)
+	}
+}
+
 // ---------------------------------------------------------------------------
 
 func newWorker(pool *pgxpool.Pool, deps app.ConsumerDeps) *outbox.Worker {

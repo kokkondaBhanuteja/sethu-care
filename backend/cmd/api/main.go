@@ -160,8 +160,24 @@ func run() error {
 		logger.Info("MSG91 SMS enabled for OTP delivery")
 	}
 
-	notificationService := notifications.NewService(pool, notifications.NewLogSender(logger), logger,
-		notifications.WithOTPSender(otpSender))
+	// Push is a CONVENIENCE for a customer, never the only channel — SMS remains the floor for
+	// anyone without the app installed or who declined notification permission. WithPushSender
+	// makes Notify prefer push (for the small set of events worth a lock-screen banner) whenever
+	// the customer has a registered device that accepts it, and fall back to SMS otherwise —
+	// including when every registered device fails, so a stale token never leaves the customer
+	// silent. See notifications.WithPushSender and app.NewCustomerPushSender for the full rule.
+	//
+	// ONLY wired when FCM is actually configured. NoopSender.Send returns nil (success) on every
+	// call — that is correct for the technician's NotifyUser (an unconfigured transport must not
+	// wedge the outbox), but it would be WRONG here: NotifyUserIfRegistered would read a dropped
+	// send as "delivered", Notify would skip SMS, and a customer with a registered device would get
+	// neither channel. Omitting WithPushSender when unconfigured keeps Notify on its pre-feature,
+	// always-SMS path instead.
+	notificationOptions := []notifications.Option{notifications.WithOTPSender(otpSender)}
+	if settings.FCMProjectID != "" {
+		notificationOptions = append(notificationOptions, notifications.WithPushSender(app.NewCustomerPushSender(pushService)))
+	}
+	notificationService := notifications.NewService(pool, notifications.NewLogSender(logger), logger, notificationOptions...)
 
 	// The outbox consumers (auto-search, dual-OTP, billing, credits, notifications, ratings) are
 	// wired in one place — internal/app — so this composition root stays thin as they multiply.

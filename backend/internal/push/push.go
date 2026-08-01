@@ -74,7 +74,51 @@ func (service *Service) Unregister(ctx context.Context, token string) error {
 	return nil
 }
 
-// NotifyUser fans a notification out to every device the user has registered.
+// fanOutResult is what one pass over a user's device tokens produced. Shared by NotifyUser (push is
+// the only channel; a per-device send failure must be retried) and NotifyUserIfRegistered (push has
+// an SMS fallback; a send failure should hand control back to the caller, not retry).
+type fanOutResult struct {
+	hasDevices bool
+	delivered  bool
+	sendErr    error
+}
+
+// fanOut sends notification to every device token registered for userID. It applies the same two
+// rules regardless of caller: a token reporting Unregistered is DELETED (the device is gone;
+// retrying it fails forever), and one device failing does not stop the others (a flaky tablet must
+// not cost the phone its notification). It does NOT decide what "no delivery" means to the caller —
+// NotifyUser and NotifyUserIfRegistered each interpret hasDevices/delivered/sendErr differently.
+func (service *Service) fanOut(ctx context.Context, userID uuid.UUID, notification Notification) (fanOutResult, error) {
+	queries := sqlcgen.New(service.pool)
+	devices, err := queries.ListDeviceTokensForUser(ctx, userID)
+	if err != nil {
+		return fanOutResult{}, fmt.Errorf("reading device tokens: %w", err)
+	}
+	if len(devices) == 0 {
+		return fanOutResult{}, nil
+	}
+
+	result := fanOutResult{hasDevices: true}
+	for _, device := range devices {
+		sendErr := service.sender.Send(ctx, device.Token, notification)
+		switch {
+		case sendErr == nil:
+			result.delivered = true
+		case errors.Is(sendErr, ErrTokenUnregistered):
+			// Best effort: if the delete fails the next send will try again and delete again.
+			if deleteErr := queries.DeleteDeviceToken(ctx, device.Token); deleteErr != nil {
+				service.logDeleteFailure(deleteErr)
+			}
+		default:
+			result.sendErr = sendErr
+		}
+	}
+	return result, nil
+}
+
+// NotifyUser fans a notification out to every device the user has registered. Push is the ONLY
+// routine channel for this caller (the technician assignment consumer), so a per-device failure
+// must surface as an error the outbox can retry.
 //
 // Three rules, each learned from how push actually fails:
 //  1. A token that reports Unregistered is DELETED, not retried. The device is gone; retrying it
@@ -84,30 +128,36 @@ func (service *Service) Unregister(ctx context.Context, token string) error {
 //  3. No devices at all is SUCCESS. It means the technician has not granted permission — which
 //     the app's permission gate exists to prevent — and wedging the consumer helps nobody.
 func (service *Service) NotifyUser(ctx context.Context, userID uuid.UUID, notification Notification) error {
-	queries := sqlcgen.New(service.pool)
-	devices, err := queries.ListDeviceTokensForUser(ctx, userID)
+	result, err := service.fanOut(ctx, userID, notification)
 	if err != nil {
-		return fmt.Errorf("reading device tokens: %w", err)
+		return err
 	}
-
-	var lastErr error
-	for _, device := range devices {
-		sendErr := service.sender.Send(ctx, device.Token, notification)
-		switch {
-		case sendErr == nil:
-		case errors.Is(sendErr, ErrTokenUnregistered):
-			// Best effort: if the delete fails the next send will try again and delete again.
-			if deleteErr := queries.DeleteDeviceToken(ctx, device.Token); deleteErr != nil {
-				service.logDeleteFailure(deleteErr)
-			}
-		default:
-			lastErr = sendErr
-		}
-	}
-	if lastErr != nil {
-		return fmt.Errorf("sending push: %w", lastErr)
+	if result.sendErr != nil {
+		return fmt.Errorf("sending push: %w", result.sendErr)
 	}
 	return nil
+}
+
+// NotifyUserIfRegistered is for callers that have a non-push fallback channel (the customer
+// notification path, which falls back to SMS). It reports whether at least one device accepted the
+// notification; the caller is expected to fall back when it did not.
+//
+// delivered is false in BOTH of these cases, on purpose — the caller's response is identical
+// either way, so this does not distinguish them:
+//   - no device is registered for the user (never installed the app, or never granted permission)
+//   - one or more devices are registered but EVERY send failed (FCM outage, every token stale)
+//
+// It never returns a "some devices failed" error the way NotifyUser does: unlike the technician,
+// this caller has SMS to fall back to, so retrying the push half of the delivery buys nothing and
+// risks a duplicate once the caller's fallback already reached the customer. A hard error is
+// reserved for the one case the caller cannot recover from itself — failing to even read the
+// device_tokens table.
+func (service *Service) NotifyUserIfRegistered(ctx context.Context, userID uuid.UUID, notification Notification) (bool, error) {
+	result, err := service.fanOut(ctx, userID, notification)
+	if err != nil {
+		return false, err
+	}
+	return result.delivered, nil
 }
 
 // logDeleteFailure records that a stale token could not be cleaned up. It NEVER logs the token

@@ -2,6 +2,7 @@ package notifications_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -118,6 +119,198 @@ func TestSendJobCodeDeliversWithoutLogging(t *testing.T) {
 	}
 	if logged != 0 {
 		t.Errorf("OTP code persisted to notification_log %d time(s), want 0", logged)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Channel selection: push vs. SMS, never both.
+//
+// These tests exercise notifications.WithPushSender, which does not exist until the customer push
+// feature is wired in — so every test in this section fails to even COMPILE against the
+// pre-feature code, let alone pass. That is deliberate: it is the strongest possible signal that
+// these are testing the new behavior, not a coincidental pass.
+
+// stubPushSender is a fake notifications.PushSender: it hands the test full control over what
+// "the customer has a registered device and it worked" means, without a real device_tokens table.
+type stubPushSender struct {
+	mu        sync.Mutex
+	delivered bool
+	err       error
+	calls     []notifications.PushNotification
+}
+
+func (stub *stubPushSender) NotifyUserIfRegistered(_ context.Context, _ uuid.UUID, notification notifications.PushNotification) (bool, error) {
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	stub.calls = append(stub.calls, notification)
+	return stub.delivered, stub.err
+}
+
+func (stub *stubPushSender) callCount() int {
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	return len(stub.calls)
+}
+
+// A customer with a live registered device gets the push, and ONLY the push — the SMS sender must
+// see nothing, or the customer would be charged an SMS and pinged twice for the same event.
+func TestNotifyPrefersPushWhenDeviceDelivers(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{delivered: true}
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.assigned", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if len(sms.messages()) != 0 {
+		t.Errorf("SMS sent %d message(s) alongside a delivered push, want 0 (double notify)", len(sms.messages()))
+	}
+	if push.callCount() != 1 {
+		t.Fatalf("push called %d time(s), want 1", push.callCount())
+	}
+	assertNotificationChannel(t, pool, bookingID, "booking.assigned", "PUSH")
+}
+
+// No registered device: push is not even attempted... no — push IS attempted (that's how the
+// service learns there's no device), but it must report "not delivered", and the customer must
+// still get the SMS that has always been the floor.
+func TestNotifyFallsBackToSMSWhenNoDeviceRegistered(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{delivered: false}
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.assigned", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if len(sms.messages()) != 1 {
+		t.Fatalf("SMS sent %d message(s), want exactly 1 — the customer must not be left silent", len(sms.messages()))
+	}
+	assertNotificationChannel(t, pool, bookingID, "booking.assigned", "SMS")
+}
+
+// The customer DID register a device, but every one of them failed — a stale token, or the push
+// transport down for a moment. This is the case a naive implementation would leave the customer
+// with NOTHING: it must fall back to SMS exactly as the no-device case does, not treat
+// delivered=false,err=nil as "done".
+func TestNotifyFallsBackToSMSWhenPushDeliveryFails(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{delivered: false} // mirrors push.NotifyUserIfRegistered's contract:
+	// "every device failed" and "no device" are reported identically (delivered=false, err=nil).
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.assigned", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if len(sms.messages()) != 1 {
+		t.Fatalf("SMS sent %d message(s), want exactly 1 — a failed push must not silence the customer", len(sms.messages()))
+	}
+}
+
+// A real infrastructure error (the push side could not even determine device state) must not be
+// swallowed into "just send SMS" — it has to surface so the outbox retries the whole event,
+// otherwise a transient DB blip on the push side would silently downgrade every customer to SMS
+// forever with nobody the wiser.
+func TestNotifySurfacesAHardPushError(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{err: errors.New("device_tokens: connection refused")}
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.assigned", bookingID); err == nil {
+		t.Fatal("Notify returned nil for a hard push error, want an error so the outbox retries")
+	}
+	if len(sms.messages()) != 0 {
+		t.Errorf("SMS sent %d message(s) after a hard push error, want 0 (no compensating send inside a failed call)", len(sms.messages()))
+	}
+	assertNotificationCount(t, pool, bookingID, "booking.assigned", 0)
+}
+
+// An event with no template at all (not push-worthy by construction, since it is never SMS-worthy
+// either) must not even reach the push sender.
+func TestNotifyEventWithNoTemplateNeverCallsPush(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{delivered: true}
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.created", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if push.callCount() != 0 {
+		t.Errorf("push called %d time(s) for a templateless event, want 0", push.callCount())
+	}
+}
+
+// booking.completed is deliberately excluded from pushWorthyEvents (the customer is standing with
+// the technician when it fires) — it must stay SMS-only even with a push sender configured and
+// devices available, proving the push-worthy set is a real allowlist and not "push whenever
+// possible".
+func TestNotifyNonPushWorthyEventStaysSMSOnly(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	push := &stubPushSender{delivered: true}
+	service := notifications.NewService(pool, sms, discardLogger(), notifications.WithPushSender(push))
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.completed", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	if push.callCount() != 0 {
+		t.Errorf("push called %d time(s) for booking.completed, want 0 — it is not push-worthy", push.callCount())
+	}
+	if len(sms.messages()) != 1 {
+		t.Fatalf("SMS sent %d message(s), want 1", len(sms.messages()))
+	}
+	assertNotificationChannel(t, pool, bookingID, "booking.completed", "SMS")
+}
+
+// Without WithPushSender at all (nil push field — every environment before this feature, and any
+// deployment that has not configured FCM), behavior must be byte-for-byte what it was before: SMS
+// for every event with a template, exactly as TestNotifyRecordsOncePerBookingEvent already pins.
+func TestNotifyWithNoPushSenderConfiguredStaysSMSOnly(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	sms := &recordingSender{}
+	service := notifications.NewService(pool, sms, discardLogger()) // no WithPushSender
+
+	_, bookingID := seedBooking(t, pool)
+
+	if err := service.Notify(ctx, "booking.assigned", bookingID); err != nil {
+		t.Fatalf("Notify: %v", err)
+	}
+	assertNotificationChannel(t, pool, bookingID, "booking.assigned", "SMS")
+}
+
+func assertNotificationChannel(t *testing.T, pool *pgxpool.Pool, bookingID uuid.UUID, eventType, wantChannel string) {
+	t.Helper()
+	var channel string
+	if err := pool.QueryRow(context.Background(),
+		"SELECT channel FROM notification_log WHERE booking_id=$1 AND event_type=$2", bookingID, eventType).
+		Scan(&channel); err != nil {
+		t.Fatal(err)
+	}
+	if channel != wantChannel {
+		t.Errorf("channel = %q, want %q", channel, wantChannel)
 	}
 }
 

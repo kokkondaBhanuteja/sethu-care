@@ -86,6 +86,112 @@ func TestNotifyUserWithNoDevicesSucceeds(t *testing.T) {
 	}
 }
 
+// A customer with no registered device cannot receive push at all. Unlike the technician's
+// NotifyUser, this must NOT be conflated with an error — the caller (notifications.Notify) uses
+// the false to decide "send SMS instead", so a wrong answer here would either silence the customer
+// (if this returned true) or send them a redundant SMS (if it returned an error the caller treated
+// as failure).
+func TestNotifyUserIfRegisteredWithNoDevicesReportsNotDelivered(t *testing.T) {
+	pool := newTestPool(t)
+	userID := insertUser(t, pool)
+	service := push.NewService(pool, &recordingSender{}, nil)
+
+	delivered, err := service.NotifyUserIfRegistered(t.Context(), userID, push.Notification{Title: "Assigned"})
+	if err != nil {
+		t.Fatalf("NotifyUserIfRegistered: %v", err)
+	}
+	if delivered {
+		t.Error("delivered = true with zero registered devices, want false")
+	}
+}
+
+// One live device is enough to call it delivered — the caller must not also fall back to SMS.
+func TestNotifyUserIfRegisteredDeliversToLiveDevice(t *testing.T) {
+	pool := newTestPool(t)
+	userID := insertUser(t, pool)
+	insertToken(t, pool, userID, "live-token")
+	sender := &recordingSender{}
+	service := push.NewService(pool, sender, nil)
+
+	delivered, err := service.NotifyUserIfRegistered(t.Context(), userID, push.Notification{Title: "Assigned"})
+	if err != nil {
+		t.Fatalf("NotifyUserIfRegistered: %v", err)
+	}
+	if !delivered {
+		t.Error("delivered = false with a live device, want true")
+	}
+	if len(sender.sent) != 1 || sender.sent[0] != "live-token" {
+		t.Errorf("sent = %v, want [live-token]", sender.sent)
+	}
+}
+
+// This is the case a customer would otherwise fall silent on: they DID register a device, but it
+// is stale (uninstalled without unregistering) or the push transport is momentarily down. Unlike
+// NotifyUser, this must NOT surface as an error — the caller's contract is "false means fall back
+// to SMS", and an error here would either wedge the outbox consumer or (if mishandled) leave the
+// customer with neither channel.
+func TestNotifyUserIfRegisteredReportsNotDeliveredWhenEveryDeviceFails(t *testing.T) {
+	pool := newTestPool(t)
+	userID := insertUser(t, pool)
+	insertToken(t, pool, userID, "dead-token")
+	insertToken(t, pool, userID, "flaky-token")
+	sender := &recordingSender{failWith: map[string]error{
+		"dead-token":  push.ErrTokenUnregistered,
+		"flaky-token": errors.New("fcm unavailable"),
+	}}
+	service := push.NewService(pool, sender, nil)
+
+	delivered, err := service.NotifyUserIfRegistered(t.Context(), userID, push.Notification{Title: "Assigned"})
+	if err != nil {
+		t.Fatalf("NotifyUserIfRegistered returned an error (want nil so the caller falls back to SMS): %v", err)
+	}
+	if delivered {
+		t.Error("delivered = true, want false — every device failed")
+	}
+}
+
+// A device that failed with a mix of successes still counts as delivered — the customer got the
+// banner on at least one live device, so Notify must not also text them.
+func TestNotifyUserIfRegisteredDeliversWhenOneOfSeveralDevicesSucceeds(t *testing.T) {
+	pool := newTestPool(t)
+	userID := insertUser(t, pool)
+	insertToken(t, pool, userID, "dead-token")
+	insertToken(t, pool, userID, "live-token")
+	sender := &recordingSender{failWith: map[string]error{"dead-token": push.ErrTokenUnregistered}}
+	service := push.NewService(pool, sender, nil)
+
+	delivered, err := service.NotifyUserIfRegistered(t.Context(), userID, push.Notification{Title: "Assigned"})
+	if err != nil {
+		t.Fatalf("NotifyUserIfRegistered: %v", err)
+	}
+	if !delivered {
+		t.Error("delivered = false, want true — one device out of two succeeded")
+	}
+}
+
+// TRIPWIRE, not a feature test: NoopSender.Send returns nil (success) on every call — correct for
+// NotifyUser (an unconfigured transport must not wedge the technician's outbox consumer), but a
+// HAZARD for any caller of NotifyUserIfRegistered that treats delivered=true as "the customer got
+// it": here nothing was actually sent anywhere. This is exactly why cmd/api/main.go only wires
+// notifications.WithPushSender when SETHU_FCM_PROJECT_ID is configured, instead of unconditionally
+// wrapping pushService (which may be backed by NoopSender). If NoopSender ever grows real
+// "unconfigured" signaling, this test should start failing and the main.go comment should be
+// revisited alongside it.
+func TestNotifyUserIfRegisteredAgainstNoopSenderReportsDeliveredWithNothingActuallySent(t *testing.T) {
+	pool := newTestPool(t)
+	userID := insertUser(t, pool)
+	insertToken(t, pool, userID, "registered-but-unreachable-token")
+	service := push.NewService(pool, push.NoopSender{}, nil)
+
+	delivered, err := service.NotifyUserIfRegistered(t.Context(), userID, push.Notification{Title: "Assigned"})
+	if err != nil {
+		t.Fatalf("NotifyUserIfRegistered: %v", err)
+	}
+	if !delivered {
+		t.Fatal("delivered = false against NoopSender — this test's premise (nil looks like success) no longer holds; re-check the main.go FCM-configured guard is still needed")
+	}
+}
+
 // ---------------------------------------------------------------------------
 
 func newTestPool(t *testing.T) *pgxpool.Pool {
