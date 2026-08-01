@@ -69,6 +69,55 @@ export interface CustomerStats {
   readonly avgRatingGiven: number;
 }
 
+/**
+ * The quiet subscription's card on this profile (docs/superpowers/specs/2026-08-01-quiet-
+ * subscription-design.md) — granted by ops, never bought in the app, surfaced nowhere else in
+ * this console. `hasSubscription` is true whenever a grant row exists AT ALL, including one that
+ * lapsed past its valid-until date but was never explicitly revoked: the server's partial unique
+ * index still blocks a NEW grant while that row stands, so `isCurrentlyActive` (still discounting
+ * bookings right now) and `hasSubscription` (a row exists to revoke) are deliberately two
+ * separate facts — a lapsed-but-unrevoked plan needs a Revoke before Grant is offered again.
+ */
+export interface CustomerSubscription {
+  readonly hasSubscription: boolean;
+  readonly isCurrentlyActive: boolean;
+  readonly planId?: string;
+  readonly planName?: string;
+  /** Basis points; 1000 = 10%. The SNAPSHOT taken at grant time, not the plan's current rate. */
+  readonly discountBps?: number;
+  readonly startsAt?: string;
+  readonly endsAt?: string;
+  readonly note?: string;
+  /** The optimistic-concurrency token Revoke echoes back. */
+  readonly version?: number;
+}
+
+/** One plan in the catalogue ops grants from (GET /ops/subscription-plans) — a small, curated
+ *  set so nobody invents thirty-seven discount rates per the design doc. No plan CRUD here: this
+ *  console only reads the catalogue to populate the grant dialog's picker. */
+export interface SubscriptionPlan {
+  readonly id: string;
+  readonly name: string;
+  readonly discountBps: number;
+  readonly durationDays: number;
+}
+
+/** Input for granting a customer a plan. Note is optional — unlike Revoke, a grant is additive
+ *  and reversible by revoking, so it does not require a reason on the record. */
+export interface GrantSubscriptionInput {
+  readonly customerId: string;
+  readonly planId: string;
+  readonly note?: string;
+}
+
+/** Input for revoking a customer's plan. Note is REQUIRED — revoking ends a negotiated
+ *  commercial deal, so it must be a deliberate, reasoned action, never a stray click. */
+export interface RevokeSubscriptionInput {
+  readonly customerId: string;
+  readonly note: string;
+  readonly version: number;
+}
+
 export interface SavedAddress {
   readonly id: string;
   readonly label: string;
@@ -109,6 +158,8 @@ export interface CustomerProfile {
   readonly recentBookings: readonly CustomerBooking[];
   /** The optimistic-concurrency token the block echoes back; 0 for a customer never acted on. */
   readonly version: number;
+  /** The quiet subscription's card — see CustomerSubscription's own doc. */
+  readonly subscription: CustomerSubscription;
 }
 
 /** Input for the one step-up mutation this screen offers (§6.24). */

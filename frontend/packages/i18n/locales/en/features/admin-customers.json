@@ -113,5 +113,29 @@
     "title": "Customer",
     "crumb": "Profile",
     "loading": "Loading customer"
+  },
+  "subscription": {
+    "title": "Subscription",
+    "noneBody": "No subscription — granted by ops when closing a deal with a high-volume account.",
+    "grant": "Grant plan",
+    "statusActive": "Active",
+    "statusLapsed": "Lapsed",
+    "discountLabel": "Discount",
+    "validUntilLabel": "Valid until",
+    "revoke": "Revoke plan",
+    "grantDialogTitle": "Grant a subscription plan",
+    "grantDialogSubtitle": "Discounts every future booking until it expires or is revoked.",
+    "planLabel": "Plan",
+    "planPlaceholder": "Choose a plan",
+    "grantNoteLabel": "Note (optional)",
+    "grantConfirm": "Grant plan",
+    "grantDone": "Subscription granted",
+    "revokeDialogTitle": "Revoke subscription",
+    "revokeDialogSubtitle": "Ends the discount immediately on this customer's next booking.",
+    "revokeWarning": "This ends a negotiated deal. The customer prices at list again from their very next booking, and this cannot be undone — granting a new plan is a separate, deliberate action.",
+    "revokeNoteLabel": "Reason for revoking",
+    "revokeConfirm": "Revoke plan",
+    "revokeDone": "Subscription revoked",
+    "revokeStepUpTitle": "Confirm revoke"
   }
 }

@@ -1,10 +1,31 @@
-import { opsBlockCustomer, opsGetCustomer, opsListCustomers } from "@sethu/api-client";
+import {
+  opsBlockCustomer,
+  opsGetCustomer,
+  opsGrantSubscription,
+  opsListCustomers,
+  opsListSubscriptionPlans,
+  opsRevokeSubscription,
+} from "@sethu/api-client";
 
 import { env } from "../../lib/env";
 import { normalizeError } from "../../lib/http/apiError";
-import { mapCustomerProfile, mapCustomerSummary } from "./customers.api.map";
-import { blockCustomerMock, fetchCustomerProfileMock, searchCustomersMock } from "./customers.mock";
-import type { BlockCustomerInput, CustomerProfile, CustomerSummary } from "./customers.types";
+import { mapCustomerProfile, mapCustomerSummary, mapSubscriptionPlan } from "./customers.api.map";
+import {
+  blockCustomerMock,
+  fetchCustomerProfileMock,
+  fetchSubscriptionPlansMock,
+  grantSubscriptionMock,
+  revokeSubscriptionMock,
+  searchCustomersMock,
+} from "./customers.mock";
+import type {
+  BlockCustomerInput,
+  CustomerProfile,
+  CustomerSummary,
+  GrantSubscriptionInput,
+  RevokeSubscriptionInput,
+  SubscriptionPlan,
+} from "./customers.types";
 
 // The one boundary between the Customers screens and their data.
 //
@@ -75,4 +96,57 @@ export async function blockCustomer(input: BlockCustomerInput): Promise<Customer
     // re-read to keep one shape flowing upward — the caller invalidates and this is the refetch.
     return await fetchCustomerProfile(input.customerId);
   }, "The customer could not be blocked.");
+}
+
+/** The plan catalogue ops grants from (§ the quiet subscription) — a small, curated set; this
+ *  console has no plan CRUD, only this one read to populate the grant dialog's picker. */
+export async function fetchSubscriptionPlans(
+  signal?: AbortSignal,
+): Promise<readonly SubscriptionPlan[]> {
+  return call(async () => {
+    if (env.useMocks) return await fetchSubscriptionPlansMock(signal);
+
+    const result = await opsListSubscriptionPlans({ signal });
+    if (result.data === undefined) throw result.response;
+    return result.data.items.map(mapSubscriptionPlan);
+  }, "The subscription plans could not be loaded.");
+}
+
+/** Grant a customer a plan. Same re-read shape as blockCustomer: the write answers with just the
+ *  subscription card, so the full profile is re-fetched to keep one shape flowing upward. */
+export async function grantSubscription(input: GrantSubscriptionInput): Promise<CustomerProfile> {
+  return call(async () => {
+    if (env.useMocks) return await grantSubscriptionMock(input);
+
+    const result = await opsGrantSubscription({
+      path: { id: input.customerId },
+      // One key per submit attempt, same convention as blockCustomer.
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: { planId: input.planId, note: input.note ?? "" },
+    });
+    if (result.data === undefined) throw result.response;
+
+    return await fetchCustomerProfile(input.customerId);
+  }, "The subscription could not be granted.");
+}
+
+/** Revoke a customer's active plan. */
+export async function revokeSubscription(input: RevokeSubscriptionInput): Promise<CustomerProfile> {
+  return call(async () => {
+    if (env.useMocks) return await revokeSubscriptionMock(input);
+
+    const result = await opsRevokeSubscription({
+      path: { id: input.customerId },
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: {
+        note: input.note,
+        // The version the operator READ — a stale one is the 409 the console renders as
+        // "someone else just changed this", never a silent overwrite.
+        version: input.version,
+      },
+    });
+    if (result.data === undefined) throw result.response;
+
+    return await fetchCustomerProfile(input.customerId);
+  }, "The subscription could not be revoked.");
 }

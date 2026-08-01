@@ -3,6 +3,9 @@ import { CUSTOMER_FLAGS, type CustomerFlag } from "./customers.types";
 export const CUSTOMER_QUERY_KEYS = {
   search: (query: string) => ["customers", "search", query] as const,
   profile: (customerId: string) => ["customers", "profile", customerId] as const,
+  /** The plan catalogue (GET /ops/subscription-plans) — not scoped to one customer, since ops
+   *  picks from the same small set for everyone. */
+  subscriptionPlans: () => ["customers", "subscription-plans"] as const,
 };
 
 /** Recent lookups persist locally for quick re-access (§6.23). */
@@ -71,3 +74,8 @@ export const BLOCK_REASON_LABEL_KEYS: Record<BlockReason, string> = {
   [BLOCK_REASONS.safety]: "block.reasonSafety",
   [BLOCK_REASONS.other]: "block.reasonOther",
 };
+
+/** Mirrors the server's floor (internal/subscription's revokeNoteMinLength) so the console
+ *  refuses locally with the same rule the API would otherwise 422 on — one round trip saved,
+ *  never a different rule. */
+export const SUBSCRIPTION_REVOKE_NOTE_MIN_LENGTH = 10;

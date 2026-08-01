@@ -68,9 +68,11 @@ reaches every designed state.
 ## Backend
 
 Almost the whole console runs on real endpoints: dashboard, bookings, the rescue actions, alerts,
-live map, audit, providers, applications, auth, settings, **customers** (`internal/customerops`) and
-**analytics** (`internal/ops/analytics.go`). Every one keeps its mock branch behind `env.useMocks`,
-so dev and the e2e suite need no backend.
+live map, audit, providers, applications, auth, settings, **customers** (`internal/customerops`,
+including the quiet subscription's grant/revoke — `internal/subscription`, surfaced on the
+customer profile only, docs/superpowers/specs/2026-08-01-quiet-subscription-design.md — see
+`features/customers/CLAUDE.md`) and **analytics** (`internal/ops/analytics.go`). Every one keeps
+its mock branch behind `env.useMocks`, so dev and the e2e suite need no backend.
 
 Two families are still 501 and stay mock-backed on both branches: **payouts**, and **support
 tickets** — the latter has no table, domain service or intake flow anywhere in the system, so

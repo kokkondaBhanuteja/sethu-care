@@ -2542,6 +2542,8 @@ components:
           $ref: "#/components/schemas/CustomerStats"
         status:
           $ref: "#/components/schemas/CustomerStatus"
+        subscription:
+          $ref: "#/components/schemas/OpsCustomerSubscription"
         version:
           format: int32
           type: integer
@@ -2557,6 +2559,7 @@ components:
         - stats
         - status
         - version
+        - subscription
       type: object
     CustomerFlag:
       enum:
@@ -2921,6 +2924,17 @@ components:
             - https://example.com/errors/example
           format: uri
           type: string
+      type: object
+    GrantSubscriptionRequest:
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+        planId:
+          description: A plan from GET /ops/subscription-plans.
+          type: string
+      required:
+        - planId
       type: object
     InvalidCredentialsError:
       additionalProperties: false
@@ -3572,6 +3586,37 @@ components:
         - queuedDuringQuietHours
         - quietHours
         - vibrate
+      type: object
+    OpsCustomerSubscription:
+      additionalProperties: false
+      properties:
+        discountBps:
+          description: Basis points; 1000 = 10%. The SNAPSHOT taken at grant time, not the plan's current rate.
+          format: int32
+          type: integer
+        endsAt:
+          format: date-time
+          type: string
+        hasSubscription:
+          type: boolean
+        isCurrentlyActive:
+          description: False for a lapsed-by-date row that was never explicitly revoked — it still blocks a new grant.
+          type: boolean
+        note:
+          type: string
+        planId:
+          type: string
+        planName:
+          type: string
+        startsAt:
+          format: date-time
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - hasSubscription
+        - isCurrentlyActive
       type: object
     OtpChallenge:
       additionalProperties: false
@@ -4910,6 +4955,18 @@ components:
         - deviceId
         - sessionInvalidated
       type: object
+    RevokeSubscriptionRequest:
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+        version:
+          format: int64
+          type: integer
+      required:
+        - note
+        - version
+      type: object
     RiskLevel:
       description: The risk register's classification, carried on every audit entry.
       enum:
@@ -5139,6 +5196,36 @@ components:
       properties:
         status:
           type: string
+      type: object
+    SubscriptionPlanItem:
+      additionalProperties: false
+      properties:
+        discountBps:
+          description: Basis points; 1000 = 10%.
+          format: int32
+          type: integer
+        durationDays:
+          format: int32
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - name
+        - discountBps
+        - durationDays
+      type: object
+    SubscriptionPlansOutputBody:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SubscriptionPlanItem"
+          type: array
+      required:
+        - items
       type: object
     SummaryResponse:
       additionalProperties: false
@@ -8511,6 +8598,114 @@ paths:
       summary: Block a customer (v1.1)
       tags:
         - Ops Customers
+  /ops/customers/{id}/subscription/grant:
+    post:
+      operationId: opsGrantSubscription
+      parameters:
+        - description: Customer id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Customer id
+            type: string
+        - description: Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantSubscriptionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCustomerSubscription"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Conflict — this customer already holds an active plan
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Error
+      security:
+        - bearer: []
+      summary: Grant a customer a subscription plan
+      tags:
+        - Ops Customers
+  /ops/customers/{id}/subscription/revoke:
+    post:
+      operationId: opsRevokeSubscription
+      parameters:
+        - description: Customer id
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Customer id
+            type: string
+        - description: Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeSubscriptionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpsCustomerSubscription"
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaleVersionError"
+          description: Conflict — the record moved since it was read
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Error
+      security:
+        - bearer: []
+      summary: Revoke a customer's subscription plan
+      tags:
+        - Ops Customers
   /ops/dashboard/attention:
     get:
       operationId: opsDashboardAttention
@@ -9081,6 +9276,27 @@ paths:
       summary: Counters for every navigation badge
       tags:
         - Admin Shell
+  /ops/subscription-plans:
+    get:
+      operationId: opsListSubscriptionPlans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionPlansOutputBody"
+          description: OK
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminError"
+          description: Error
+      security:
+        - bearer: []
+      summary: The plan catalogue ops grants from
+      tags:
+        - Ops Customers
   /ops/technicians:
     get:
       operationId: listTechnicians

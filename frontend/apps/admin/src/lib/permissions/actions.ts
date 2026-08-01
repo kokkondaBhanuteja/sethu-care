@@ -49,6 +49,8 @@ export const ADMIN_ACTIONS = {
   requestDocuments: "application.request_documents",
   blockCustomer: "customer.block",
   revokeDevice: "device.revoke",
+  grantSubscription: "subscription.grant",
+  revokeSubscription: "subscription.revoke",
 } as const;
 
 export type AdminAction = (typeof ADMIN_ACTIONS)[keyof typeof ADMIN_ACTIONS];
@@ -78,6 +80,13 @@ export const ACTION_POLICIES: Readonly<Record<AdminAction, ActionPolicy>> = {
     undoWindowMs: 30 * SECONDS,
   }),
   [ADMIN_ACTIONS.requestDocuments]: policy(ADMIN_ACTIONS.requestDocuments, RISK_LEVELS.low, {}),
+  // Granting a plan is additive and reversible — its compensating action is Revoke, not a timed
+  // undo — so it needs no step-up: medium risk, same tier as assigning a provider.
+  [ADMIN_ACTIONS.grantSubscription]: policy(
+    ADMIN_ACTIONS.grantSubscription,
+    RISK_LEVELS.medium,
+    {},
+  ),
 
   // High and critical actions: step-up + reason, per §5.5. Refund, goodwill and manual completion
   // have no undo because each has an immediate outside-world effect (gateway call, customer
@@ -104,6 +113,12 @@ export const ACTION_POLICIES: Readonly<Record<AdminAction, ActionPolicy>> = {
     requiresStepUp: true,
     requiresReason: true,
     undoWindowMs: 10 * SECONDS,
+  }),
+  // Revoking ends a negotiated commercial deal — deliberate, reasoned, no timed undo (re-granting
+  // is itself deliberate, not an "oops" recovery within a few seconds).
+  [ADMIN_ACTIONS.revokeSubscription]: policy(ADMIN_ACTIONS.revokeSubscription, RISK_LEVELS.high, {
+    requiresStepUp: true,
+    requiresReason: true,
   }),
   [ADMIN_ACTIONS.revokeDevice]: policy(ADMIN_ACTIONS.revokeDevice, RISK_LEVELS.high, {
     requiresStepUp: true,

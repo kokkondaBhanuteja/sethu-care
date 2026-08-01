@@ -69,3 +69,146 @@ func (q *Queries) GetActiveCustomerSubscription(ctx context.Context, customerID 
 	)
 	return i, err
 }
+
+const getSubscriptionPlan = `-- name: GetSubscriptionPlan :one
+SELECT id, name, discount_bps, duration_days, is_active
+FROM subscription_plans
+WHERE id = $1
+`
+
+type GetSubscriptionPlanRow struct {
+	ID           uuid.UUID
+	Name         string
+	DiscountBps  int32
+	DurationDays int32
+	IsActive     bool
+}
+
+// Read one plan by id, for the Grant write to snapshot discount_bps/duration_days from. The
+// service checks is_active itself (a retired plan is a 404 for a NEW grant, same as a plan
+// that never existed) rather than filtering it here, so the error message can tell the two
+// apart if that is ever useful.
+func (q *Queries) GetSubscriptionPlan(ctx context.Context, planID uuid.UUID) (GetSubscriptionPlanRow, error) {
+	row := q.db.QueryRow(ctx, getSubscriptionPlan, planID)
+	var i GetSubscriptionPlanRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DiscountBps,
+		&i.DurationDays,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const insertCustomerSubscription = `-- name: InsertCustomerSubscription :one
+INSERT INTO customer_subscriptions
+    (customer_id, plan_id, discount_bps, starts_at, ends_at, granted_by, note)
+VALUES ($1, $2, $3, now(), $4, $5, $6)
+RETURNING id, version, starts_at, ends_at
+`
+
+type InsertCustomerSubscriptionParams struct {
+	CustomerID  uuid.UUID
+	PlanID      uuid.UUID
+	DiscountBps int32
+	EndsAt      pgtype.Timestamptz
+	GrantedBy   *uuid.UUID
+	Note        string
+}
+
+type InsertCustomerSubscriptionRow struct {
+	ID       uuid.UUID
+	Version  int64
+	StartsAt pgtype.Timestamptz
+	EndsAt   pgtype.Timestamptz
+}
+
+// The grant write. discount_bps/ends_at are the CALLER's snapshot (copied from the plan by
+// internal/subscription's Grant, at the instant of granting) — never re-derived here. A second
+// concurrent ACTIVE grant for the same customer fails on customer_subscriptions_one_active_idx
+// (23505 unique_violation), which the service translates into ErrAlreadyActive (a clean 409)
+// rather than a 500 — see Grant's own comment.
+func (q *Queries) InsertCustomerSubscription(ctx context.Context, arg InsertCustomerSubscriptionParams) (InsertCustomerSubscriptionRow, error) {
+	row := q.db.QueryRow(ctx, insertCustomerSubscription,
+		arg.CustomerID,
+		arg.PlanID,
+		arg.DiscountBps,
+		arg.EndsAt,
+		arg.GrantedBy,
+		arg.Note,
+	)
+	var i InsertCustomerSubscriptionRow
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.StartsAt,
+		&i.EndsAt,
+	)
+	return i, err
+}
+
+const listActiveSubscriptionPlans = `-- name: ListActiveSubscriptionPlans :many
+SELECT id, name, discount_bps, duration_days
+FROM subscription_plans
+WHERE is_active
+ORDER BY discount_bps ASC, name ASC
+`
+
+type ListActiveSubscriptionPlansRow struct {
+	ID           uuid.UUID
+	Name         string
+	DiscountBps  int32
+	DurationDays int32
+}
+
+// The catalogue ops grants from (admin console's plan picker). A retired plan (is_active =
+// FALSE) is excluded going forward — existing grants keep resolving through their own
+// customer_subscriptions snapshot regardless, so retiring a plan never touches a live member.
+func (q *Queries) ListActiveSubscriptionPlans(ctx context.Context) ([]ListActiveSubscriptionPlansRow, error) {
+	rows, err := q.db.Query(ctx, listActiveSubscriptionPlans)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveSubscriptionPlansRow{}
+	for rows.Next() {
+		var i ListActiveSubscriptionPlansRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DiscountBps,
+			&i.DurationDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeCustomerSubscription = `-- name: RevokeCustomerSubscription :one
+UPDATE customer_subscriptions
+SET status = 'REVOKED', note = $1, updated_at = now(), version = version + 1
+WHERE id = $2 AND version = $3
+RETURNING version
+`
+
+type RevokeCustomerSubscriptionParams struct {
+	Note            string
+	SubscriptionID  uuid.UUID
+	ExpectedVersion int64
+}
+
+// THE COMPARE-AND-SWAP for a revoke, mirroring UpsertProviderStanding/UpsertCustomerStanding:
+// zero rows means the version the operator read is stale — another admin (or a re-grant) moved
+// the record since — and the service turns that into the 409 the console renders.
+func (q *Queries) RevokeCustomerSubscription(ctx context.Context, arg RevokeCustomerSubscriptionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, revokeCustomerSubscription, arg.Note, arg.SubscriptionID, arg.ExpectedVersion)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
+}

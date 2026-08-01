@@ -9,6 +9,8 @@
 import type {
   CustomerDetail as ApiCustomerDetail,
   CustomerListItem as ApiCustomerListItem,
+  OpsCustomerSubscription as ApiCustomerSubscription,
+  SubscriptionPlanItem as ApiSubscriptionPlan,
 } from "@sethu/api-client";
 
 import {
@@ -18,8 +20,10 @@ import {
   type CustomerFlag,
   type CustomerProfile,
   type CustomerStatus,
+  type CustomerSubscription,
   type CustomerSummary,
   type SavedAddress,
+  type SubscriptionPlan,
 } from "./customers.types";
 
 const KNOWN_FLAGS: readonly string[] = Object.values(CUSTOMER_FLAGS);
@@ -83,5 +87,33 @@ export function mapCustomerProfile(payload: ApiCustomerDetail): CustomerProfile 
     addresses: payload.addresses.map(mapAddress),
     recentBookings: payload.recentBookings.map(mapBooking),
     version: payload.version,
+    subscription: mapSubscription(payload.subscription),
+  };
+}
+
+/** The quiet subscription's card — every field copied explicitly, exactly like the rest of this
+ *  file, so the server adding or renaming a field is a compile error here rather than an
+ *  undefined rendered on a screen. */
+export function mapSubscription(payload: ApiCustomerSubscription): CustomerSubscription {
+  return {
+    hasSubscription: payload.hasSubscription,
+    isCurrentlyActive: payload.isCurrentlyActive,
+    planId: payload.planId,
+    planName: payload.planName,
+    discountBps: payload.discountBps,
+    startsAt: payload.startsAt,
+    endsAt: payload.endsAt,
+    note: payload.note,
+    version: payload.version,
+  };
+}
+
+/** One row of the plan catalogue the grant dialog picks from (GET /ops/subscription-plans). */
+export function mapSubscriptionPlan(payload: ApiSubscriptionPlan): SubscriptionPlan {
+  return {
+    id: payload.id,
+    name: payload.name,
+    discountBps: payload.discountBps,
+    durationDays: payload.durationDays,
   };
 }

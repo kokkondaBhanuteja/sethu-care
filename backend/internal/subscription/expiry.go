@@ -11,7 +11,7 @@ import "time"
 // yet the drift this codebase's IST rule is trying to avoid.
 var istZone = time.FixedZone("IST", int((5*time.Hour + 30*time.Minute).Seconds()))
 
-// activeAt reports whether this subscription discounts a booking placed at `now`. Pure — `now`
+// ActiveAt reports whether this subscription discounts a booking placed at `now`. Pure — `now`
 // is a parameter, exactly like internal/booking's customerCancelClosed and operatingHours.admits
 // — so every boundary (the instant before/at/after expiry) is testable without waiting for a
 // clock or faking one.
@@ -23,7 +23,12 @@ var istZone = time.FixedZone("IST", int((5*time.Hour + 30*time.Minute).Seconds()
 //
 // A booking placed after the subscription's last valid IST date is FULL PRICE, not an error —
 // see the design doc's "A booking after ends_at is full price, not an error".
-func (subscription CustomerSubscription) activeAt(now time.Time) bool {
+//
+// Exported (rather than the package-private `activeAt` this method started as) because the
+// admin task built on top of this package needs the SAME rule to decide whether a held-but-
+// lapsed row is still "in force" for the profile card — re-deriving the IST-date comparison at
+// the transport layer would be a second copy of the one rule this file exists to centralise.
+func (subscription CustomerSubscription) ActiveAt(now time.Time) bool {
 	if subscription.Status != StatusActive {
 		return false
 	}

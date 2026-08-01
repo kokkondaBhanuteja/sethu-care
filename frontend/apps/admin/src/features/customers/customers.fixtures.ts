@@ -65,6 +65,19 @@ const PROFILES: readonly CustomerProfile[] = [
       },
     ],
     version: 0,
+    // A live example of the quiet subscription (§ the design doc) — a high-volume VIP ops has
+    // already closed a deal with, valid through the end of next year.
+    subscription: {
+      hasSubscription: true,
+      isCurrentlyActive: true,
+      planId: "plan_hostel",
+      planName: "Hostel Partner",
+      discountBps: 1000,
+      startsAt: "2026-06-01T08:00:00.000Z",
+      endsAt: "2026-08-30T18:29:59.000Z",
+      note: "Closing the Sunrise Hostel deal.",
+      version: 0,
+    },
   },
   {
     id: "CUST-4460",
@@ -102,6 +115,7 @@ const PROFILES: readonly CustomerProfile[] = [
       },
     ],
     version: 0,
+    subscription: { hasSubscription: false, isCurrentlyActive: false },
   },
   {
     id: "CUST-4390",
@@ -139,6 +153,7 @@ const PROFILES: readonly CustomerProfile[] = [
       },
     ],
     version: 0,
+    subscription: { hasSubscription: false, isCurrentlyActive: false },
   },
   {
     id: "CUST-4302",
@@ -168,6 +183,7 @@ const PROFILES: readonly CustomerProfile[] = [
       },
     ],
     version: 0,
+    subscription: { hasSubscription: false, isCurrentlyActive: false },
   },
   {
     id: "CUST-4288",
@@ -205,6 +221,7 @@ const PROFILES: readonly CustomerProfile[] = [
       },
     ],
     version: 0,
+    subscription: { hasSubscription: false, isCurrentlyActive: false },
   },
 ];
 

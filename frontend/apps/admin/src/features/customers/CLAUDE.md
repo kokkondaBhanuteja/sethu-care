@@ -5,7 +5,7 @@ reached from the mobile More menu and the desktop rail's Manage group.
 
 Purpose: Give a support conversation its context in seconds — find the customer while they are on
 the phone (lookup), then answer "who is this and how should this go?" (profile), and act: call,
-note, goodwill credit, block.
+note, goodwill credit, block, and — the quiet subscription (§ below) — grant or revoke a plan.
 
 ## The rules this folder protects
 
@@ -21,6 +21,17 @@ note, goodwill credit, block.
   blocked rather than offering a toggle it cannot honour.
 - **Server content renders as-is.** Names, addresses and service text are data (they may arrive in
   Devanagari/Telugu), not UI chrome — only chrome is localised.
+- **The quiet subscription is granted by ops, never bought in the app**
+  (`docs/superpowers/specs/2026-08-01-quiet-subscription-design.md`) — this profile is the ONLY
+  place in the console it appears; there is no top-level Subscriptions page and no plan CRUD here
+  (the catalogue is a fixed, curated set — `db/seed.sql`'s three tiers — read-only from this app's
+  point of view). Revoke is high-risk with step-up + a REQUIRED reason (mirrors `providerops`'
+  rejection-note floor, not Block's optional-below-a-threshold note); Grant is medium-risk with no
+  step-up, because its compensating action is Revoke, not a timed undo.
+- **`hasSubscription` and `isCurrentlyActive` are two different facts, not one.** A plan that
+  lapsed by its valid-until date but was never explicitly revoked still counts as "held" — the
+  server's partial unique index blocks a NEW grant until that row is revoked — so `SubscriptionCard`
+  keeps offering Revoke on a lapsed row and does not show Grant again until it is used.
 
 ## Contents
 
@@ -29,20 +40,28 @@ note, goodwill credit, block.
   recent lookups (`recentLookups.ts`, persisted locally) rather than the whole book. States: idle /
   searching / results / no-results.
 - `CustomerProfile.{desktop,mobile}.tsx` + `CustomerProfileContent.tsx` — the §6.24 record over one
-  `useCustomerProfile` hook: header + actions, then a two-thirds column (stats, bookings, notes)
-  beside an aside (wallet, addresses, payments, tickets). Content owns the dialog state and mounts
-  the two step-up challenges.
+  `useCustomerProfile` hook: header + actions, then a two-thirds column (stats, bookings) beside an
+  aside (subscription, addresses). Content owns the dialog state and mounts the two step-up
+  challenges (block, subscription revoke).
 - `CustomerHeader.tsx` (identity + phone reveal + status + flags), `CustomerActionBar.tsx`
-  (call/message/note/credit/block), `CustomerFlags.tsx` (loud-three on the list, all on the
-  profile), the section cards, and the three dialogs (`BlockCustomerDialog`, with the
-  consequences banner).
-- `useCustomerLookup.ts`, `useCustomerProfile.ts` (query + the block mutation, which returns `false`
-  when the step-up is cancelled so the form stays open). The CAS `version` the block sends comes from
-  the LOADED profile, not from the dialog: it is the record as this operator actually read it, which
+  (call/message/block — Grant/Revoke live on `SubscriptionCard` instead, since they act on a
+  specific plan rather than the customer as a whole), `CustomerFlags.tsx` (loud-three on the list,
+  all on the profile), `SubscriptionCard.tsx` (the quiet subscription's card: plan, discount,
+  valid-until, note; "Grant plan" when none, "Revoke plan" when one is held), the section cards,
+  and the dialogs (`BlockCustomerDialog`, `GrantSubscriptionDialog`, `RevokeSubscriptionDialog` —
+  the last with the destructive-action warning banner and a required note).
+- `useCustomerLookup.ts`, `useCustomerProfile.ts` (query + the block/grant/revoke mutations; block
+  and revoke return `false` when their step-up is cancelled so the form stays open). The CAS
+  `version` a mutation sends comes from the LOADED profile (customer status for block, subscription
+  card for revoke), not from the dialog: it is the record as this operator actually read it, which
   is exactly what the server's compare-and-swap is asking about.
-- `customers.{types,constants,fixtures,mock,api,api.map}.ts` — the data boundary. The mock holds a
-  mutable in-memory store so a block survives the invalidation refetch, and it advances the version
-  exactly as the server does.
+- `customers.{types,constants,fixtures,mock,api,api.map}.ts` — the data boundary.
+  `subscription-plans.fixtures.ts` is the mock plan catalogue (mirrors `db/seed.sql`'s three
+  tiers), kept out of `customers.fixtures.ts` because it is catalogue data shared by every
+  customer, not per-profile data. The mock holds a mutable in-memory store so a block/grant/revoke
+  survives the invalidation refetch, and it advances the version exactly as the server does — a
+  second grant while one is already active throws the same "revoke it first" message the real
+  409 carries.
 
 ## Backend
 
@@ -52,11 +71,22 @@ note, goodwill credit, block.
 CAS `version` the operator read; a stale version is the 409 the console renders as "someone else
 just changed this". The mock branch is untouched.
 
+The quiet subscription's three operations are also **REAL** (`backend/internal/subscription`,
+grant/revoke wired through `internal/httpapi/admin_subscription.go`):
+`GET /ops/subscription-plans` (the catalogue the grant dialog picks from — no plan CRUD, only this
+one read), `POST /ops/customers/{id}/subscription/grant`, `POST /ops/customers/{id}/subscription/revoke`.
+`customerDetail.subscription` rides the existing `GET /ops/customers/{id}` response — there is no
+separate subscription-fetch endpoint. Same `Idempotency-Key` + CAS `version` convention as block;
+`opsGrantSubscription`'s translated 409 ("this customer already has an active plan — revoke it
+first") is the failure mode the design calls out by name, and the console's mutation-cache toast
+surfaces it verbatim rather than a generic "something went wrong".
+
 **What the endpoints do NOT carry, and what this feature therefore does not draw**: a wallet or
 credit balance, internal notes, saved payment instruments, an email address, and linked tickets. None
-of the five has a store behind it. The types cannot hold them, the aside renders Addresses only, and
-the action bar offers Call / Message / Block — Add note and Grant credit are gone rather than mocked,
-because a button that reports a success the system never performed is worse than an absent one.
+of the five has a store behind it. The types cannot hold them, the aside renders Subscription and
+Addresses only, and the action bar offers Call / Message / Block — Add note and Grant credit are gone
+rather than mocked, because a button that reports a success the system never performed is worse than
+an absent one.
 
 Call and Message are one-tap masked contact — the telephony/Capacitor bridge is the remaining native
 piece; today they confirm the intent.

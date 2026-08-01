@@ -87,6 +87,6 @@ func RegisterAll(api huma.API, deps Dependencies) {
 	New(deps.Booking, deps.Verification, deps.Reviews, deps.Audit, deps.Flow, deps.Logger).RegisterHuma(api)
 	NewSubscriptionHandler(deps.Subscription, deps.Logger).RegisterHuma(api)
 	NewAdminHandler(deps.Logger, deps.Ops, deps.Booking, deps.Ledger, deps.Audit,
-		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Flow,
+		deps.Alert, deps.Rescue, deps.Providers, deps.Customers, deps.Subscription, deps.Flow,
 		deps.AdminAccounts, deps.Signer, deps.OTPSender, deps.DevEchoOTP, deps.Environment).RegisterHuma(api)
 }

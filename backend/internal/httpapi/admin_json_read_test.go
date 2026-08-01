@@ -16,6 +16,15 @@ func stringField(t *testing.T, body map[string]any, field string) string {
 	return value
 }
 
+func boolField(t *testing.T, body map[string]any, field string) bool {
+	t.Helper()
+	value, ok := body[field].(bool)
+	if !ok {
+		t.Fatalf("%s: got %v, want a bool", field, body[field])
+	}
+	return value
+}
+
 func numberField(t *testing.T, body map[string]any, field string) float64 {
 	t.Helper()
 	value, ok := body[field].(float64)

@@ -26,7 +26,7 @@ import (
 // (00030_subscriptions.sql), pinned equal to these constants by internal/schema's drift test.
 //
 // EXPIRY BY ends_at IS DELIBERATELY NOT A STATUS. A subscription that has simply run past its
-// date stays ACTIVE in this column — see activeAt in expiry.go — because a lapsed member is
+// date stays ACTIVE in this column — see ActiveAt in expiry.go — because a lapsed member is
 // not an error state and not an admin action; only an explicit revoke ever writes REVOKED.
 type Status string
 
@@ -62,7 +62,7 @@ type Membership struct {
 	EndsAt      time.Time
 }
 
-// CustomerSubscription is the full row: for this package's own use (activeAt) and for the
+// CustomerSubscription is the full row: for this package's own use (ActiveAt) and for the
 // admin grant/revoke endpoints that are a separate task on top of this one.
 type CustomerSubscription struct {
 	ID          uuid.UUID
@@ -111,7 +111,7 @@ func (service *Service) ResolveDiscountBps(ctx context.Context, customerID uuid.
 	if err != nil {
 		return 0, err
 	}
-	if current == nil || !current.activeAt(now) {
+	if current == nil || !current.ActiveAt(now) {
 		return 0, nil
 	}
 	return current.DiscountBps, nil
@@ -127,7 +127,7 @@ func (service *Service) MySubscription(ctx context.Context, customerID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	if current == nil || !current.activeAt(time.Now()) {
+	if current == nil || !current.ActiveAt(time.Now()) {
 		return nil, nil
 	}
 	return &Membership{
@@ -140,7 +140,7 @@ func (service *Service) MySubscription(ctx context.Context, customerID uuid.UUID
 // activeSubscription reads the one row the partial unique index
 // (customer_subscriptions_one_active_idx) guarantees is unique per customer: their current
 // status=ACTIVE grant, whether or not it has lapsed by date. nil, nil means the customer has
-// never held one, or every grant they ever held has since been explicitly revoked — activeAt is
+// never held one, or every grant they ever held has since been explicitly revoked — ActiveAt is
 // what separately decides whether a returned row still discounts anything.
 func (service *Service) activeSubscription(ctx context.Context, customerID uuid.UUID) (*CustomerSubscription, error) {
 	row, err := sqlcgen.New(service.pool).GetActiveCustomerSubscription(ctx, customerID)

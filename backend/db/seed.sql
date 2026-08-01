@@ -402,3 +402,42 @@ UPDATE services s
  WHERE s.slug = v.slug;
 
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- The quiet subscription's plan catalogue (docs/superpowers/specs/2026-08-01-quiet-
+-- subscription-design.md). Ops picks from this small, curated set when closing a deal — the
+-- design's own reasoning for the catalogue existing at all: "without it, ops invents thirty-
+-- seven different ad-hoc discount rates with no shared vocabulary and nothing to report on."
+--
+-- Fixed UUIDs (never gen_random_uuid() here — see this file's own header) with ON CONFLICT (id)
+-- DO UPDATE, so re-running this file is safe even after a rate is deliberately renegotiated —
+-- existing grants are unaffected either way, since customer_subscriptions.discount_bps is a
+-- SNAPSHOT taken at grant time and never re-read from this table afterwards.
+--
+-- Three tiers matching the design's own target customers (a hostel owner, a PG operator, "a
+-- small landlord with fifteen units"), escalating discount with escalating commitment length —
+-- the deeper the term, the deeper the rate, which is the shape a real negotiation actually takes:
+--   - Hostel Partner  — 10% / 90 days.  The entry tier for a hostel owner who books constantly
+--     but has not committed to a full year; short enough that ops re-confirms the relationship
+--     every quarter rather than granting a rate that outlives the deal it was struck for.
+--   - PG Partner      — 15% / 180 days. A PG operator running several units is worth a deeper cut
+--     for a half-year commitment — enough volume to justify it, short enough to renegotiate twice
+--     a year as occupancy and season change.
+--   - Landlord Partner — 20% / 365 days. The "fifteen units" landlord the design names by
+--     example: the highest volume, the longest and most stable relationship, and the rate closes
+--     a full-year deal rather than something renewed every quarter.
+BEGIN;
+
+INSERT INTO subscription_plans (id, name, discount_bps, duration_days)
+VALUES
+  ('a4f1e0f0-2e4d-4c1a-9b6a-1f7c2b8d9001', 'Hostel Partner',   1000,  90),
+  ('a4f1e0f0-2e4d-4c1a-9b6a-1f7c2b8d9002', 'PG Partner',       1500, 180),
+  ('a4f1e0f0-2e4d-4c1a-9b6a-1f7c2b8d9003', 'Landlord Partner', 2000, 365)
+ON CONFLICT (id) DO UPDATE
+   SET name          = EXCLUDED.name,
+       discount_bps  = EXCLUDED.discount_bps,
+       duration_days = EXCLUDED.duration_days,
+       is_active     = TRUE,
+       updated_at    = now();
+
+COMMIT;

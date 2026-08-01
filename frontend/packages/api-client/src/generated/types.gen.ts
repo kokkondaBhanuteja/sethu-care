@@ -1197,6 +1197,7 @@ export type CustomerDetail = {
     recentBookings: Array<CustomerBookingItem>;
     stats: CustomerStats;
     status: CustomerStatus;
+    subscription: OpsCustomerSubscription;
     version: number;
 };
 
@@ -1375,6 +1376,14 @@ export type ErrorModel = {
      * A URI reference to human-readable documentation for the error.
      */
     type?: string;
+};
+
+export type GrantSubscriptionRequest = {
+    note?: string;
+    /**
+     * A plan from GET /ops/subscription-plans.
+     */
+    planId: string;
 };
 
 export type InvalidCredentialsError = {
@@ -1674,6 +1683,24 @@ export type NotificationSettings = {
     queuedDuringQuietHours: number;
     quietHours: QuietHours;
     vibrate: boolean;
+};
+
+export type OpsCustomerSubscription = {
+    /**
+     * Basis points; 1000 = 10%. The SNAPSHOT taken at grant time, not the plan's current rate.
+     */
+    discountBps?: number;
+    endsAt?: string;
+    hasSubscription: boolean;
+    /**
+     * False for a lapsed-by-date row that was never explicitly revoked — it still blocks a new grant.
+     */
+    isCurrentlyActive: boolean;
+    note?: string;
+    planId?: string;
+    planName?: string;
+    startsAt?: string;
+    version?: number;
 };
 
 export type OtpChallenge = {
@@ -2228,6 +2255,11 @@ export type RevokeDeviceResult = {
     sessionInvalidated: boolean;
 };
 
+export type RevokeSubscriptionRequest = {
+    note: string;
+    version: number;
+};
+
 /**
  * The risk register's classification, carried on every audit entry.
  */
@@ -2338,6 +2370,20 @@ export type StaleVersionError = {
 
 export type StatusOutputBody = {
     status?: string;
+};
+
+export type SubscriptionPlanItem = {
+    /**
+     * Basis points; 1000 = 10%.
+     */
+    discountBps: number;
+    durationDays: number;
+    id: string;
+    name: string;
+};
+
+export type SubscriptionPlansOutputBody = {
+    items: Array<SubscriptionPlanItem>;
 };
 
 export type SummaryResponse = {
@@ -5253,6 +5299,94 @@ export type OpsBlockCustomerResponses = {
 
 export type OpsBlockCustomerResponse = OpsBlockCustomerResponses[keyof OpsBlockCustomerResponses];
 
+export type OpsGrantSubscriptionData = {
+    body: GrantSubscriptionRequest;
+    headers: {
+        /**
+         * Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Customer id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/customers/{id}/subscription/grant';
+};
+
+export type OpsGrantSubscriptionErrors = {
+    /**
+     * Not Found
+     */
+    404: AdminError;
+    /**
+     * Conflict — this customer already holds an active plan
+     */
+    409: AdminError;
+    /**
+     * Error
+     */
+    default: AdminError;
+};
+
+export type OpsGrantSubscriptionError = OpsGrantSubscriptionErrors[keyof OpsGrantSubscriptionErrors];
+
+export type OpsGrantSubscriptionResponses = {
+    /**
+     * OK
+     */
+    200: OpsCustomerSubscription;
+};
+
+export type OpsGrantSubscriptionResponse = OpsGrantSubscriptionResponses[keyof OpsGrantSubscriptionResponses];
+
+export type OpsRevokeSubscriptionData = {
+    body: RevokeSubscriptionRequest;
+    headers: {
+        /**
+         * Idempotency key, minted once per operator intent (not per network attempt). Replaying a key must return the first result rather than acting again.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Customer id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/ops/customers/{id}/subscription/revoke';
+};
+
+export type OpsRevokeSubscriptionErrors = {
+    /**
+     * Not Found
+     */
+    404: AdminError;
+    /**
+     * Conflict — the record moved since it was read
+     */
+    409: StaleVersionError;
+    /**
+     * Error
+     */
+    default: AdminError;
+};
+
+export type OpsRevokeSubscriptionError = OpsRevokeSubscriptionErrors[keyof OpsRevokeSubscriptionErrors];
+
+export type OpsRevokeSubscriptionResponses = {
+    /**
+     * OK
+     */
+    200: OpsCustomerSubscription;
+};
+
+export type OpsRevokeSubscriptionResponse = OpsRevokeSubscriptionResponses[keyof OpsRevokeSubscriptionResponses];
+
 export type OpsDashboardAttentionData = {
     body?: never;
     path?: never;
@@ -5761,6 +5895,31 @@ export type ShellCountersResponses = {
 };
 
 export type ShellCountersResponse = ShellCountersResponses[keyof ShellCountersResponses];
+
+export type OpsListSubscriptionPlansData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ops/subscription-plans';
+};
+
+export type OpsListSubscriptionPlansErrors = {
+    /**
+     * Error
+     */
+    default: AdminError;
+};
+
+export type OpsListSubscriptionPlansError = OpsListSubscriptionPlansErrors[keyof OpsListSubscriptionPlansErrors];
+
+export type OpsListSubscriptionPlansResponses = {
+    /**
+     * OK
+     */
+    200: SubscriptionPlansOutputBody;
+};
+
+export type OpsListSubscriptionPlansResponse = OpsListSubscriptionPlansResponses[keyof OpsListSubscriptionPlansResponses];
 
 export type ListTechniciansData = {
     body?: never;

@@ -191,6 +191,11 @@ type customerDetail struct {
 	Stats             customerStats            `json:"stats" required:"true"`
 	Status            customerStatus           `json:"status" required:"true"`
 	Version           int32                    `json:"version" required:"true"`
+	// Subscription is the quiet subscription's card (docs/superpowers/specs/2026-08-01-quiet-
+	// subscription-design.md) — granted by ops, never bought in the app. Lives on this existing
+	// profile rather than a new top-level page: it is one more fact about this customer, read and
+	// acted on from the record ops already opens for every other decision.
+	Subscription opsCustomerSubscription `json:"subscription" required:"true"`
 }
 
 type customersPage struct {
@@ -280,6 +285,11 @@ func (handler *AdminHandler) getCustomer(ctx context.Context, in *opsCustomerPat
 		return nil, toHumaError(handler.log, err)
 	}
 
+	subscriptionRow, err := handler.subscriptions.AdminSubscriptionFor(ctx, customerID)
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
+
 	body := customerDetail{
 		Address:        profile.Address,
 		Addresses:      make([]customerAddress, 0, len(profile.Addresses)),
@@ -299,8 +309,9 @@ func (handler *AdminHandler) getCustomer(ctx context.Context, in *opsCustomerPat
 			RefundsPaise:       profile.Stats.RefundsPaise,
 			TotalBookings:      profile.Stats.TotalBookings,
 		},
-		Status:  customerStatusDTO(profile.Status),
-		Version: profile.Version,
+		Status:       customerStatusDTO(profile.Status),
+		Version:      profile.Version,
+		Subscription: subscriptionDTO(subscriptionRow),
 	}
 	if profile.BlockedReasonCode != nil {
 		reason := customerBlockReasonCode(*profile.BlockedReasonCode)

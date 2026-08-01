@@ -18,7 +18,9 @@ export interface CustomerActionBarProps {
  *
  * Add note and Grant credit are NOT offered: `/ops/customers*` carries no such mutation and nothing
  * stores a note or a goodwill balance, so both buttons could only ever report a success the system
- * did not perform.
+ * did not perform. Grant/Revoke for the quiet subscription live on `SubscriptionCard` instead of
+ * here — they act on a specific plan, not the customer as a whole, so they sit beside the record
+ * they change rather than in this top-of-profile bar.
  */
 export function CustomerActionBar({ profile, onBlock }: CustomerActionBarProps) {
   const { t } = useTranslation("adminCustomers");

@@ -22,6 +22,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
 )
 
 // This file and its admin_*.go siblings declare the SETHU-CARE admin console's API contract as
@@ -59,6 +60,10 @@ type AdminHandler struct {
 	providers *providerops.Service
 	// customers serves the v1.1 customer surface: lookup, profile and the block write.
 	customers *customerops.Service
+	// subscriptions serves the quiet subscription's admin write (grant/revoke) and its own read
+	// for the customer profile's subscription card — the customer-facing package this admin
+	// surface is built on top of (docs/superpowers/specs/2026-08-01-quiet-subscription-design.md).
+	subscriptions *subscription.Service
 	// flow backs Idempotency-Key replay on the provider/application mutations. Optional and
 	// permissive by design (nil or Redis-less means no replay cache) — the version CAS and
 	// the terminal-decision guards are what actually prevent double actions.
@@ -75,14 +80,14 @@ type AdminHandler struct {
 }
 
 // NewAdminHandler builds the admin console handler.
-func NewAdminHandler(log *slog.Logger, opsService *ops.Service, bookingService *booking.Service, ledgerService *ledger.Service, auditService *audit.Service, alertService *alert.Service, rescueService *rescue.Service, providerService *providerops.Service, customerService *customerops.Service, flowControl *flow.Controller, accountService *adminaccount.Service, signer *auth.Signer, otpSender sms.Sender, devEchoOTP bool, environment string) *AdminHandler {
+func NewAdminHandler(log *slog.Logger, opsService *ops.Service, bookingService *booking.Service, ledgerService *ledger.Service, auditService *audit.Service, alertService *alert.Service, rescueService *rescue.Service, providerService *providerops.Service, customerService *customerops.Service, subscriptionService *subscription.Service, flowControl *flow.Controller, accountService *adminaccount.Service, signer *auth.Signer, otpSender sms.Sender, devEchoOTP bool, environment string) *AdminHandler {
 	if environment == "" {
 		environment = "development"
 	}
 	return &AdminHandler{
 		log: log, ops: opsService, bookings: bookingService, ledger: ledgerService,
 		audit: auditService, alerts: alertService, rescue: rescueService,
-		providers: providerService, customers: customerService, flow: flowControl,
+		providers: providerService, customers: customerService, subscriptions: subscriptionService, flow: flowControl,
 		accounts: accountService, signer: signer, otpSender: otpSender, devEchoOTP: devEchoOTP, environment: environment,
 	}
 }
@@ -110,6 +115,7 @@ func (handler *AdminHandler) RegisterHuma(api huma.API) {
 	handler.registerAdminMap(api)
 	handler.registerAdminPayouts(api)
 	handler.registerAdminV11(api)
+	handler.registerAdminSubscription(api)
 
 	// Paginated is the shape every list endpoint composes; it is documented for readers of the
 	// contract rather than returned by any one operation, so it is registered explicitly.

@@ -10,9 +10,12 @@ import { CustomerBookingsCard } from "./CustomerBookingsCard";
 import { CustomerHeader } from "./CustomerHeader";
 import { CustomerProfileSkeleton } from "./CustomerSkeletons";
 import { CustomerStatsCard } from "./CustomerStatsCard";
+import { GrantSubscriptionDialog } from "./GrantSubscriptionDialog";
+import { RevokeSubscriptionDialog } from "./RevokeSubscriptionDialog";
+import { SubscriptionCard } from "./SubscriptionCard";
 import { useCustomerProfile } from "./useCustomerProfile";
 
-type OpenDialog = "none" | "block";
+type OpenDialog = "none" | "block" | "grantSubscription" | "revokeSubscription";
 
 /**
  * The §6.24 profile body both shells render: header + actions, then a two-thirds record column
@@ -48,6 +51,11 @@ export function CustomerProfileContent({ customerId }: { customerId: string }) {
                 <CustomerBookingsCard bookings={data.recentBookings} />
               </div>
               <div className="flex flex-col gap-4">
+                <SubscriptionCard
+                  subscription={data.subscription}
+                  onGrant={() => setDialog("grantSubscription")}
+                  onRevoke={() => setDialog("revokeSubscription")}
+                />
                 <AddressesCard addresses={data.addresses} />
               </div>
             </div>
@@ -63,10 +71,32 @@ export function CustomerProfileContent({ customerId }: { customerId: string }) {
         onSubmit={profile.submitBlock}
       />
 
+      <GrantSubscriptionDialog
+        isOpen={dialog === "grantSubscription"}
+        isPending={profile.isMutating}
+        plans={profile.subscriptionPlans.data ?? []}
+        onDismiss={close}
+        onSubmit={profile.submitGrant}
+      />
+
+      <RevokeSubscriptionDialog
+        isOpen={dialog === "revokeSubscription"}
+        isPending={profile.isMutating}
+        onDismiss={close}
+        onSubmit={profile.submitRevoke}
+      />
+
       <StepUpChallenge
         stepUp={profile.blockStepUp}
         tone="danger"
         title={t("block.stepUpTitle")}
+        confirmLabel={tShell("actions.confirm")}
+      />
+
+      <StepUpChallenge
+        stepUp={profile.revokeStepUp}
+        tone="danger"
+        title={t("subscription.revokeStepUpTitle")}
         confirmLabel={tShell("actions.confirm")}
       />
     </>
