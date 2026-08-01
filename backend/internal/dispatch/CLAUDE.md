@@ -61,6 +61,23 @@ Postgres may return a different row first on each execution, and two workers rac
 would pick different technicians. With it they pick the same one, exactly one wins the CAS, and
 the other stops.
 
+## MANUAL-assignment bookings are filtered out, not merely under-ranked
+
+`ListSearchingBookingsForDispatch` (`db/queries/dispatch.sql`) joins `booking_items`/`services`
+and requires `s.assignment_mode = 'AUTO'`. **This was a real, pre-existing gap this package shipped
+with**, found and fixed during the appliance store's slice C3
+(`docs/superpowers/specs/2026-08-01-appliance-store-design.md`): before the join existed, nothing
+at the dispatch boundary ever read `assignment_mode` at all, so a `MANUAL` booking — the
+Installation category's TV/AC install services, seeded since before this package existed — was
+auto-assigned by this worker exactly like an `AUTO` one, in direct contradiction of ROADMAP §4.5
+("an admin assigns deliberately — stock, a vehicle, a staircase") and ROADMAP.md:147 ("product
+delivery + installation is MANUAL assignment... not auto-dispatched"). `TestTickDoesNotAssignA
+ManualAssignmentBooking` (`dispatch_test.go`) pins this: it fails against the query with the join
+removed. A `MANUAL` booking still enters `SEARCHING` via the normal `CONFIRM` → `ops.StartSearch` →
+`ActionSearch` path (nothing about THAT changed) — it just sits there, visible to the admin
+console's assignment queue, until a human calls `ops.Assign` (`{StateSearching, ActionAssign}` is
+legal from either direction; only WHO drives it differs).
+
 ## Eligibility is the strict list, deliberately
 `ListDispatchCandidates` reuses `ListCandidateTechnicians`' eligibility (same city, online, not on
 leave, inside shift, under the concurrent-job cap, not admin-restricted, holds every required

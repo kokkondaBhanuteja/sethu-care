@@ -166,6 +166,42 @@ func TestTickClaimsATechnicianOnlyOncePerPass(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// A MANUAL-assignment booking (the Installation category today; the appliance store's
+// auto-created delivery-and-install booking as of slice C3) must NEVER be picked up by the
+// automated worker — ROADMAP §4.5/ROADMAP.md:147: "product delivery + installation is MANUAL
+// assignment... an admin sees the order and assigns." FAILS against the code as it stood before
+// this test (and the ListSearchingBookingsForDispatch fix it verifies): with no assignment_mode
+// filter, this booking would be auto-assigned exactly like an AUTO one, in direct contradiction
+// of "not auto-dispatched" — a real, pre-existing gap this slice's review caught, not a
+// hypothetical one, since the seed's Installation services (TV/AC install) were ALREADY MANUAL
+// and already reachable through this exact path.
+// ---------------------------------------------------------------------------
+func TestTickDoesNotAssignAManualAssignmentBooking(t *testing.T) {
+	pool := storagetest.NewPool(t, migrationsDir)
+	ctx := context.Background()
+	bookingService := booking.NewService(pool)
+
+	bookingID := seedSearchingBookingWithMode(t, pool, bookingService, "MANUAL")
+	seedEligibleTechnician(t, pool, "Asha")
+
+	worker := dispatch.New(pool, bookingService, testOptions(), nil)
+	assigned, failed, err := worker.Tick(ctx)
+	if err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if assigned != 0 || failed != 0 {
+		t.Fatalf("Tick on a MANUAL booking = (assigned %d, failed %d), want (0, 0) — MANUAL is never auto-dispatched", assigned, failed)
+	}
+	assertState(t, pool, bookingID, "SEARCHING")
+
+	var technicianID *uuid.UUID
+	if err := pool.QueryRow(ctx, "SELECT technician_id FROM bookings WHERE id=$1", bookingID).Scan(&technicianID); err != nil {
+		t.Fatal(err)
+	}
+	if technicianID != nil {
+		t.Errorf("technician_id = %v, want NULL — a MANUAL booking must wait for a human to assign it", *technicianID)
+	}
+}
 
 func testOptions() dispatch.Options {
 	opts := dispatch.DefaultOptions()
@@ -178,6 +214,14 @@ func testOptions() dispatch.Options {
 // means the booking_events row the worker reads its clock from actually exists.
 func seedSearchingBooking(t *testing.T, pool *pgxpool.Pool, bookingService *booking.Service) uuid.UUID {
 	t.Helper()
+	return seedSearchingBookingWithMode(t, pool, bookingService, "AUTO")
+}
+
+// seedSearchingBookingWithMode is seedSearchingBooking with the underlying service's
+// assignment_mode as a parameter, so a MANUAL-mode booking can be driven into SEARCHING the same
+// legitimate way (CONFIRM then SEARCH) to prove the worker leaves it alone once it gets there.
+func seedSearchingBookingWithMode(t *testing.T, pool *pgxpool.Pool, bookingService *booking.Service, assignmentMode string) uuid.UUID {
+	t.Helper()
 	ctx := context.Background()
 
 	customerID := uuid.New()
@@ -188,8 +232,8 @@ func seedSearchingBooking(t *testing.T, pool *pgxpool.Pool, bookingService *book
 		VALUES ($1, $2, '1 Rd', 'Bengaluru', '560001', ST_MakePoint(77.59,12.97)::geography)`, addressID, customerID)
 	categoryID, serviceID, variantID := uuid.New(), uuid.New(), uuid.New()
 	exec(t, pool, "INSERT INTO categories (id, name, slug) VALUES ($1, 'AC', $2)", categoryID, "ac-"+categoryID.String()[:8])
-	exec(t, pool, "INSERT INTO services (id, category_id, name, slug) VALUES ($1, $2, 'AC Service', $3)",
-		serviceID, categoryID, "svc-"+serviceID.String()[:8])
+	exec(t, pool, "INSERT INTO services (id, category_id, name, slug, assignment_mode) VALUES ($1, $2, 'AC Service', $3, $4)",
+		serviceID, categoryID, "svc-"+serviceID.String()[:8], assignmentMode)
 	exec(t, pool, "INSERT INTO service_variants (id, service_id, name, base_price_paise) VALUES ($1, $2, 'Standard', 59900)",
 		variantID, serviceID)
 

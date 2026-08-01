@@ -9,6 +9,17 @@
 -- is measured against, and because a RESUME from ESCALATED also writes to_state = 'SEARCHING', an
 -- admin-resumed booking correctly restarts its clock instead of inheriting an expired one.
 --
+-- `JOIN services s ... WHERE s.assignment_mode = 'AUTO'` — slice C3 review finding, not a C3
+-- feature: ROADMAP §4.5 states assignment_mode is a per-SERVICE column precisely so a MANUAL
+-- service (Installation category — TV/AC install, and now the appliance store's auto-created
+-- delivery booking) sits in SEARCHING for a human to assign and is never picked up here. Before
+-- this filter existed, NOTHING read assignment_mode at the dispatch boundary, so this worker
+-- silently auto-assigned every SEARCHING booking regardless of mode — a pre-existing gap that
+-- would have handed a delivery needing a vehicle and two people to whichever technician ranked
+-- first, in direct contradiction of "product delivery + installation is MANUAL assignment... not
+-- auto-dispatched" (the appliance store design doc, C3). Fixed here because C3 cannot honestly
+-- claim MANUAL assignment while this query still scoops every MANUAL booking up regardless.
+--
 -- DELIBERATELY NO `FOR UPDATE SKIP LOCKED`, unlike the outbox claim. The worker calls
 -- booking.Apply for each row, and Apply opens its OWN transaction to UPDATE that same row — a row
 -- lock held across that call would deadlock against it. Concurrency is handled instead by pinning
@@ -23,7 +34,10 @@ SELECT
     b.created_at
   )::timestamptz AS searching_since
 FROM bookings b
+JOIN booking_items bi ON bi.booking_id = b.id
+JOIN services s       ON s.id = bi.service_id
 WHERE b.state = 'SEARCHING'
+  AND s.assignment_mode = 'AUTO'
 ORDER BY searching_since
 LIMIT @row_limit::int;
 
