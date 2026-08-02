@@ -521,3 +521,68 @@ func (service *Service) SelfState(ctx context.Context, technicianID uuid.UUID) (
 	}
 	return state, nil
 }
+
+// ---------------------------------------------------------------------------
+// Self-action (POST /me/availability)
+
+// dispatchLiveStanding reports whether standing forbids dispatch RIGHT NOW — BLOCKED always;
+// SUSPENDED only while suspended_until has not yet passed. This mirrors dispatch.sql's own
+// ListDispatchCandidates exclusion exactly (`standing = 'BLOCKED' OR (standing = 'SUSPENDED'
+// AND suspended_until > now())`), so a technician is never refused here for a suspension that
+// has already run its course — the whole point of a suspension being a bounded duration rather
+// than a block. A missing provider_admin_states row is ACTIVE, never restricted — the same
+// absence-means-ACTIVE rule standingForUpdate applies to a version-0 provider.
+func (service *Service) dispatchLiveStanding(ctx context.Context, technicianID uuid.UUID) (bool, error) {
+	row, err := sqlcgen.New(service.pool).GetProviderStandingVersion(ctx, technicianID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading provider standing: %w", err)
+	}
+	switch Standing(row.Standing) {
+	case StandingBlocked:
+		return true, nil
+	case StandingSuspended:
+		return row.SuspendedUntil.Valid && row.SuspendedUntil.Time.After(time.Now()), nil
+	case StandingActive:
+		return false, nil
+	default:
+		return false, nil
+	}
+}
+
+// SetAvailability is the technician's own online/offline toggle — POST /me/availability's
+// domain call. Before this, the toggle went straight to identity.SetAvailability with no
+// standing check at all: the ONLY refusal lived in the provider app's client
+// (resolveAvailabilityAction), which a modified client or a raw request could simply skip,
+// letting a suspended or blocked technician flip themselves online and sit "online" in the
+// roster while dispatch correctly never sent them anything.
+//
+// Going ONLINE now refuses with ErrNotAvailableForDuty for a BLOCKED or live-SUSPENDED
+// technician — the same rule ListDispatchCandidates already applies at match time, just moved
+// to where the technician tries to switch on, so the server no longer trusts the client to be
+// the only enforcement.
+//
+// Going OFFLINE is never refused, regardless of standing: nothing in this codebase says a
+// technician may not take themselves out of the roster, and Suspend/ForceOffline already have
+// their own explicit, audited way to do that from the ops side. This call only needs to add a
+// NEW refusal; it must not change what already worked.
+//
+// This is a plain read-then-write, not a version-CAS transaction like Suspend/Block: it is the
+// technician acting on their own record, not an operator's audited admin decision. A standing
+// change landing in the narrow window between the read and the write is harmless — the next
+// call (or GET /me/profile) sees it, and dispatch's own exclusion means an online-but-
+// ineligible technician here is never actually assigned a job regardless.
+func (service *Service) SetAvailability(ctx context.Context, technicianID uuid.UUID, online bool) error {
+	if online {
+		restricted, err := service.dispatchLiveStanding(ctx, technicianID)
+		if err != nil {
+			return err
+		}
+		if restricted {
+			return ErrNotAvailableForDuty
+		}
+	}
+	return service.identity.SetAvailabilityIn(ctx, service.pool, technicianID, online)
+}

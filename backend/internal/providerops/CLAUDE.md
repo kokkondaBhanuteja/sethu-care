@@ -27,6 +27,15 @@ reads but also owns the admin-imposed provider state.
   enum only** — never the reason code, never the note. `SuspendReason` includes `fraud_suspected`
   and the note is ops free-text, so echoing either tips off a technician under investigation.
   `on_leave` is absent because nothing writes it. Serves `GET /me/profile`.
+- `SetAvailability(id, online)` — the technician's OWN online/offline toggle, serving
+  `POST /me/availability`. Going online is refused with `ErrNotAvailableForDuty` (422, no
+  reason/note — same rule as `SelfState`) while a BLOCKED or LIVE-SUSPENDED (`suspended_until`
+  still in the future) standing stands, mirroring `dispatch.sql`'s own
+  `ListDispatchCandidates` exclusion exactly. Going offline is never refused. Delegates the
+  actual write to `identity.SetAvailabilityIn` — this package still never writes
+  `technicians` itself. Lives here (not in `httpapi` or `identity`) because `identity` is a
+  core and must not import this consumer, and the standing check is business logic that must
+  not live in the transport layer.
 - Applications: `Applications` (oldest-first keyset queue), `Application` (review with
   SERVER-computed `ApprovalBlockers` + derived `AutoValidation` — only checks with real data:
   EXPIRY, OCR; never BLUR), `Approve` (blockers clear → `identity.ProvisionTechnician` in the
@@ -52,7 +61,7 @@ writes go through their owning services.
   `ErrProviderNotFound`/`ErrApplicationNotFound` (404), `ErrInvalidCursor` (400),
   `StaleVersionError` (409, VERSION_CONFLICT body), `AlreadyDecidedError` (409,
   ALREADY_DECIDED body), `UnresolvedJobsError`/`ApprovalBlockedError`/`ErrDurationRequired`/
-  `ErrNotRestricted`/`ErrNoteTooShort`/`ErrNoDocumentsRequested` (422),
+  `ErrNotRestricted`/`ErrNoteTooShort`/`ErrNoDocumentsRequested`/`ErrNotAvailableForDuty` (422),
   `ErrApplicationDecided` (409).
 - `enums.go` — drift-tested persisted enums: `Standing` (UPPER), `SuspendReason`,
   `ApplicationStatus`, `RejectReason` (lowercase — stored as the FROZEN admin contract spells
@@ -76,3 +85,12 @@ writes go through their owning services.
 - Treating a version-0 provider (no standing row) as missing — absence is ACTIVE at version 0.
 - Claiming data that does not exist: documents/flags on the profile are honestly empty, ETA is
   nil, onTime does not appear. Do not invent them; build their sources first.
+- Treating an EXPIRED suspension (`suspended_until` in the past) as still restricted in
+  `SetAvailability` — `dispatch.sql` itself lets it lapse, so the availability gate must too;
+  only BLOCKED and a still-live SUSPENDED refuse.
+- `Suspend`/`Block` deliberately do NOT force the technician offline (only `ForceOffline`
+  does) — a suspended-but-online row is not misleading in practice, since every derived
+  status the console shows (`roster.go`'s CASE, shared with `profile.go`) checks standing
+  BEFORE `is_online` and dispatch excludes on standing alone. Do not "fix" this by wiring
+  `SetAvailabilityIn(false)` into `imposeStanding` without re-reading this reasoning — it
+  would silently change an existing, audited admin action's behaviour.

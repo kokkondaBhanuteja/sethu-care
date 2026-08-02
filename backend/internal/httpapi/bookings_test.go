@@ -531,6 +531,19 @@ func (env *testEnv) suspendTechnician(t *testing.T, technicianID uuid.UUID, reas
 		technicianID, reasonCode, note)
 }
 
+// blockTechnician writes a BLOCKED standing directly, so the test does not depend on the admin
+// HTTP surface staying shaped as it is today. Mirrors suspendTechnician's shape.
+func (env *testEnv) blockTechnician(t *testing.T, technicianID uuid.UUID, reasonCode, note string) {
+	t.Helper()
+	env.exec(t,
+		`INSERT INTO provider_admin_states (technician_id, standing, reason_code, note, version)
+		 VALUES ($1, 'BLOCKED', $2, $3, 1)
+		 ON CONFLICT (technician_id) DO UPDATE
+		   SET standing = 'BLOCKED', reason_code = $2, note = $3,
+		       suspended_until = NULL, version = provider_admin_states.version + 1`,
+		technicianID, reasonCode, note)
+}
+
 // completedCashBooking seeds a COMPLETED booking with a CASH_CUSTODY entry already recorded for
 // the given technician, so a test can drive /me/cash/deposit without wiring the whole booking
 // lifecycle through its transitions. Mirrors what TestCashDepositAndReconciliation sets up by

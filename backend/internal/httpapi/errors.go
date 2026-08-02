@@ -214,9 +214,11 @@ func classify(err error) (int, string) {
 		errors.Is(err, providerops.ErrDurationRequired),
 		errors.Is(err, providerops.ErrNotRestricted),
 		errors.Is(err, providerops.ErrNoteTooShort),
-		errors.Is(err, providerops.ErrNoDocumentsRequested):
+		errors.Is(err, providerops.ErrNoDocumentsRequested),
+		errors.Is(err, providerops.ErrNotAvailableForDuty):
 		// Well-formed requests the domain refuses — the console renders each as its
-		// designed validation state.
+		// designed validation state. ErrNotAvailableForDuty is POST /me/availability's own:
+		// a BLOCKED or live-SUSPENDED technician tried to go online.
 		return http.StatusUnprocessableEntity, err.Error()
 
 	case errors.Is(err, adminaccount.ErrAccountNotFound),

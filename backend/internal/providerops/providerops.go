@@ -67,6 +67,13 @@ var (
 	// ErrApplicationDecided — a non-decision mutation (request documents) on an application
 	// that has already been decided. A 409.
 	ErrApplicationDecided = errors.New("providerops: application is already decided")
+	// ErrNotAvailableForDuty — a technician tried to go ONLINE (POST /me/availability) while
+	// BLOCKED, or while a SUSPENDED standing's suspended_until has not yet passed. A 422: the
+	// request is well-formed, the technician's own standing simply refuses it right now — the
+	// same shape as ErrNotRestricted/UnresolvedJobsError, just on the other side of the same
+	// admin state. Deliberately carries no standing or reason: see TechnicianSelfState — a
+	// technician under investigation must not be tipped off by the very error that names it.
+	ErrNotAvailableForDuty = errors.New("providerops: standing does not allow going online")
 )
 
 // StaleVersionError is the optimistic-concurrency failure: the submitted version is not the

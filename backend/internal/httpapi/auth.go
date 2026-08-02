@@ -11,6 +11,7 @@ import (
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/sms"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
 )
@@ -24,14 +25,15 @@ var e164ish = regexp.MustCompile(`^\+[1-9][0-9]{7,14}$`)
 // production, or every login code is handed straight to the caller.
 type AuthHandler struct {
 	identity  *identity.Service
+	providers *providerops.Service
 	signer    *auth.Signer
 	otpSender sms.Sender
 	log       *slog.Logger
 	devEcho   bool
 }
 
-func NewAuthHandler(identityService *identity.Service, signer *auth.Signer, otpSender sms.Sender, log *slog.Logger, devEcho bool) *AuthHandler {
-	return &AuthHandler{identity: identityService, signer: signer, otpSender: otpSender, log: log, devEcho: devEcho}
+func NewAuthHandler(identityService *identity.Service, providerService *providerops.Service, signer *auth.Signer, otpSender sms.Sender, log *slog.Logger, devEcho bool) *AuthHandler {
+	return &AuthHandler{identity: identityService, providers: providerService, signer: signer, otpSender: otpSender, log: log, devEcho: devEcho}
 }
 
 func (handler *AuthHandler) RegisterHuma(api huma.API) {
@@ -80,12 +82,21 @@ type setAvailabilityOutput struct {
 
 // setAvailability flips the caller technician's online status — the provider app's online/offline
 // switch. The technician is the authenticated caller, so one cannot change another's availability.
+//
+// Routed through providerops rather than straight to identity: identity is a CORE and must not
+// import providerops (a consumer — importing it back would also be a literal Go import cycle,
+// since providerops already imports identity), so the standing check that refuses a BLOCKED or
+// live-SUSPENDED technician cannot live inside identity.SetAvailability. providerops already owns
+// standing (provider_admin_states) AND already calls identity.SetAvailabilityIn on this package's
+// behalf (see ForceOffline) — extending that with the technician's own toggle keeps the standing
+// rule where the domain owns it, per this package's own CLAUDE.md ("no business logic outside
+// classify" for the transport layer), rather than duplicating it here in the handler.
 func (handler *AuthHandler) setAvailability(ctx context.Context, input *setAvailabilityInput) (*setAvailabilityOutput, error) {
 	caller, ok := userFromContext(ctx)
 	if !ok {
 		return nil, toHumaError(handler.log, &badRequestError{msg: "authentication required"})
 	}
-	if err := handler.identity.SetAvailability(ctx, caller.ID, input.Body.Online); err != nil {
+	if err := handler.providers.SetAvailability(ctx, caller.ID, input.Body.Online); err != nil {
 		return nil, toHumaError(handler.log, err)
 	}
 	out := &setAvailabilityOutput{}

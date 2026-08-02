@@ -75,7 +75,7 @@ type Dependencies struct {
 // each operation's input/output TYPES to build the schema and never invokes a handler, so the
 // services are not needed to produce the spec.
 func RegisterAll(api huma.API, deps Dependencies) {
-	NewAuthHandler(deps.Identity, deps.Signer, deps.OTPSender, deps.Logger, deps.DevEchoOTP).RegisterHuma(api)
+	NewAuthHandler(deps.Identity, deps.Providers, deps.Signer, deps.OTPSender, deps.Logger, deps.DevEchoOTP).RegisterHuma(api)
 	NewCatalogHandler(deps.Catalog, deps.Logger).RegisterHuma(api)
 	NewProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
 	NewAdminProductHandler(deps.Catalog, deps.Cloudinary, deps.Logger).RegisterHuma(api)
