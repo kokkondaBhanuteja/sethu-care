@@ -54,7 +54,16 @@ export const webColor = {
 /** Status + severity tones. Success/warning/danger also carry the reference's due-date countdown
  *  semantics: paid=success, due-soon=warning, overdue/critical=danger. */
 export const webTone = {
-  success: { bg: "#e7f6ee", fg: "#0e8a4a", border: "#c4ebd4" },
+  // `success` used to carry its OWN, independently hand-picked green (#0e8a4a, hue 149°) instead of
+  // reusing `brand.tertiary` (primitives.ts's designated success/RN-status green, hue 142°) — the
+  // 2026-08-02 CVD accessibility review found the two had drifted apart, and #0e8a4a happened to be
+  // the worse of the two: only 26° of hue from the new teal `primary` (175°) on the exact screen
+  // (the ops queue) an operator scans all day, and only 4.42:1 white-text contrast (already FAILING
+  // the 4.5:1 AA floor). Sourcing from `brand.tertiary` fixes both at once — see primitives.ts's
+  // `tertiary` comment for the full hue-separation/contrast-under-CVD-simulation record. Do not
+  // reintroduce a second, independent green literal here; if web ever needs a success shade
+  // primitives.ts doesn't have, add it there.
+  success: { bg: brand.tertiaryContainer, fg: brand.tertiary, border: brand.tertiaryFixed },
   warning: { bg: "#fdf4e3", fg: "#b76a00", border: "#f4dfb3" },
   danger: { bg: "#fdecea", fg: "#c4291c", border: "#f6cbc5" },
   // fg sources from the primitives' dedicated `info` status colour (the retired brand blue, kept on
@@ -70,7 +79,10 @@ export const webTone = {
   brand: { bg: brand.secondaryContainer, fg: brand.primary, border: brand.secondaryFixed },
   // Feature-card tints (the Get Started cards): softer than status tones, decorative.
   tintAmber: { bg: "#fdf6e5", fg: "#b76a00", border: "#f7e8c3" },
-  tintGreen: { bg: "#e6f8ef", fg: "#0e8a4a", border: "#c9efdb" },
+  // Was its own near-duplicate of the old `success` literal (same drift risk as above) — now the
+  // identical `brand.tertiary` triple, so there is exactly one green in the system, not two that can
+  // silently disagree.
+  tintGreen: { bg: brand.tertiaryContainer, fg: brand.tertiary, border: brand.tertiaryFixed },
   tintPurple: { bg: "#f1edfd", fg: "#6d28d9", border: "#e0d7f8" },
   // Decorative only (not a brand or status colour) — fg reuses brand.info rather than duplicating
   // the same literal a second time.

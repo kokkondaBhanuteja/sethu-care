@@ -48,6 +48,25 @@ export const color = {
   onSecondaryFixed: "#042f2e",
   onSecondaryFixedVariant: "#115e59",
 
+  // `tertiary` is the ONE canonical "success" green, shared by every consumer: semantic.ts's
+  // `statusSuccess` (RN) and web.ts's `webTone.success`/`webTone.tintGreen` (2026-08-02 fix — both
+  // used to hardcode an independently-chosen #0e8a4a instead of reusing this value, and that
+  // duplicate had drifted to a worse spot: hue 149°, only 26° from the teal `primary` at 175° — the
+  // blue-green/green axis that is hardest to tell apart under red-green colour-vision deficiency —
+  // on the admin ops queue, the one screen an operator scans all day. Do not add a second green
+  // literal anywhere else; every "success" consumer must resolve to THIS value.
+  //
+  // Verified, not eyeballed (Machado/Oliveira/Fernandes 2009 100%-severity dichromacy matrices,
+  // applied in linearised sRGB — see the 2026-08-02 review's search over hue x saturation at fixed
+  // 4.5:1-contrast lightness): #15803d sits at hue 142.4°, 32.9° from primary teal (up from 26°) —
+  // and a full grid search confirmed this is close to the joint optimum for "far from teal AND far
+  // from the warning amber (35°)"; pushing the hue further toward pure green closes the gap to
+  // warning just as fast as it opens the gap to teal. Under the CVD simulation, tertiary-vs-primary
+  // separates by 57.5 (protanopia) / 58.5 (deuteranopia) in simulated RGB distance, and
+  // tertiary-vs-warning by 55.4 / 70.1 — both at or above the 56.3 / 41.0 separation of
+  // warning-vs-danger, a pair nobody has ever flagged as confusable. White-on-tertiary also clears
+  // WCAG AA cleanly at 5.02:1 (the retired #0e8a4a only reached 4.42:1 — it was already failing the
+  // 4.5:1 text floor before this fix).
   tertiary: "#15803d",
   onTertiary: "#ffffff",
   tertiaryContainer: "#dcfce7",

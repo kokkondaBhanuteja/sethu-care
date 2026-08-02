@@ -25,9 +25,9 @@
   --color-ring: #0d9488;
 
   /* Tones — tinted bg / saturated fg / border, per status + feature tint */
-  --color-success-bg: #e7f6ee;
-  --color-success-fg: #0e8a4a;
-  --color-success-border: #c4ebd4;
+  --color-success-bg: #dcfce7;
+  --color-success-fg: #15803d;
+  --color-success-border: #bbf7d0;
   --color-warning-bg: #fdf4e3;
   --color-warning-fg: #b76a00;
   --color-warning-border: #f4dfb3;
@@ -46,9 +46,9 @@
   --color-tint-amber-bg: #fdf6e5;
   --color-tint-amber-fg: #b76a00;
   --color-tint-amber-border: #f7e8c3;
-  --color-tint-green-bg: #e6f8ef;
-  --color-tint-green-fg: #0e8a4a;
-  --color-tint-green-border: #c9efdb;
+  --color-tint-green-bg: #dcfce7;
+  --color-tint-green-fg: #15803d;
+  --color-tint-green-border: #bbf7d0;
   --color-tint-purple-bg: #f1edfd;
   --color-tint-purple-fg: #6d28d9;
   --color-tint-purple-border: #e0d7f8;

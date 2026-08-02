@@ -57,14 +57,19 @@
   --color-tint-selected: var(--color-brand-bg);
 
   /* -- Status ------------------------------------------------------------- */
-  --color-success: #0e8a4a;
+  /* Was its own raw literal (#0e8a4a) — independently drifted from the generated success green and,
+     per the 2026-08-02 CVD review, only 26° of hue from --color-brand's teal on this exact screen.
+     Now aliases the GENERATED --color-success-fg (packages/tokens' primitives.ts `tertiary`, 142°
+     hue, 33° from teal) so this console can never re-diverge from the single source. See
+     packages/tokens/CLAUDE.md and primitives.ts's `tertiary` comment for the full record. */
+  --color-success: var(--color-success-fg);
   --color-warning: #b76a00;
   --color-danger: #c4291c;
   --color-info: var(--color-info-fg); /* stays blue on purpose — see primitives.ts's `info` token */
   --color-neutral: #5a646e;
 
   /* -- Status backgrounds ------------------------------------------------- */
-  --color-bg-success: #e9f6ef;
+  --color-bg-success: var(--color-success-bg); /* same generated source as --color-success above */
   --color-bg-warning: #fdf3e3;
   --color-bg-danger: #fdecea;
   --color-bg-info: var(
