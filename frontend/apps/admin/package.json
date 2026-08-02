@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "storybook": "storybook dev -p 6009",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",
@@ -41,6 +43,7 @@
     "@capacitor/cli": "^7.4.4",
     "@capacitor/ios": "^7.4.4",
     "@playwright/test": "^1.61.1",
+    "@storybook/react-vite": "^10.2.14",
     "@tailwindcss/vite": "^4.1.0",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
@@ -50,6 +53,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "@vitest/coverage-v8": "^4.1.10",
     "jsdom": "^29.1.1",
+    "storybook": "^10.2.14",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.0",

@@ -65,6 +65,53 @@ made narrow enough to review the mobile frame, and Windows enforces a minimum wi
 Each feature's `CLAUDE.md` lists the mock trigger (a booking id, an email, a query param) that
 reaches every designed state.
 
+## Storybook (added 2026-08-02) — this console's design review surface, finally
+
+`apps/customer` and `apps/provider` had `.storybook/` from the start; this console did not, which
+meant every recently-built screen (the subscription grant/revoke dialogs, the product catalogue
+screens, stock) had typechecked, linted and built but had never been LOOKED AT. `pnpm --filter admin
+build-storybook` is now one of the gates.
+
+`main.ts` and `preview.css` mirror the consumer apps exactly (same two traps recorded in
+`apps/customer/CLAUDE.md`, repeated here rather than re-learned): `main.ts` repeats `define:
+{ __APP_VERSION__ }` from `vite.config.ts` — Storybook builds with its own Vite config, so without
+it every story that transitively imports `lib/env.ts` (most of them, since `APP_BUILD` is read at
+boot) dies at runtime on an undefined variable, reading as a broken story rather than a missing
+build flag. `.storybook` is in `tsconfig.json`'s `include` for the same reason as the other two
+apps: otherwise typecheck reports green while the catalog is broken.
+
+`preview.tsx` deliberately differs from the consumer apps in two places — copying their decorators
+wholesale would silently reopen decisions this console made on purpose:
+
+1. **No locale toolbar.** The console is English-only BY SPEC (§4.7) — unlike `apps/customer`/
+   `apps/provider`, which ship hi/te and need the toolbar so those locales actually get reviewed.
+   Every string still goes through `@sethu/i18n` (`initI18n("en")` only), so the key sets stay
+   complete against the day this changes, but there is no second language here to switch to.
+2. **No fixed device frame.** The consumer apps' 390×844 phone frame exists because each is one
+   responsive surface reviewed at one physical size. This console has the opposite, RECORDED rule
+   (rule 1 above): `MobileShell`/`DesktopShell` are separate components, never one squeezed, and the
+   surfaces storied first (see below) are Modal-centred or desktop-only by product rule. Forcing
+   every story into a phone box would misrepresent them. A future two-shell story sets its own
+   Storybook viewport per story instead.
+
+Decorators kept: a fresh `QueryClient` per story (a shared one leaks cache/retry state between
+stories) and `MemoryRouter` (several screens call `useNavigate`).
+
+**What is storied so far** — the highest-value previously-unverified surfaces: the quiet
+subscription's `GrantSubscriptionDialog`/`RevokeSubscriptionDialog` (`features/customers/`), and the
+appliance-store catalogue's `ProductForm`/`ProductStock`/`ProductImages` plus `ProductsListDesktop`
+(`features/products/`) — the exact set the task that added this Storybook flagged as unverified.
+`ProductsListDesktop` is storied against its REAL `useProducts` hook rather than with faked props:
+`env.useMocks` defaults `true` with no `VITE_USE_MOCKS` set (`lib/env.ts`), which is exactly
+Storybook's environment, so the story exercises the genuine query → `products.mock.ts` →
+`QueryBoundary` path, not a mock wearing a different hat. **Deliberately left unstoried**:
+`ProductsList.mobile.tsx` (products is desktop-only by product rule — see `features/products/
+CLAUDE.md` — so the mobile shell never actually renders in production) and `ProductDetailScreen.tsx`
+(a thin composition of the three already-storied pieces above, storying it would mean re-mocking the
+same hook plumbing for no new visual information). Every other screen in the console — dashboard,
+bookings, providers, alerts, the live map, audit, settings — remains unstoried; this pass covered the
+two features nobody had ever visually reviewed, not the whole app.
+
 ## Backend
 
 Almost the whole console runs on real endpoints: dashboard, bookings, the rescue actions, alerts,

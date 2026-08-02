@@ -1,0 +1,5 @@
+/* Storybook loads the app's real stylesheet, so a story is reviewed against the same tokens
+   (including the Ops Mode @theme exception — dense px grid, 14px body, 56px rows) the console
+   actually ships. Importing a trimmed copy instead is how a catalog drifts from the product it
+   documents. */
+@import "../src/index.css";
