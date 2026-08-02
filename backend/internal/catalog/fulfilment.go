@@ -100,6 +100,18 @@ type applianceSoldEvent struct {
 // stock exists right now", not a race to recover from — ErrOutOfStock, and the whole transaction
 // (every line, not just the short one) rolls back, so a partially-claimed order can never exist.
 //
+// KNOWN, ACCEPTED CONSERVATIVE LIMITATION (C3 review minor): SKIP LOCKED skips a row locked by
+// ANOTHER open transaction — including one that will go on to ROLL BACK (e.g. a different order
+// for the same model that fails a LATER line and unwinds everything, including units this
+// transaction had already provisionally locked). While that other transaction is still open, its
+// locked rows are invisible to this one, so this claim can see fewer than truly-available units
+// and take a SPURIOUS ErrOutOfStock — an unnecessary internal/ledger.RecordOutOfStockRefund for
+// an order that could have been fulfilled a moment later. This is deliberately left as-is: the
+// failure direction is conservative (a customer is refunded and can re-buy; nothing is ever
+// double-sold), the window is only as wide as one transaction's lifetime, and closing it would
+// mean holding order-level locks across every line's claim attempt — real added contention for a
+// rare, self-correcting edge case, not a customer-visible correctness bug.
+//
 // IDEMPOTENCY. order.paid delivery is at-least-once (see internal/outbox's own contract), so a
 // redelivered event must not claim a second unit. ClaimUnits' claim is all-or-nothing across the
 // WHOLE order in one transaction, so "this order already has ANY order_item_units row" implies
@@ -114,6 +126,20 @@ func (catalog *Catalog) ClaimUnits(ctx context.Context, in ClaimInput) (ClaimRes
 	var result ClaimResult
 	err := storage.InTx(ctx, catalog.pool, func(tx pgx.Tx) error {
 		queries := sqlcgen.New(tx)
+
+		// SERIALISES THIS ORDER'S CLAIM (C3 review IMPORTANT 1). ListClaimedUnitsForOrder below is
+		// check-then-act; on its own it stops a SEQUENTIAL redelivery (one worker, one row at a
+		// time) but not two GENUINELY CONCURRENT claims for the SAME order — a real state, not a
+		// hypothetical: internal/ledger.CaptureUPIPayment's own doc describes a concurrent capture
+		// race that can leave TWO order.paid outbox rows for one order, and two outbox WORKER
+		// INSTANCES (the scaling property internal/outbox's package doc describes) could each pick
+		// up one of those rows and call ClaimUnits at the same instant. FOR UPDATE here blocks the
+		// second call until the first's transaction resolves, so by the time it proceeds,
+		// ListClaimedUnitsForOrder is guaranteed to see whatever the first call committed.
+		// TestClaimUnitsIsSafeUnderConcurrentClaimsForTheSameOrder exercises this directly.
+		if err := queries.LockOrderForClaim(ctx, in.OrderID); err != nil {
+			return fmt.Errorf("locking order for claim: %w", err)
+		}
 
 		existing, err := queries.ListClaimedUnitsForOrder(ctx, in.OrderID)
 		if err != nil {

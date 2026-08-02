@@ -25,6 +25,13 @@
 -- lock held across that call would deadlock against it. Concurrency is handled instead by pinning
 -- the version we read into the transition's compare-and-swap: a worker that loses the race gets a
 -- ConflictError and moves on.
+--
+-- C3 review minor: joined against booking_items via a LATERAL...LIMIT 1, not a plain JOIN. The
+-- current invariant is one booking_items row per booking (00006's P0/P1 seam — "P3 splits
+-- purchase from visit... this composes with it"), so a plain JOIN cannot duplicate rows TODAY —
+-- but a plain JOIN would silently start doing so the day that invariant loosens, fanning one
+-- booking into several rows here and offering it to more candidates than intended. LATERAL...
+-- LIMIT 1 costs nothing while the invariant holds and stays correct if it stops holding.
 SELECT
   b.id,
   b.version,
@@ -34,8 +41,10 @@ SELECT
     b.created_at
   )::timestamptz AS searching_since
 FROM bookings b
-JOIN booking_items bi ON bi.booking_id = b.id
-JOIN services s       ON s.id = bi.service_id
+JOIN LATERAL (
+  SELECT service_id FROM booking_items WHERE booking_id = b.id LIMIT 1
+) bi ON true
+JOIN services s ON s.id = bi.service_id
 WHERE b.state = 'SEARCHING'
   AND s.assignment_mode = 'AUTO'
 ORDER BY searching_since

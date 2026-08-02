@@ -286,14 +286,22 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 		}
 		deliveryAddressID, found := defaultAddressID(addresses)
 		if !found {
-			deps.Logger.Error("appliance store: cannot auto-create delivery booking — customer has no saved address; ops must create it by hand",
+			// C3 review minor: every failure branch below logs at ERROR with its own message, but
+			// they used to be indistinguishable in shape (log + swallow); "reason" is a short,
+			// stable, machine-filterable code precisely so ops tooling (or a human grepping logs)
+			// can tell "no address on file" apart from "no installation variant configured" apart
+			// from a genuine Create/Confirm failure, rather than lumping all four appliance-store
+			// fulfilment failures into one undifferentiated bucket.
+			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
+				"reason", "no_saved_address",
 				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "customer_id", payload.CustomerID)
 			return nil
 		}
 
 		variant, err := deps.Catalog.GetActiveVariantForServiceSlug(ctx, applianceInstallationServiceSlug)
 		if err != nil {
-			deps.Logger.Error("appliance store: cannot auto-create delivery booking — no active installation variant; ops must create it by hand",
+			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
+				"reason", "no_installation_variant",
 				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "err", err)
 			return nil
 		}
@@ -303,8 +311,19 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 			CustomerID: payload.CustomerID, AddressID: deliveryAddressID,
 			VariantID: variant.ID, Quantity: 1, ProductUnitID: &productUnitID,
 		})
+		if errors.Is(err, booking.ErrProductUnitAlreadyBooked) {
+			// C3 review IMPORTANT 3: the structural backstop (bookings_product_unit_id_unique_idx)
+			// caught what ExistsForProductUnit's own check-then-act couldn't — a genuinely
+			// concurrent redelivery that created the booking between our check and this insert.
+			// That is success from THIS event's point of view (a booking for this serial exists),
+			// not a failure, so it is logged at INFO, not ERROR, and is not "ops must act" at all.
+			deps.Logger.Info("appliance store: delivery booking already exists for this unit (concurrent redelivery) — nothing to do",
+				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID)
+			return nil
+		}
 		if err != nil {
 			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
+				"reason", "create_failed",
 				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "err", err)
 			return nil
 		}
@@ -316,6 +335,7 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 			Actor: nil, ActorRole: identity.RoleAdmin,
 		}); err != nil {
 			deps.Logger.Error("appliance store: delivery booking created but could not be confirmed; ops must confirm it by hand",
+				"reason", "confirm_failed",
 				"booking_id", created.BookingID, "order_id", payload.OrderID, "err", err)
 			return nil
 		}

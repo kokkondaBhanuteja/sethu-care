@@ -46,6 +46,16 @@ var (
 	ErrAreaNotServiceable = errors.New("booking: we do not serve this area yet")
 )
 
+// ErrProductUnitAlreadyBooked is slice C3's structural backstop (C3 review IMPORTANT 3):
+// bookings_product_unit_id_unique_idx (00035_bookings_product_unit_unique.sql) refuses a second
+// booking for the same product_unit_id. internal/app's appliance.sold consumer already checks
+// ExistsForProductUnit first — a check-then-act guard, like every other idempotency check this
+// slice ships — so this error is the database catching the race that guard cannot: two
+// redeliveries of the same appliance.sold event, processed genuinely concurrently, could both
+// pass ExistsForProductUnit before either commits. The consumer treats this identically to
+// ExistsForProductUnit finding one already: log and move on, not a retry.
+var ErrProductUnitAlreadyBooked = errors.New("booking: this product unit already has a delivery booking")
+
 // ConflictError means someone moved this booking between our read and our write — the
 // optimistic-lock CAS matched zero rows. The HTTP layer turns this into a 409.
 //
@@ -363,6 +373,13 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 			ListTotalPaise:   listTotal,
 			DurationMinutes:  variant.EstimatedMinutes,
 		})
+		if storage.IsSQLState(err, storage.SQLStateUniqueViolation) && in.ProductUnitID != nil {
+			// bookings_product_unit_id_unique_idx (00035) — see ErrProductUnitAlreadyBooked's own
+			// doc. Guarded on ProductUnitID != nil so an unrelated unique-violation (there is none
+			// else on this insert today, but a future one should not silently misreport as this)
+			// cannot be misattributed.
+			return ErrProductUnitAlreadyBooked
+		}
 		if err != nil {
 			return fmt.Errorf("creating booking: %w", err)
 		}

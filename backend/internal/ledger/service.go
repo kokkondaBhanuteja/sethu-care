@@ -581,8 +581,14 @@ func (service *Service) CaptureUPIPayment(ctx context.Context, reference string,
 		// SERVICE order? No: a service order's payment always carries a booking (payments.
 		// booking_id NOT NULL for those rows, 00032's partial-unique-index doc), so this branch is
 		// reached only for a product order. A genuinely concurrent capture race (the savepoint
-		// branch above) can reach here twice for the same order; internal/app's consumer is
-		// idempotent against that by design (ClaimUnits' AlreadyClaimed check).
+		// branch above) CAN reach here twice for the same order, and DOES write two order.paid rows
+		// — this function does not (and cannot, without serialising every capture on the order)
+		// prevent that. What stops it double-claiming is downstream, not here: two order.paid
+		// deliveries for the same order — even processed by two separate outbox worker instances,
+		// genuinely concurrently — are made safe by catalog.ClaimUnits' own
+		// `SELECT ... FOR UPDATE` on the order row (C3 review IMPORTANT 1; see that function's own
+		// doc), not by ClaimUnits' AlreadyClaimed check alone, which is check-then-act and cannot
+		// close this race by itself.
 		if payment.BookingID == nil {
 			orderPaidPayload, err := json.Marshal(orderPaidEvent{OrderID: payment.OrderID, CustomerID: customerID})
 			if err != nil {
@@ -624,6 +630,16 @@ type orderPaidEvent struct {
 //
 // Idempotent: CreditExistsForOrder is the same guard IssueFailureCredit uses, reused verbatim —
 // a redelivered order.paid event that hits ErrOutOfStock twice records the credit once.
+//
+// C3 review minor, recorded rather than fixed: that guard runs BEFORE the transaction opens
+// below, so it is check-then-act, the same shape IssueFailureCredit already accepted (there is no
+// unique index on ledger_entries for CREDIT_ISSUED the way ledger_entries_one_revenue_per_order_idx
+// backs REVENUE). Two GENUINELY CONCURRENT calls for the same order — e.g. two order.paid
+// redeliveries both hitting ErrOutOfStock at once, the exact scenario catalog.ClaimUnits' own
+// LockOrderForClaim now closes for the CLAIM — could in principle both pass this check and both
+// insert a credit. Not fixed here because it would need the same order-row lock ClaimUnits takes,
+// which this function does not currently share a transaction with; left as an accepted,
+// pre-existing risk this slice inherits rather than introduces.
 func (service *Service) RecordOutOfStockRefund(ctx context.Context, orderID, customerID uuid.UUID, amount money.Money) error {
 	if amount.IsZero() {
 		return nil

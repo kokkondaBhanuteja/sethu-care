@@ -174,6 +174,164 @@ func TestClaimUnitsIsSafeUnderConcurrentClaims(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// 1B. C3 REVIEW IMPORTANT 1. ListClaimedUnitsForOrder (the idempotency guard) is check-then-act —
+// on its own it only stops a SEQUENTIAL redelivery, not two GENUINELY CONCURRENT claims for the
+// SAME order. That is a real state, not a hypothetical: internal/ledger.CaptureUPIPayment can
+// leave TWO order.paid outbox rows for one order under a concurrent capture race (see that
+// function's own doc), and two outbox WORKER INSTANCES could each pick one up and call ClaimUnits
+// at the same instant. FAILS against the code as it stood before LockOrderForClaim: both calls can
+// pass the empty-result check before either commits, and BOTH claim a unit — this test would then
+// see 2 sold units (or a unique-violation on order_item_units' own UNIQUE(product_unit_id), from
+// two different transactions racing to claim from the SAME pool of unsold rows) instead of the
+// single, cleanly-split fresh/replay outcome asserted below.
+// ---------------------------------------------------------------------------
+// A plain `sync.WaitGroup` starting gate (the shape TestClaimUnitsIsSafeUnderConcurrentClaims
+// uses above) does not reliably land two goroutines inside THIS race's window: the vulnerable
+// span — LockOrderForClaim through ListClaimedUnitsForOrder's read — is short, and with only two
+// participants (rather than ten genuinely competing for five physical rows), manual verification
+// runs with the fix's call site commented out still passed 5/5. That is exactly the "asserting
+// the right outcome for the wrong reason" failure mode a review of this slice named. Instead,
+// this test forces the race with an explicit barrier: it takes the SAME order-row lock ClaimUnits
+// itself takes, in a THIRD transaction, BEFORE launching either goroutine — both are then
+// GUARANTEED to be queued behind it (a `SELECT ... FOR UPDATE` after a bare `Begin` has no other
+// work to do first) by the time the barrier releases, so releasing it exercises the exact
+// contested instant every time, deterministically, rather than depending on scheduling luck.
+func TestClaimUnitsIsSafeUnderConcurrentClaimsForTheSameOrder(t *testing.T) {
+	catalogSvc, pool := newCatalog(t)
+	ctx := context.Background()
+	productModelID := seedClaimableModel(t, catalogSvc, pool, 3, 12)
+	orderID, customerID := seedOrderForModel(t, pool, productModelID, 1)
+
+	in := catalog.ClaimInput{
+		OrderID: orderID, CustomerID: customerID,
+		Lines: []catalog.ClaimLine{{ProductModelID: productModelID, Quantity: 1}},
+	}
+
+	barrier, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin barrier tx: %v", err)
+	}
+	if _, err := barrier.Exec(ctx, "SELECT id FROM orders WHERE id=$1 FOR UPDATE", orderID); err != nil {
+		t.Fatalf("barrier lock: %v", err)
+	}
+
+	const concurrentClaims = 2
+	results := make([]catalog.ClaimResult, concurrentClaims)
+	claimErrors := make([]error, concurrentClaims)
+	var claims sync.WaitGroup
+	for index := range results {
+		claims.Add(1)
+		go func(index int) {
+			defer claims.Done()
+			results[index], claimErrors[index] = catalogSvc.ClaimUnits(ctx, in)
+		}(index)
+	}
+
+	// Both goroutines have started (`go func` has returned control here) but their ClaimUnits
+	// calls cannot possibly progress past LockOrderForClaim while the barrier holds the row — a
+	// short, generous sleep is only to let both actually REACH that line before the barrier
+	// releases, not to synchronise the race itself (the row lock does that).
+	time.Sleep(200 * time.Millisecond)
+	if err := barrier.Commit(ctx); err != nil {
+		t.Fatalf("releasing barrier: %v", err)
+	}
+	claims.Wait()
+
+	for index, err := range claimErrors {
+		if err != nil {
+			t.Fatalf("concurrent claim %d for the same order returned an unexpected error: %v", index, err)
+		}
+	}
+
+	var fresh, replay int
+	claimedUnitIDs := make(map[uuid.UUID]bool)
+	for index, result := range results {
+		if result.AlreadyClaimed {
+			replay++
+		} else {
+			fresh++
+		}
+		if len(result.Units) != 1 {
+			t.Fatalf("claim %d units = %d, want exactly 1: %+v", index, len(result.Units), result)
+		}
+		claimedUnitIDs[result.Units[0].ProductUnitID] = true
+	}
+	if fresh != 1 || replay != 1 {
+		t.Errorf("fresh/already-claimed split across %d concurrent calls = %d/%d, want exactly 1/1 — exactly one call may actually claim; the other must see it already done", concurrentClaims, fresh, replay)
+	}
+	if len(claimedUnitIDs) != 1 {
+		t.Errorf("distinct claimed unit ids across both calls = %d, want exactly 1 — both calls must agree on the SAME serial", len(claimedUnitIDs))
+	}
+	if got := countSoldUnits(t, pool, productModelID); got != 1 {
+		t.Errorf("sold units after two concurrent claims for the SAME order = %d, want exactly 1", got)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 1C. THE PRIMITIVE ITSELF, PROVEN WITH NO CONCURRENCY-TIMING DEPENDENCE AT ALL: two explicit
+// transactions, ordered entirely by BEGIN/COMMIT, not by goroutine scheduling. Transaction 1 takes
+// the order-row lock; transaction 2 (a separate connection, in a goroutine) attempts the SAME lock
+// and is asserted to still be blocked after a fixed deadline; only once transaction 1 commits does
+// transaction 2 unblock. This is the exact SQL statement LockOrderForClaim issues
+// (db/queries/orders.sql) — if that statement's semantics ever regress (e.g. a future edit swaps
+// `FOR UPDATE` for a plain `SELECT`, or targets the wrong row), this fails immediately and
+// deterministically, independent of any Go-level race window.
+// ---------------------------------------------------------------------------
+func TestLockOrderForClaimSerialisesConcurrentTransactions(t *testing.T) {
+	_, pool := newCatalog(t)
+	ctx := context.Background()
+
+	customerID := uuid.New()
+	execClaim(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'C', 'CUSTOMER')", customerID, "+9190"+customerID.String()[:8])
+	orderID := uuid.New()
+	execClaim(t, pool, "INSERT INTO orders (id, customer_id, total_paise, kind, status) VALUES ($1, $2, 0, 'PRODUCT', 'PAID')", orderID, customerID)
+
+	tx1, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin tx1: %v", err)
+	}
+	if _, err := tx1.Exec(ctx, "SELECT id FROM orders WHERE id=$1 FOR UPDATE", orderID); err != nil {
+		t.Fatalf("tx1 lock: %v", err)
+	}
+
+	tx2Done := make(chan error, 1)
+	go func() {
+		tx2, err := pool.Begin(ctx)
+		if err != nil {
+			tx2Done <- err
+			return
+		}
+		defer func() {
+			if rollbackErr := tx2.Rollback(ctx); rollbackErr != nil {
+				t.Logf("rolling back tx2: %v", rollbackErr)
+			}
+		}()
+		_, err = tx2.Exec(ctx, "SELECT id FROM orders WHERE id=$1 FOR UPDATE", orderID)
+		tx2Done <- err
+	}()
+
+	select {
+	case err := <-tx2Done:
+		t.Fatalf("tx2 acquired the order-row lock (err=%v) while tx1 still holds it — LockOrderForClaim does not serialise concurrent claims", err)
+	case <-time.After(300 * time.Millisecond):
+		// Expected: tx2 is still blocked, waiting on tx1's lock.
+	}
+
+	if err := tx1.Commit(ctx); err != nil {
+		t.Fatalf("commit tx1: %v", err)
+	}
+
+	select {
+	case err := <-tx2Done:
+		if err != nil {
+			t.Fatalf("tx2 failed to acquire the lock after tx1 released it: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("tx2 never acquired the lock after tx1 committed")
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 2. Stock ran out: the claim fails loudly (ErrOutOfStock) and, critically, ALL-OR-NOTHING —
 // even the line with plenty of stock is rolled back. FAILS against a per-line claim that commits
 // each line as it succeeds: that would leave the customer owning HALF their order (a real unit

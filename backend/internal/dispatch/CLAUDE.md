@@ -78,6 +78,19 @@ removed. A `MANUAL` booking still enters `SEARCHING` via the normal `CONFIRM` �
 console's assignment queue, until a human calls `ops.Assign` (`{StateSearching, ActionAssign}` is
 legal from either direction; only WHO drives it differs).
 
+**Side effect, judged and recorded (C3 review minor): a `MANUAL` booking no longer times out via
+`Tick`'s `failOne` either**, because `ListSearchingBookingsForDispatch` no longer returns it to
+the worker AT ALL — the same query change that stopped the wrong auto-ASSIGN also stops the
+auto-FAIL-with-goodwill-credit that used to (incorrectly) apply to it. Judged ACCEPTABLE, not a
+regression to fix: that auto-fail was never a CORRECT behaviour for `MANUAL` work in the first
+place — it is an automated decision (give up, refund) applied to logistics-heavy work the design
+explicitly keeps human-driven (ROADMAP §4.5). `ops.sql`'s `ListAssignmentQueue` still surfaces
+every `SEARCHING`/`ESCALATED` booking regardless of `assignment_mode`, ordered oldest-first, so a
+forgotten `MANUAL` booking does not vanish — it rises to the top of the human queue the longer it
+waits. Building a NEW automated timeout specifically for `MANUAL` bookings would reintroduce the
+exact automation this design keeps out of this domain, trading one wrong kind of automatic
+decision for another.
+
 ## Eligibility is the strict list, deliberately
 `ListDispatchCandidates` reuses `ListCandidateTechnicians`' eligibility (same city, online, not on
 leave, inside shift, under the concurrent-job cap, not admin-restricted, holds every required

@@ -3,10 +3,15 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -125,6 +130,33 @@ func (env *fulfilmentEnv) postWebhook(t *testing.T, reference, providerRef, gate
 		}
 	}()
 	return resp.StatusCode
+}
+
+// postWebhookConcurrent is postWebhook's goroutine-safe twin: it returns its error instead of
+// calling t.Fatalf, because *testing.T.FailNow (which Fatalf calls) is documented to only stop
+// the goroutine RUNNING the test function itself — calling it from a spawned goroutine does not
+// fail the test correctly. TestWebhookConcurrentDeliveriesDoNotDoubleClaimAppliance collects these
+// on the main test goroutine instead.
+func (env *fulfilmentEnv) postWebhookConcurrent(reference, providerRef, gatewayEventID string) (int, error) {
+	body := webhookPayload(reference, providerRef)
+	mac := hmac.New(sha256.New, []byte(webhookTestSecret))
+	mac.Write(body)
+	signature := hex.EncodeToString(mac.Sum(nil))
+	request, err := http.NewRequest(http.MethodPost, env.webhookURL, bytes.NewReader(body))
+	if err != nil {
+		return 0, fmt.Errorf("building webhook request: %w", err)
+	}
+	request.Header.Set("X-Razorpay-Signature", signature)
+	request.Header.Set("X-Razorpay-Event-Id", gatewayEventID)
+	resp, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return 0, fmt.Errorf("posting webhook: %w", err)
+	}
+	statusCode := resp.StatusCode
+	if closeErr := resp.Body.Close(); closeErr != nil {
+		return statusCode, fmt.Errorf("closing webhook response body: %w", closeErr)
+	}
+	return statusCode, nil
 }
 
 // drain runs Poll until a batch delivers nothing, exactly like outbox.Worker's own unexported
@@ -294,7 +326,20 @@ func TestFulfilAutoCreatesDeliveryBookingAfterPaymentCaptured(t *testing.T) {
 // genuinely-processed delivery (a fresh gateway event id, so the inbox dedupe alone cannot save
 // this test) would otherwise hand the customer two serials for one payment.
 // ---------------------------------------------------------------------------
-func TestWebhookReplayDoesNotClaimASecondApplianceUnit(t *testing.T) {
+// TestWebhookSequentialRedeliveryDoesNotReemitOrderPaid proves what a SEQUENTIAL replay actually
+// tests: CaptureUPIPayment's own top-of-function `payment.Status == CAPTURED` early return
+// (service.go:477) means a second delivery — even under a genuinely distinct gateway event id,
+// bypassing the inbox dedupe on purpose — never reaches the transaction at all, so order.paid is
+// never re-emitted and there is nothing for the claim's idempotency guard to even do here.
+//
+// NAMED HONESTLY, NARROWLY: a C3 review caught the previous version of this test claiming to
+// prove "no idempotency guard would double-claim" while actually short-circuiting before
+// AlreadyClaimed or ExistsForProductUnit were ever exercised — the exact "asserting the right
+// outcome for the wrong reason" failure mode this repo has hit before. This test still has real
+// value (it is what the sequential-redelivery path actually guarantees), but
+// TestWebhookConcurrentDeliveriesDoNotDoubleClaimAppliance below is the one that genuinely
+// exercises the claim's own concurrency defence.
+func TestWebhookSequentialRedeliveryDoesNotReemitOrderPaid(t *testing.T) {
 	env := newFulfilmentEnv(t)
 	_, productModelID, _, reference, _ := env.seedApplianceOrder(t, 3, 1, true)
 
@@ -302,16 +347,80 @@ func TestWebhookReplayDoesNotClaimASecondApplianceUnit(t *testing.T) {
 		t.Fatalf("first delivery = %d, want 200", code)
 	}
 	env.drain(t)
-	// A second, genuinely distinct gateway delivery id. CaptureUPIPayment's own top-of-function
-	// "already captured" check makes this a no-op before order.paid is ever re-emitted — this
-	// test proves that holds all the way through fulfilment, not just at the ledger row.
 	if code := env.postWebhook(t, reference, "pay_replay_1", "evt-replay-2"); code != http.StatusOK {
 		t.Fatalf("second delivery = %d, want 200", code)
 	}
 	env.drain(t)
 
+	var orderPaidCount int
+	if err := env.pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM outbox WHERE event_type='order.paid'").Scan(&orderPaidCount); err != nil {
+		t.Fatal(err)
+	}
+	if orderPaidCount != 1 {
+		t.Errorf("order.paid events after a sequential redelivery = %d, want exactly 1", orderPaidCount)
+	}
 	if got := countSoldUnitsForModel(t, env.pool, productModelID); got != 1 {
-		t.Errorf("sold units after a replayed webhook = %d, want exactly 1", got)
+		t.Errorf("sold units after a sequential redelivery = %d, want exactly 1", got)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 2B. THE GENUINE TEST — C3 review IMPORTANT 2 and IMPORTANT 1 together. Two webhook deliveries
+// for the SAME order, under genuinely distinct gateway event ids, fired CONCURRENTLY (a starting
+// gate, exactly like internal/ledger's own TestCaptureUPIPaymentIsSafeUnderConcurrentDelivery):
+// both can pass CaptureUPIPayment's pre-transaction "already captured" check before either
+// commits (it reads payment.Status via a plain query, before any lock is taken), so this
+// genuinely reaches the transaction twice and — per internal/ledger.CaptureUPIPayment's own doc —
+// CAN leave two order.paid outbox rows for one order, driven here through the REAL HTTP → ledger →
+// outbox → catalog pipeline rather than a direct internal call (unlike the previous version of
+// this test, which never left CaptureUPIPayment's early return).
+//
+// HONESTLY STATED LIMIT, so this is not the SAME mistake in a new shape: unlike
+// TestClaimUnitsIsSafeUnderConcurrentClaimsForTheSameOrder (internal/catalog/fulfilment_test.go),
+// which forces the exact contested instant with an explicit lock barrier, this test has no way to
+// force two HTTP round-trips through several extra layers (transport, ledger's own transaction)
+// to land inside ClaimUnits' narrow window — manually verified: it passes even with
+// LockOrderForClaim's call site removed, 5/5 runs. It is kept because it proves the REALISTIC
+// path genuinely works end to end (two real concurrent webhook deliveries produce two clean 200s
+// and exactly one claimed unit), which is real value — but the catalog-level tests are the actual
+// regression pins for IMPORTANT 1, verified to fail against the unfixed code. Do not cite this
+// test alone as proof of the race being closed.
+// ---------------------------------------------------------------------------
+func TestWebhookConcurrentDeliveriesDoNotDoubleClaimAppliance(t *testing.T) {
+	env := newFulfilmentEnv(t)
+	_, productModelID, _, reference, _ := env.seedApplianceOrder(t, 3, 1, true)
+
+	const concurrentDeliveries = 2
+	statusCodes := make([]int, concurrentDeliveries)
+	postErrors := make([]error, concurrentDeliveries)
+	var startingLine sync.WaitGroup
+	startingLine.Add(1)
+	var deliveries sync.WaitGroup
+	for index := range statusCodes {
+		deliveries.Add(1)
+		go func(index int) {
+			defer deliveries.Done()
+			startingLine.Wait()
+			statusCodes[index], postErrors[index] = env.postWebhookConcurrent(reference, "pay_concurrent_1", fmt.Sprintf("evt-concurrent-%d", index))
+		}(index)
+	}
+	startingLine.Done()
+	deliveries.Wait()
+
+	for index, err := range postErrors {
+		if err != nil {
+			t.Fatalf("concurrent delivery %d: %v", index, err)
+		}
+		if statusCodes[index] != http.StatusOK {
+			t.Errorf("concurrent delivery %d = %d, want 200", index, statusCodes[index])
+		}
+	}
+
+	env.drain(t)
+
+	if got := countSoldUnitsForModel(t, env.pool, productModelID); got != 1 {
+		t.Errorf("sold units after 2 concurrent webhook deliveries = %d, want exactly 1", got)
 	}
 	var bookingCount int
 	if err := env.pool.QueryRow(context.Background(),
@@ -320,7 +429,7 @@ func TestWebhookReplayDoesNotClaimASecondApplianceUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if bookingCount != 1 {
-		t.Errorf("delivery bookings after a replayed webhook = %d, want exactly 1", bookingCount)
+		t.Errorf("delivery bookings after 2 concurrent webhook deliveries = %d, want exactly 1", bookingCount)
 	}
 }
 

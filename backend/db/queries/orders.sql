@@ -33,6 +33,22 @@ UPDATE orders
    SET status = 'PAID', updated_at = now()
  WHERE id = @id AND status != 'PAID';
 
+-- name: LockOrderForClaim :exec
+-- C3 review IMPORTANT 1: internal/catalog.ClaimUnits' own idempotency check
+-- (ListClaimedUnitsForOrder) is check-then-act, not a lock — it stops a SEQUENTIAL redelivery
+-- (the ordinary case: one outbox worker, one Poll batch, one row processed at a time) but not two
+-- GENUINELY CONCURRENT claims for the SAME order, which is a real state, not a hypothetical: a
+-- concurrent double payment-capture race can leave TWO order.paid outbox rows for one order (see
+-- internal/ledger.CaptureUPIPayment's own doc), and two outbox WORKER INSTANCES — the scaling
+-- property internal/outbox's own package doc describes — could each claim one of those rows and
+-- call ClaimUnits at the same instant. Without a lock, both could pass
+-- ListClaimedUnitsForOrder's empty-result check before either commits, and both claim units.
+--
+-- `FOR UPDATE` on the order row, taken FIRST inside ClaimUnits' transaction, serialises this: the
+-- second claim blocks until the first's transaction commits (or rolls back), and by the time it
+-- proceeds, ListClaimedUnitsForOrder sees the first claim's rows and returns AlreadyClaimed.
+SELECT id FROM orders WHERE id = @id FOR UPDATE;
+
 -- name: MarkOrderRefunded :exec
 -- Slice C3's stock-ran-out path (internal/ledger.RecordOutOfStockRefund): the customer paid for
 -- a unit that no longer exists between checkout and payment capture. `WHERE status = 'PAID'`
