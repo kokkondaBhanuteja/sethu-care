@@ -250,7 +250,14 @@ Placement: a new **consumer** package `internal/returns` — it must reach `book
 
 ## The two reconciliation queries
 
-Over-refund — must return zero rows:
+Over-refund. **Not an invariant — a review query**, and the distinction matters. §5 accepts that
+`CREDIT_ISSUED` carries both goodwill credits and return credits, so an order holding both is
+over-credited against its own revenue by construction and this query would flag it. That is
+currently unreachable — `IssueFailureCredit` and `RecordAdminCredit` are keyed to a *booking's*
+order, and C3's delivery-and-install booking creates its own SERVICE order distinct from the
+PRODUCT order, so a product order carries at most one credit today. Treat a row here as "look at
+this", not as "the ledger is corrupt", and do not wire it to an alert without first splitting the
+kinds:
 
 ```sql
 SELECT order_id FROM ledger_entries WHERE order_id IS NOT NULL GROUP BY order_id
