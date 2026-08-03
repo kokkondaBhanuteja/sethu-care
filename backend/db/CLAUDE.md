@@ -41,6 +41,19 @@ dataset every local Postgres and every developer's customer/provider/admin app r
   signs in with; it cannot receive a real OTP. Changing its phone, role, or removing it breaks review
   builds silently until someone tries to sign in.
 
+## `queries/` conventions
+
+- **A projection that lists every column of a table, IN THE TABLE'S OWN ORDER, reuses sqlc's shared
+  model struct; anything else mints a per-query `…Row` type.** This bites whenever a migration adds
+  a column: `ALTER TABLE … ADD COLUMN` puts the new column LAST, so an existing hand-written
+  `SELECT`/`RETURNING` list silently stops matching and every converter typed against the shared
+  model stops compiling. Slice C4's `product_units.returned_at` did exactly this to
+  `ReceiveProductUnits`/`ListProductUnits`/`MarkProductUnitSold` and `internal/catalog`'s single
+  `toProductUnit`. The fix is to append the new column at the END of those lists — not to fork
+  three near-identical row types, and not to reorder them for readability.
+- **`sqlc` and `goose` install to `$(go env GOPATH)/bin`, which is not on `PATH` by default** —
+  export it before `make generate`/`make migrate`.
+
 ## Verifying a seed change
 
 Migrate then seed against the real dev Postgres (`backend/Makefile`'s `up`/`migrate` targets,

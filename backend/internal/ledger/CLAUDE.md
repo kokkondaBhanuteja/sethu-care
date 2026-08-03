@@ -45,6 +45,39 @@ Owns the money (ROADMAP §6): revenue, cash custody/deposit, goodwill credits, a
   visible and the order state ops can act on; a human must still process the actual refund from
   the Razorpay dashboard against the order's payment reference.
 
+- **Return credits (slice C4 — `returncredit.go`)**: `RecordReturnCredit(ctx, tx sqlcgen.DBTX,
+  ReturnCredit{ReturnID, OrderID, CustomerID, Amount, Memo})`. **A package-level function taking
+  the CALLER'S transaction, not a `*Service` method** — the one write in this package shaped that
+  way, mirroring `audit.Record` rather than `RecordAdminCredit`. `internal/returns`' collect step
+  has to stamp `product_units.returned_at`, write this credit and mark the order REFUNDED in ONE
+  transaction: a credit that lands without the stamp refunds a customer for an appliance the
+  system still believes they own, and the append-only trigger means that row can only be offset,
+  never removed. A `*Service` method opening its own `storage.InTx` cannot join a caller's
+  transaction, so it could not give that guarantee. **Money stays owned here all the same** —
+  `internal/returns` never touches `ledger_entries` itself.
+  - **Idempotency is keyed to the RETURN, not the order** (`ledger_entries.return_id` +
+    `ledger_entries_one_credit_per_return_idx`, `00039_appliance_returns.sql`). Do **not** reuse
+    `CreditExistsForOrder` for it: that guard is `WHERE order_id = $1 AND kind = 'CREDIT_ISSUED'`,
+    already shared by `IssueFailureCredit` and `RecordOutOfStockRefund`, so on an order that
+    already carries a goodwill or out-of-stock credit it reports "already credited" and the return
+    credit is **silently skipped** — deterministically, at one return per order.
+    `internal/returns`' `TestReturnCreditIsNotSkippedWhenTheOrderAlreadyHasAGoodwillCredit` pins
+    this. There is therefore **no existence check in Go in front of the insert at all**; the unique
+    index is the whole guarantee.
+  - **No new `EntryKind`, and no savepoint.** `EntryCreditIssued`'s own doc already says "we owe
+    the customer (a refund, or an apology…)", and `return_id IS NOT NULL` carries the distinction a
+    new value would cost a constant, a CHECK, a drift entry and three `exhaustive` switches to
+    express. Sign is POSITIVE, matching `IssueFailureCredit`/`RecordAdminCredit`. The savepoint
+    `CaptureUPIPayment` needs is deliberately absent here: there the unique violation is an
+    EXPECTED outcome of a check-then-act guard two concurrent captures can both pass, whereas the
+    caller here holds `FOR UPDATE` on both the order row and the return row before reaching the
+    insert, so a violation would mean a genuine bug and aborting the transaction is the right
+    answer to it.
+  - *Known consequence to watch:* `CreditPositionForOrder` sums ALL `CREDIT_ISSUED` rows, so an
+    order carrying both a goodwill credit and a return credit shows the sum as "already refunded"
+    on the admin refund screen. If that number starts lying in practice, a separate `EntryKind` is
+    the honest fix — not a filter bolted onto that one query.
+
 ## Owns
 `ledger_entries`, `payments`, and the read view `technician_cash_position`.
 
@@ -56,6 +89,9 @@ Owns the money (ROADMAP §6): revenue, cash custody/deposit, goodwill credits, a
 
 ## Contains
 - `service.go` — `Service`, `NewService(pool)`; the methods above; `CashPosition`, `Collection`, `ProductPayment`, `PendingPayment`, `CashDeposit`; errors `ErrBookingNotFound`, `ErrPaymentNotFound`, `ErrNoCustody`, `ErrNotYourCustody` (403), `ErrAlreadyDeposited` (409). Imports `internal/audit` for the `DepositOnBehalf` trail entry. `paymentReference(bookingID)`/`orderPaymentReference(orderID)` are the two deterministic reference derivations (`SC`.../`SP`... prefixes) — different prefixes only so a reference in a log line reads as which kind of purchase it is; idempotency reasons identically for both.
+- `returncredit.go` — slice C4. `ReturnCredit`, `RecordReturnCredit(ctx, tx, credit)` (see
+  Responsibilities). The ONLY function in this package that writes with a transaction it did not
+  open.
 - `enums.go` — `EntryKind` (REVENUE/CASH_CUSTODY/CASH_DEPOSIT/CREDIT_ISSUED/CREDIT_REDEEMED, with `AttachesToOrder`/`IsCash`), `PaymentMethod` (UPI/CASH/ONLINE), `PaymentStatus` (PENDING/CAPTURED). Full enum pattern + DB CHECK + drift test.
 
 ## Examples

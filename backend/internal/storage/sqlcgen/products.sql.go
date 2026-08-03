@@ -473,12 +473,18 @@ func (q *Queries) ListProductModels(ctx context.Context) ([]ListProductModelsRow
 
 const listProductUnits = `-- name: ListProductUnits :many
 SELECT id, product_model_id, serial_number, owner_user_id, sold_at, warranty_expires_at,
-       created_at, updated_at, version
+       created_at, updated_at, version, returned_at
   FROM product_units
  WHERE product_model_id = $1
  ORDER BY created_at DESC
 `
 
+// Every column of product_units, IN THE TABLE'S OWN ORDER, deliberately: sqlc reuses the shared
+// `ProductUnit` model instead of minting a per-query Row struct only when a projection matches the
+// table column-for-column AND position-for-position, and internal/catalog's single
+// `toProductUnit` converter is what depends on that. Slice C4's returned_at
+// (00039_appliance_returns.sql) arrived via ALTER TABLE and therefore sorts LAST, after version —
+// putting it anywhere more readable silently forks three near-identical row types.
 func (q *Queries) ListProductUnits(ctx context.Context, productModelID uuid.UUID) ([]ProductUnit, error) {
 	rows, err := q.db.Query(ctx, listProductUnits, productModelID)
 	if err != nil {
@@ -498,6 +504,7 @@ func (q *Queries) ListProductUnits(ctx context.Context, productModelID uuid.UUID
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
+			&i.ReturnedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -574,7 +581,7 @@ UPDATE product_units
        version              = version + 1
  WHERE id = $4 AND sold_at IS NULL
 RETURNING id, product_model_id, serial_number, owner_user_id, sold_at, warranty_expires_at,
-          created_at, updated_at, version
+          created_at, updated_at, version, returned_at
 `
 
 type MarkProductUnitSoldParams struct {
@@ -608,6 +615,7 @@ func (q *Queries) MarkProductUnitSold(ctx context.Context, arg MarkProductUnitSo
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ReturnedAt,
 	)
 	return i, err
 }
@@ -616,7 +624,7 @@ const receiveProductUnits = `-- name: ReceiveProductUnits :many
 INSERT INTO product_units (product_model_id, serial_number)
 SELECT $1, unnest($2::text[])
 RETURNING id, product_model_id, serial_number, owner_user_id, sold_at, warranty_expires_at,
-          created_at, updated_at, version
+          created_at, updated_at, version, returned_at
 `
 
 type ReceiveProductUnitsParams struct {
@@ -627,6 +635,9 @@ type ReceiveProductUnitsParams struct {
 // "Receiving stock" is inserting unsold, unowned units — sold_at and owner_user_id stay
 // NULL, satisfying product_units_sold_units_have_an_owner. Availability is never a counter:
 // it is the count of exactly these rows where sold_at IS NULL, always derived, never stored.
+//
+// returned_at rides along LAST in the projection (always NULL for freshly received stock) purely
+// so this query keeps mapping to the WHOLE product_units row — see ListProductUnits' note below.
 func (q *Queries) ReceiveProductUnits(ctx context.Context, arg ReceiveProductUnitsParams) ([]ProductUnit, error) {
 	rows, err := q.db.Query(ctx, receiveProductUnits, arg.ProductModelID, arg.SerialNumbers)
 	if err != nil {
@@ -646,6 +657,7 @@ func (q *Queries) ReceiveProductUnits(ctx context.Context, arg ReceiveProductUni
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
+			&i.ReturnedAt,
 		); err != nil {
 			return nil, err
 		}

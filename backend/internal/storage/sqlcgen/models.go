@@ -273,6 +273,7 @@ type LedgerEntry struct {
 	ReversesEntryID *uuid.UUID
 	CreatedAt       pgtype.Timestamptz
 	ActorUserID     *uuid.UUID
+	ReturnID        *uuid.UUID
 }
 
 type NotificationLog struct {
@@ -314,6 +315,23 @@ type OrderItemUnit struct {
 	OrderItemID   uuid.UUID
 	ProductUnitID uuid.UUID
 	CreatedAt     pgtype.Timestamptz
+}
+
+type OrderReturn struct {
+	ID                      uuid.UUID
+	OrderID                 uuid.UUID
+	Status                  string
+	ReasonCode              string
+	Notes                   string
+	RefundAmountPaise       money.Money
+	OpenedByUserID          uuid.UUID
+	DecidedByUserID         *uuid.UUID
+	PickupBookingID         *uuid.UUID
+	RefundProviderReference string
+	RefundPaidAt            pgtype.Timestamptz
+	CreatedAt               pgtype.Timestamptz
+	UpdatedAt               pgtype.Timestamptz
+	Version                 int32
 }
 
 type OtpChallenge struct {
@@ -402,6 +420,7 @@ type ProductUnit struct {
 	CreatedAt         pgtype.Timestamptz
 	UpdatedAt         pgtype.Timestamptz
 	Version           int64
+	ReturnedAt        pgtype.Timestamptz
 }
 
 type ProviderAdminState struct {

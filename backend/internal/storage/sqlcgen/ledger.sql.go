@@ -277,6 +277,45 @@ func (q *Queries) InsertLedgerEntry(ctx context.Context, arg InsertLedgerEntryPa
 	return err
 }
 
+const insertReturnCredit = `-- name: InsertReturnCredit :one
+INSERT INTO ledger_entries (kind, amount_paise, order_id, customer_id, return_id, memo)
+VALUES ('CREDIT_ISSUED', $1, $2, $3, $4, $5)
+RETURNING id
+`
+
+type InsertReturnCreditParams struct {
+	AmountPaise money.Money
+	OrderID     *uuid.UUID
+	CustomerID  *uuid.UUID
+	ReturnID    *uuid.UUID
+	Memo        string
+}
+
+// Slice C4's return credit (00039_appliance_returns.sql). One CREDIT_ISSUED keyed to the RETURN,
+// not merely to the order — ledger_entries_one_credit_per_return_idx is what makes "one credit
+// per return" structural, at the grain the order-grained CreditExistsForOrder guard cannot reach.
+//
+// THERE IS DELIBERATELY NO EXISTENCE CHECK IN FRONT OF THIS INSERT. Reusing CreditExistsForOrder
+// would silently skip the return credit on an order that already carries a goodwill or
+// out-of-stock credit (internal/ledger's IssueFailureCredit and RecordOutOfStockRefund both write
+// one against the order); the unique index above is both the idempotency guarantee and the
+// correctness one, and it cannot be fooled by a second credit of a different provenance.
+//
+// Sign is POSITIVE, matching IssueFailureCredit and RecordAdminCredit: CREDIT_ISSUED already
+// means "we owe the customer", so the amount is the size of the debt, not a signed adjustment.
+func (q *Queries) InsertReturnCredit(ctx context.Context, arg InsertReturnCreditParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertReturnCredit,
+		arg.AmountPaise,
+		arg.OrderID,
+		arg.CustomerID,
+		arg.ReturnID,
+		arg.Memo,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listCashReconciliation = `-- name: ListCashReconciliation :many
 SELECT
   position.technician_id, u.name,

@@ -38,6 +38,7 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/providerops"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/push"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/rescue"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/returns"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/storagetest"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/subscription"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/verification"
@@ -58,6 +59,8 @@ func TestEveryEnumColumnMatchesItsGoConstants(t *testing.T) {
 		{"question_defs", "kind", toStrings(catalog.AllQuestionKinds())},
 		{"orders", "status", toStrings(order.AllStatuses())},
 		{"orders", "kind", toStrings(order.AllKinds())},
+		{"order_returns", "status", toStrings(returns.AllStatuses())},
+		{"order_returns", "reason_code", toStrings(returns.AllReasonCodes())},
 		{"ledger_entries", "kind", toStrings(ledger.AllEntryKinds())},
 		{"ledger_entries", "method", toStrings(ledger.AllPaymentMethods())},
 		{"payments", "status", toStrings(ledger.AllPaymentStatuses())},

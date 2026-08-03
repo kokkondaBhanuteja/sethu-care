@@ -39,6 +39,23 @@ Owns the HSOS service tree: categories, skills, services, priced variants, and t
   directly, the same "no Go-package import needed for one query" precedent
   `internal/ledger`'s `GetOrderCustomer` already established — see `internal/order`'s own CLAUDE.md.
 
+- **`product_units.returned_at` (slice C4 — owned by `internal/returns`, but it changes what this
+  package's queries mean)**: `00039_appliance_returns.sql` adds the column and
+  `internal/returns.Service.Collect` is the only writer. **A returned unit keeps its `sold_at`,
+  `owner_user_id` and `warranty_expires_at`** — which is precisely what keeps it OUT of
+  `ClaimUnsoldProductUnits` (`sold_at IS NULL`), for free, with no change to any claim query.
+  **Do not "release" a returned unit back to sellable stock.** Clearing `sold_at` makes that
+  serial one of the OLDEST unsold rows of its model and therefore the very next one claimed
+  (`00036` orders by `created_at`), and `order_item_units_unit_unique` (`00034`) then refuses to
+  link it to a second order line — a failure `fulfilment.go` wraps as a GENERIC error, not
+  `ErrOutOfStock`, so the claim rolls back down a path that never reaches
+  `ledger.RecordOutOfStockRefund`. One return would poison that model indefinitely.
+  `internal/returns`' `TestReturnedUnitIsNotClaimedByTheNextBuyer` pins this.
+  Warranty entitlement now reads `warranty_expires_at > now() AND returned_at IS NULL AND
+  owner_user_id = <the claimant>` — nothing checks the ownership clause today.
+  `ProductUnit` (the Go type) deliberately does NOT expose `returned_at` yet: no read path needs
+  it, and adding a field to it would ripple into `api/openapi.yaml` and the generated client.
+
 ## Owns
 `categories`, `skills`, `services`, `service_variants`, `question_defs`, `product_*`,
 `order_item_units` (slice C3 — the claim's own bridge table; see Responsibilities above).
