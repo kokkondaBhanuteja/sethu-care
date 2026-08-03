@@ -9,6 +9,7 @@ import {
   Clock,
   CreditCard,
   FileText,
+  PackageX,
   Star,
   UserPlus,
   UserX,
@@ -79,6 +80,7 @@ export const ALERT_TITLE_KEYS = {
   [ALERT_TYPES.lowRating]: "types.lowRating",
   [ALERT_TYPES.paymentFailed]: "types.paymentFailed",
   [ALERT_TYPES.dailySummary]: "types.dailySummary",
+  [ALERT_TYPES.fulfilmentFailed]: "types.fulfilmentFailed",
 } as const;
 
 export type AlertTitleKey = (typeof ALERT_TITLE_KEYS)[AlertType];
@@ -94,6 +96,8 @@ export const ALERT_TYPE_ICONS: Readonly<Record<AlertType, LucideIcon>> = {
   [ALERT_TYPES.lowRating]: Star,
   [ALERT_TYPES.paymentFailed]: CreditCard,
   [ALERT_TYPES.dailySummary]: FileText,
+  // A parcel that will not be delivered — the appliance is paid for with nothing scheduled to bring it.
+  [ALERT_TYPES.fulfilmentFailed]: PackageX,
 };
 
 /** Desktop chip row: All, then one chip per severity, in descending urgency (BOX 13). */

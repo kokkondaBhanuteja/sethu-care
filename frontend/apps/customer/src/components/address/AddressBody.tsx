@@ -2,22 +2,37 @@ import { Check, MapPin, Plus } from "lucide-react";
 import { useTranslation } from "@sethu/i18n";
 import { Button, cn } from "@sethu/ui-web";
 
-import type { CustomerAddress } from "./address.api";
+import type { CustomerAddress } from "../../queries/address.api";
 
 export interface AddressBodyProps {
   addresses: CustomerAddress[];
   selectedId: string | null;
   onSelect: (addressId: string) => void;
   onAddNew: () => void;
+  /**
+   * Section heading. Defaults to "Select an address" — the appliance store's checkout overrides it
+   * with "Delivery address", where the same list answers a different question ("where does the
+   * washing machine go?") on a screen that already has a title of its own.
+   */
+  title?: string;
 }
 
 /** Props-only. Every state below is one arg away in Storybook. */
-export function AddressBody({ addresses, selectedId, onSelect, onAddNew }: AddressBodyProps) {
+export function AddressBody({
+  addresses,
+  selectedId,
+  onSelect,
+  onAddNew,
+  title,
+}: AddressBodyProps) {
   const { t } = useTranslation("address");
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-      <h1 className="text-lg font-semibold text-ink">{t("address.select")}</h1>
+      {/* h2, not h1: AppBar already renders the screen's single h1, and this list is embedded
+          below the cart on the checkout screen — two h1s on one page is a screen reader with no
+          idea what it is on. */}
+      <h2 className="text-lg font-semibold text-ink">{title ?? t("address.select")}</h2>
 
       {addresses.length === 0 ? (
         <p className="rounded-card border border-border bg-surface p-4 text-sm text-muted">

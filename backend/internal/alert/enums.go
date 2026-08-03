@@ -21,6 +21,13 @@ const (
 	KindLowRating             Kind = "LOW_RATING"
 	KindPaymentFailed         Kind = "PAYMENT_FAILED"
 	KindDailySummary          Kind = "DAILY_SUMMARY"
+	// KindFulfilmentFailed is the appliance store's fulfilment engine (internal/app's
+	// handleApplianceSold): a PAID order whose delivery-and-install booking could not be
+	// auto-created (no delivery address on record, no installation variant configured, or the
+	// booking Create/Confirm call itself failed) — see that consumer's own doc for the four
+	// distinguished causes. Money already moved with nothing scheduled to deliver it is exactly
+	// the "an operator must see this" case the alert engine exists for.
+	KindFulfilmentFailed Kind = "FULFILMENT_FAILED"
 )
 
 // AllKinds lists every alert kind, in declaration order. The drift test asserts this set
@@ -29,7 +36,7 @@ func AllKinds() []Kind {
 	return []Kind{
 		KindBookingEscalated, KindAssignmentFailed, KindSLAAtRisk, KindSLABreached,
 		KindNewApplication, KindProviderAutoSuspended, KindLowRating, KindPaymentFailed,
-		KindDailySummary,
+		KindDailySummary, KindFulfilmentFailed,
 	}
 }
 
@@ -37,7 +44,7 @@ func (kind Kind) Valid() bool {
 	switch kind {
 	case KindBookingEscalated, KindAssignmentFailed, KindSLAAtRisk, KindSLABreached,
 		KindNewApplication, KindProviderAutoSuspended, KindLowRating, KindPaymentFailed,
-		KindDailySummary:
+		KindDailySummary, KindFulfilmentFailed:
 		return true
 	}
 	return false
@@ -95,17 +102,21 @@ type SubjectKind string
 const (
 	SubjectBooking  SubjectKind = "BOOKING"
 	SubjectProvider SubjectKind = "PROVIDER"
+	// SubjectOrder is KindFulfilmentFailed's subject: there is no booking to point at yet (that
+	// is precisely the failure), so the order — the one row that exists and that ops can act on
+	// by hand — is what the alert names instead.
+	SubjectOrder SubjectKind = "ORDER"
 )
 
 // AllSubjectKinds lists every subject kind, in declaration order. The drift test asserts
 // this set equals the alerts.subject_kind CHECK constraint.
 func AllSubjectKinds() []SubjectKind {
-	return []SubjectKind{SubjectBooking, SubjectProvider}
+	return []SubjectKind{SubjectBooking, SubjectProvider, SubjectOrder}
 }
 
 func (kind SubjectKind) Valid() bool {
 	switch kind {
-	case SubjectBooking, SubjectProvider:
+	case SubjectBooking, SubjectProvider, SubjectOrder:
 		return true
 	}
 	return false

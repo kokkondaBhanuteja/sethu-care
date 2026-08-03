@@ -99,6 +99,7 @@
     "providerAutoSuspended": "Provider auto-suspended — {{name}}",
     "lowRating": "★{{rating}} review on {{reference}}",
     "paymentFailed": "Payment failed — {{reference}}",
-    "dailySummary": "Daily summary — {{date}}"
+    "dailySummary": "Daily summary — {{date}}",
+    "fulfilmentFailed": "Delivery booking failed"
   }
 }

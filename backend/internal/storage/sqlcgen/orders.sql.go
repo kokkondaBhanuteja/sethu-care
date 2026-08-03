@@ -54,31 +54,38 @@ func (q *Queries) CreateOrderItem(ctx context.Context, arg CreateOrderItemParams
 }
 
 const createProductOrder = `-- name: CreateProductOrder :one
-INSERT INTO orders (customer_id, total_paise, kind)
-VALUES ($1, $2, 'PRODUCT')
-RETURNING id, customer_id, status, total_paise, kind, created_at, updated_at, version
+INSERT INTO orders (customer_id, total_paise, kind, delivery_address_id)
+VALUES ($1, $2, 'PRODUCT', $3)
+RETURNING id, customer_id, status, total_paise, kind, delivery_address_id, created_at, updated_at, version
 `
 
 type CreateProductOrderParams struct {
-	CustomerID uuid.UUID
-	TotalPaise money.Money
+	CustomerID        uuid.UUID
+	TotalPaise        money.Money
+	DeliveryAddressID *uuid.UUID
 }
 
 type CreateProductOrderRow struct {
-	ID         uuid.UUID
-	CustomerID uuid.UUID
-	Status     string
-	TotalPaise money.Money
-	Kind       string
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	Version    int64
+	ID                uuid.UUID
+	CustomerID        uuid.UUID
+	Status            string
+	TotalPaise        money.Money
+	Kind              string
+	DeliveryAddressID *uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	Version           int64
 }
 
 // A product order has no booking (see 00032_product_orders.sql) — kind is always PRODUCT here;
 // booking.Create's own CreateOrder leaves kind at its SERVICE default and is unaffected.
+//
+// delivery_address_id is captured HERE, at checkout (00037_order_delivery_address.sql) — the
+// customer's own choice, already verified by the caller (internal/order.Service.Checkout) to
+// belong to them. It rides with the order until C3's appliance.sold consumer creates the
+// delivery-and-install booking and copies it onto bookings.address_id.
 func (q *Queries) CreateProductOrder(ctx context.Context, arg CreateProductOrderParams) (CreateProductOrderRow, error) {
-	row := q.db.QueryRow(ctx, createProductOrder, arg.CustomerID, arg.TotalPaise)
+	row := q.db.QueryRow(ctx, createProductOrder, arg.CustomerID, arg.TotalPaise, arg.DeliveryAddressID)
 	var i CreateProductOrderRow
 	err := row.Scan(
 		&i.ID,
@@ -86,6 +93,7 @@ func (q *Queries) CreateProductOrder(ctx context.Context, arg CreateProductOrder
 		&i.Status,
 		&i.TotalPaise,
 		&i.Kind,
+		&i.DeliveryAddressID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
@@ -94,20 +102,21 @@ func (q *Queries) CreateProductOrder(ctx context.Context, arg CreateProductOrder
 }
 
 const getOrder = `-- name: GetOrder :one
-SELECT id, customer_id, status, total_paise, kind, created_at, updated_at, version
+SELECT id, customer_id, status, total_paise, kind, delivery_address_id, created_at, updated_at, version
   FROM orders
  WHERE id = $1
 `
 
 type GetOrderRow struct {
-	ID         uuid.UUID
-	CustomerID uuid.UUID
-	Status     string
-	TotalPaise money.Money
-	Kind       string
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	Version    int64
+	ID                uuid.UUID
+	CustomerID        uuid.UUID
+	Status            string
+	TotalPaise        money.Money
+	Kind              string
+	DeliveryAddressID *uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	Version           int64
 }
 
 func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, error) {
@@ -119,6 +128,7 @@ func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, erro
 		&i.Status,
 		&i.TotalPaise,
 		&i.Kind,
+		&i.DeliveryAddressID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,

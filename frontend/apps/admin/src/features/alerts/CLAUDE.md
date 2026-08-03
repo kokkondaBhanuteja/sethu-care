@@ -24,7 +24,8 @@ invisible badge is a missed escalation (spec §3.1).
 | `alerts.selectors` / `.filters` | Pure tier splitting, counting and chip building.                                                                                                                                                                                                      |
 | `alerts.api`                    | The only data boundary. All five `/ops/alerts*` endpoints are REAL through the generated client when `env.useMocks` is false; the mock branch is untouched. Every write sends an `Idempotency-Key`, minted per call (one call = one operator intent — mutations never auto-retry, and acknowledge is additionally idempotent per alert). |
 | `alerts.api.map`                | Pure mappers from the generated payloads onto `alerts.types.ts` (unit-tested). Owns the server-code → console-wording joins listed under "Real backend" below.                                                                                        |
-| `alerts.mock` / `alertDetail.*` | Fixtures that mirror the approved designs row for row.                                                                                                                                                                                                |
+| `alerts.links`                  | Subject kind → route, exhaustively. The one file that decides an alert may point at nothing (rule 7).                                                                                                                                                  |
+| `alerts.mock` / `alertDetail.*` | Fixtures that mirror the approved designs row for row. `ARCHIVED_ALERTS` holds the deep-link-only ones — aged out, or (the fulfilment failure) kept out of the feed so the design tiles and badge fixture still match.                                  |
 
 ## The rules this folder exists to keep
 
@@ -53,6 +54,13 @@ invisible badge is a missed escalation (spec §3.1).
 7. **Detail navigates, it never acts.** Assign/cancel/re-dispatch belong to the booking features; this
    feature links to their `ROUTES` and stops. Everything that navigates says so: informational rows
    and the preview title carry the app's link language — hover treatment plus the trailing chevron.
+   **And nothing navigates to a screen that does not exist.** `alerts.links.ts` maps subject kind →
+   route exhaustively; `order` maps to `null` because this console has no order detail screen
+   (`ROUTES` has `products`, the appliance CATALOGUE, and nothing for a placed order). An ORDER
+   subject therefore renders its `#O-…` reference as plain text, its `Open` control absent or
+   disabled (`AlertActionCard`/`AlertDetailActions` already treat a null route that way), and
+   `AlertRelatedRecord` drops the `Link` wrapper and the chevron with it. Pinned by
+   `alerts.links.test.ts`. When orders get a detail screen, one line in `SUBJECT_ROUTES` wires it.
 8. **The trigger audit is an info-tinted Card.** `AlertTriggerCard` draws "why this alert fired" as a
    blue-tinted Card (solid Gauge chip header) whose rule / threshold / actual sit in a definition
    list; the actual reading inks red only when a line was actually crossed.
@@ -94,8 +102,17 @@ genuinely durable; nothing else in this folder would change.
 - **Acknowledge replay is a receipt, not an error:** a late acknowledger gets HTTP 200 with
   `wonRace: false` and the winner's acknowledgement — the same designed state the mock's race
   fixture exercises.
-- Only `bookingEscalated` alerts are produced today; the other types in `ALERT_TYPES` are declared
-  vocabulary the engine has not started emitting.
+- **Two types are produced today: `bookingEscalated` and `fulfilmentFailed`.** The rest of
+  `ALERT_TYPES` is declared vocabulary no engine emits yet. `fulfilmentFailed` (backend slice C3 —
+  `internal/app`'s `handleApplianceSold`) is the appliance store's "this order is paid and has no
+  delivery-and-install booking"; it is the ONLY type whose subject is an `order`, and therefore the
+  only one that renders with no `relatedRecord` card and no Open. That is not a gap in this
+  console: the server sends `relatedRecord: null` because `internal/alert`'s detail query joins
+  BOOKINGS on the subject id, and an order id matches none — a card filled from that join would
+  describe a booking that does not exist. What the operator gets instead is the alert's own
+  `#O-…` reference, the trigger audit (`appliance.sold` / `delivery booking created` /
+  `no delivery booking`) and a `description` that states the one action: create the delivery
+  booking by hand, then acknowledge. `docs/workflows/admin-workflow.md` carries the runbook.
 
 ## Mock triggers (dev)
 
@@ -105,6 +122,7 @@ genuinely durable; nothing else in this folder would change.
 | Acknowledge on **`AL-8823`**       | Success → acknowledged detail/row (BOX 23 desktop, M39).           |
 | Acknowledge on **`AL-8830`**       | **Loses the race to Priya Sharma** → "Acknowledged by …" (M23).    |
 | `/alerts/AL-8790`                  | Informational detail, no ownership, no Acknowledge (M40).          |
+| `/alerts/AL-FUL-9001`              | The ORDER-subject fulfilment failure: `#O-` reference as plain text, no related-record card, no Open. Deep-link only — it is kept OUT of the feed (`alertDetail.fixtures.ts`'s `ARCHIVED_ALERTS`) because a third critical would contradict the badge fixture and the approved design tiles. |
 | `/alerts/AL-0000` (any unknown id) | `NotFoundState` (spec §3.4 rule 3).                                |
 | `?offline=1` on `/alerts`          | Offline banner; Acknowledge becomes "Queued" (M24).                |
 | `VITE_MOCK_MODE=empty`             | "You're all caught up" empty state (BOX 14/22).                    |

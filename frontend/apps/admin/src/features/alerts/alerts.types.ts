@@ -23,6 +23,13 @@ export const ALERT_TYPES = {
   lowRating: "lowRating",
   paymentFailed: "paymentFailed",
   dailySummary: "dailySummary",
+  /**
+   * The appliance store's fulfilment failure (backend slice C3): a PAID product order whose
+   * delivery-and-install booking could not be created automatically. Unlike the rest of this list
+   * below `bookingEscalated`, an engine really does emit this one — `internal/app`'s
+   * `handleApplianceSold`.
+   */
+  fulfilmentFailed: "fulfilmentFailed",
 } as const;
 
 export type AlertType = (typeof ALERT_TYPES)[keyof typeof ALERT_TYPES];
@@ -44,6 +51,12 @@ export interface AlertTitleParams {
 export const ALERT_SUBJECT_KINDS = {
   booking: "booking",
   provider: "provider",
+  /**
+   * A product order. A fulfilment failure has no booking to point at — that IS the failure — so it
+   * names the paid order instead. The console has no order detail screen, so this kind renders its
+   * reference as plain text and never as a link; `alerts.links.ts` is where that is decided.
+   */
+  order: "order",
 } as const;
 
 export type AlertSubjectKind = (typeof ALERT_SUBJECT_KINDS)[keyof typeof ALERT_SUBJECT_KINDS];

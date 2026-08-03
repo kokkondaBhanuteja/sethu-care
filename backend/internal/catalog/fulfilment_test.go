@@ -65,16 +65,30 @@ func seedClaimableModel(t *testing.T, catalogSvc *catalog.Catalog, pool *pgxpool
 	return model.ID
 }
 
+// seedPaidProductOrderRow inserts a PAID product order row for an already-seeded customer.
+// A PRODUCT order requires a delivery address (00037_order_delivery_address.sql,
+// orders_product_requires_delivery_address) — ClaimUnits itself never reads this column, but the
+// insert must still satisfy the CHECK, the same way any real checkout would. Seeded directly
+// (mirrors internal/httpapi's webhookEnv.seedProductOrderPayment) rather than through
+// checkout/payment, since this file is testing ClaimUnits in isolation.
+func seedPaidProductOrderRow(t *testing.T, pool *pgxpool.Pool, orderID, customerID uuid.UUID) {
+	t.Helper()
+	addressID := uuid.New()
+	execClaim(t, pool, `INSERT INTO addresses (id, user_id, line1, city, pincode, geog)
+		VALUES ($1, $2, '1 Rd', 'Bengaluru', '560001', ST_MakePoint(77.59,12.97)::geography)`, addressID, customerID)
+	execClaim(t, pool,
+		"INSERT INTO orders (id, customer_id, total_paise, kind, status, delivery_address_id) VALUES ($1, $2, 0, 'PRODUCT', 'PAID', $3)",
+		orderID, customerID, addressID)
+}
+
 // seedOrderForModel creates a customer and a PAID product order with one line wanting `quantity`
-// of productModelID — everything ClaimUnits needs on the order side, seeded directly (mirrors
-// internal/httpapi's webhookEnv.seedProductOrderPayment) rather than through checkout/payment,
-// since this file is testing ClaimUnits in isolation.
+// of productModelID — everything ClaimUnits needs on the order side.
 func seedOrderForModel(t *testing.T, pool *pgxpool.Pool, productModelID uuid.UUID, quantity int32) (orderID, customerID uuid.UUID) {
 	t.Helper()
 	customerID = uuid.New()
 	execClaim(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'C', 'CUSTOMER')", customerID, "+9190"+customerID.String()[:8])
 	orderID = uuid.New()
-	execClaim(t, pool, "INSERT INTO orders (id, customer_id, total_paise, kind, status) VALUES ($1, $2, 0, 'PRODUCT', 'PAID')", orderID, customerID)
+	seedPaidProductOrderRow(t, pool, orderID, customerID)
 	execClaim(t, pool,
 		"INSERT INTO order_items (order_id, product_model_id, quantity, unit_price_paise, line_total_paise) VALUES ($1, $2, $3, 0, 0)",
 		orderID, productModelID, quantity)
@@ -284,7 +298,7 @@ func TestLockOrderForClaimSerialisesConcurrentTransactions(t *testing.T) {
 	customerID := uuid.New()
 	execClaim(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'C', 'CUSTOMER')", customerID, "+9190"+customerID.String()[:8])
 	orderID := uuid.New()
-	execClaim(t, pool, "INSERT INTO orders (id, customer_id, total_paise, kind, status) VALUES ($1, $2, 0, 'PRODUCT', 'PAID')", orderID, customerID)
+	seedPaidProductOrderRow(t, pool, orderID, customerID)
 
 	tx1, err := pool.Begin(ctx)
 	if err != nil {
@@ -348,7 +362,7 @@ func TestClaimUnitsIsAllOrNothingAcrossTheWholeOrder(t *testing.T) {
 	customerID := uuid.New()
 	execClaim(t, pool, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'C', 'CUSTOMER')", customerID, "+9190"+customerID.String()[:8])
 	orderID := uuid.New()
-	execClaim(t, pool, "INSERT INTO orders (id, customer_id, total_paise, kind, status) VALUES ($1, $2, 0, 'PRODUCT', 'PAID')", orderID, customerID)
+	seedPaidProductOrderRow(t, pool, orderID, customerID)
 	execClaim(t, pool, "INSERT INTO order_items (order_id, product_model_id, quantity, unit_price_paise, line_total_paise) VALUES ($1, $2, 1, 0, 0)", orderID, plentifulModel)
 	execClaim(t, pool, "INSERT INTO order_items (order_id, product_model_id, quantity, unit_price_paise, line_total_paise) VALUES ($1, $2, 1, 0, 0)", orderID, emptyModel)
 

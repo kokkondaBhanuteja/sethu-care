@@ -61,10 +61,15 @@ Many domain services: `identity`, `ledger`, `notifications`, `ops`, `push`, `ver
     the installation variant by slug (`Catalog.GetActiveVariantForServiceSlug`,
     `applianceInstallationServiceSlug = "appliance-installation"`), then `Booking.Create` +
     `Booking.Apply(ActionConfirm)` (system-acting-as-admin, the same nil-Actor/RoleAdmin shape
-    `Ops.StartSearch` already uses) to land it in the assignment queue. ANY failure past the
-    address lookup (Create/Apply) is logged at ERROR and swallowed (`return nil`) rather than
-    retried forever — retrying cannot fix an unserviceable address or a missing variant, and
-    `internal/outbox`'s at-least-once retry has no backoff ceiling.
+    `Ops.StartSearch` already uses) to land it in the assignment queue. The four "ops must act"
+    causes — no delivery address, no installation variant, `Create` refused, `Confirm` refused —
+    all go through `failFulfilment`, which logs at ERROR with a stable machine-filterable `reason`
+    AND records a CRITICAL, acknowledgement-requiring alert against the ORDER
+    (`Alert.RecordFulfilmentFailure`), so a paid order with nothing scheduled to deliver it reaches
+    an operator in the admin console instead of only a log line. Recording the alert is
+    best-effort (its own failure is logged, never retried). All four are then swallowed
+    (`return nil`) rather than retried forever — retrying cannot fix an unserviceable address or a
+    missing variant, and `internal/outbox`'s at-least-once retry has no backoff ceiling.
 - `issueOTP(deps, purpose)` — idempotent handler: `Verification.IssueOTP` (no-op if a live code exists), dev-echoes the code when `DevEchoOTP`, then `Notifications.SendJobCode`.
 
 ## Examples

@@ -103,8 +103,13 @@ func (env *webhookEnv) seedProductOrderPayment(t *testing.T, amountPaise int64) 
 	t.Helper()
 	customer := uuid.New()
 	env.exec(t, "INSERT INTO users (id, phone, name, role) VALUES ($1, $2, 'C', 'CUSTOMER')", customer, "+9190"+customer.String()[:8])
+	// A PRODUCT order requires a delivery address (00037_order_delivery_address.sql) — this
+	// webhook-only test never reads it back, but the insert must still satisfy the CHECK.
+	addressID := uuid.New()
+	env.exec(t, `INSERT INTO addresses (id, user_id, line1, city, pincode, geog)
+		VALUES ($1, $2, '1 Rd', 'Bengaluru', '560001', ST_MakePoint(77.59,12.97)::geography)`, addressID, customer)
 	orderID = uuid.New()
-	env.exec(t, "INSERT INTO orders (id, customer_id, total_paise, kind) VALUES ($1, $2, $3, 'PRODUCT')", orderID, customer, amountPaise)
+	env.exec(t, "INSERT INTO orders (id, customer_id, total_paise, kind, delivery_address_id) VALUES ($1, $2, $3, 'PRODUCT', $4)", orderID, customer, amountPaise, addressID)
 	reference = "SP" + orderID.String()
 	env.exec(t, "INSERT INTO payments (booking_id, order_id, amount_paise, reference) VALUES (NULL, $1, $2, $3)", orderID, amountPaise, reference)
 	return orderID, reference

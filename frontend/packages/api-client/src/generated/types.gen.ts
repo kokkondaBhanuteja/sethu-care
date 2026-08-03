@@ -295,7 +295,7 @@ export type AlertSubject = {
     reference: string;
 };
 
-export type AlertSubjectKind = 'booking' | 'provider';
+export type AlertSubjectKind = 'booking' | 'provider' | 'order';
 
 export type AlertSummaryParams = {
     reference?: string;
@@ -318,7 +318,7 @@ export type AlertTrigger = {
     threshold: string;
 };
 
-export type AlertType = 'bookingEscalated' | 'assignmentFailed' | 'slaAtRisk' | 'slaBreached' | 'newApplication' | 'providerAutoSuspended' | 'lowRating' | 'paymentFailed' | 'dailySummary';
+export type AlertType = 'bookingEscalated' | 'assignmentFailed' | 'slaAtRisk' | 'slaBreached' | 'newApplication' | 'providerAutoSuspended' | 'lowRating' | 'paymentFailed' | 'dailySummary' | 'fulfilmentFailed';
 
 export type AlertsPage = {
     items: Array<Alert>;
@@ -1128,6 +1128,7 @@ export type CheckoutLineRequest = {
 };
 
 export type CheckoutRequest = {
+    delivery_address_id?: string;
     lines?: Array<CheckoutLineRequest> | null;
 };
 

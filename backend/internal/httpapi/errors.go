@@ -74,7 +74,8 @@ func classify(err error) (int, string) {
 		errors.As(err, &transportForbidden),
 		errors.Is(err, reviews.ErrNotYourBooking),
 		errors.Is(err, ledger.ErrNotYourCustody),
-		errors.Is(err, verification.ErrNotAssignedTechnician):
+		errors.Is(err, verification.ErrNotAssignedTechnician),
+		errors.Is(err, order.ErrAddressNotOwned):
 		// The caller is authenticated but not allowed to perform this action on this booking.
 		return http.StatusForbidden, err.Error()
 
@@ -170,6 +171,7 @@ func classify(err error) (int, string) {
 		errors.Is(err, push.ErrInvalidPlatform),
 		errors.Is(err, order.ErrInvalidQuantity),
 		errors.Is(err, order.ErrEmptyCart),
+		errors.Is(err, order.ErrAddressRequired),
 		errors.As(err, &badReq):
 		return http.StatusBadRequest, err.Error()
 

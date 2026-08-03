@@ -1,12 +1,17 @@
 -- name: CreateProductOrder :one
 -- A product order has no booking (see 00032_product_orders.sql) — kind is always PRODUCT here;
 -- booking.Create's own CreateOrder leaves kind at its SERVICE default and is unaffected.
-INSERT INTO orders (customer_id, total_paise, kind)
-VALUES (@customer_id, @total_paise, 'PRODUCT')
-RETURNING id, customer_id, status, total_paise, kind, created_at, updated_at, version;
+--
+-- delivery_address_id is captured HERE, at checkout (00037_order_delivery_address.sql) — the
+-- customer's own choice, already verified by the caller (internal/order.Service.Checkout) to
+-- belong to them. It rides with the order until C3's appliance.sold consumer creates the
+-- delivery-and-install booking and copies it onto bookings.address_id.
+INSERT INTO orders (customer_id, total_paise, kind, delivery_address_id)
+VALUES (@customer_id, @total_paise, 'PRODUCT', @delivery_address_id)
+RETURNING id, customer_id, status, total_paise, kind, delivery_address_id, created_at, updated_at, version;
 
 -- name: GetOrder :one
-SELECT id, customer_id, status, total_paise, kind, created_at, updated_at, version
+SELECT id, customer_id, status, total_paise, kind, delivery_address_id, created_at, updated_at, version
   FROM orders
  WHERE id = $1;
 

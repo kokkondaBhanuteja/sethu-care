@@ -75,6 +75,30 @@ func (service *Service) RecordBookingEscalation(ctx context.Context, sourceEvent
 	return nil
 }
 
+// RecordFulfilmentFailure is the outbox consumer for a failed appliance.sold fulfilment
+// (internal/app's handleApplianceSold): one CRITICAL, acknowledgement-requiring alert per
+// failure, naming the ORDER as its subject since there is no booking to point at yet — that is
+// the failure. Idempotent exactly like RecordBookingEscalation: source_event_id UNIQUE means a
+// redelivery of the SAME appliance.sold event inserts nothing twice, and one OPEN alert per
+// (kind, order) means a second line of the same multi-line order failing the same way does not
+// fan out into a second page — an operator who resolves the order resolves every line's failure
+// at once.
+func (service *Service) RecordFulfilmentFailure(ctx context.Context, sourceEventID, orderID uuid.UUID) error {
+	subjectKind := SubjectOrder.String()
+	_, err := sqlcgen.New(service.pool).InsertSubjectAlert(ctx, sqlcgen.InsertSubjectAlertParams{
+		Kind:                    KindFulfilmentFailed.String(),
+		Severity:                SeverityCritical.String(),
+		SubjectKind:             &subjectKind,
+		SubjectID:               &orderID,
+		SourceEventID:           &sourceEventID,
+		RequiresAcknowledgement: true,
+	})
+	if err != nil {
+		return fmt.Errorf("recording fulfilment-failure alert: %w", err)
+	}
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // Reading the feed
 

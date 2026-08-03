@@ -15,7 +15,15 @@ const BASE = Date.now();
 export const minutesAgo = (minutes: number): string =>
   new Date(BASE - minutes * 60_000).toISOString();
 
-/** Reachable from a related-alert link but no longer in the live feed. */
+/** The dev trigger for the ORDER-subject alert: an alert whose record this console cannot open. */
+export const FULFILMENT_FAILED_ALERT_ID = "AL-FUL-9001";
+
+/**
+ * Alerts that open by deep link (a related-alert link, or the alert's own URL) but are deliberately
+ * absent from the feed — either because they have aged out of it, or because adding them would
+ * break `alerts.mock.ts`'s row-for-row match with the approved design tiles and, with it, the
+ * badge fixture.
+ */
 export const ARCHIVED_ALERTS: readonly Alert[] = [
   {
     id: "AL-8742",
@@ -27,6 +35,21 @@ export const ARCHIVED_ALERTS: readonly Alert[] = [
     requiresAcknowledgement: false,
     acknowledgement: null,
     subject: { kind: ALERT_SUBJECT_KINDS.booking, id: "B-8742", reference: "#B-8742" },
+  },
+  {
+    // The ORDER-subject case: the only alert in the console whose record has no screen to open.
+    // Kept out of the feed (a third critical would contradict the badge fixture and the design
+    // tiles) but reachable at /alerts/AL-FUL-9001, which is how the "reference as plain text, no
+    // Open, no related-record card" rendering is actually reviewed.
+    id: FULFILMENT_FAILED_ALERT_ID,
+    type: ALERT_TYPES.fulfilmentFailed,
+    severity: ALERT_SEVERITIES.critical,
+    titleParams: { reference: "#O-9001AC22" },
+    summary: "#O-9001AC22",
+    createdAt: minutesAgo(11),
+    requiresAcknowledgement: true,
+    acknowledgement: null,
+    subject: { kind: ALERT_SUBJECT_KINDS.order, id: "O-9001AC22", reference: "#O-9001AC22" },
   },
 ];
 
@@ -123,10 +146,31 @@ const LOW_RATING: DetailExtras = {
   history: [],
 };
 
+/**
+ * Mirrors the real `GET /ops/alerts/{id}` payload for a fulfilment failure, including the two
+ * things that make it unlike every other detail here: `relatedRecord: null` (the server has no
+ * booking join to fill it from — an ORDER subject matches no booking) and an empty history (there
+ * are no state transitions to show when the record that would have them was never created).
+ */
+const FULFILMENT_FAILED: DetailExtras = {
+  description:
+    "This order is paid, but its delivery-and-install booking could not be created automatically — nothing is scheduled to deliver the appliance. Create that booking by hand against the customer's delivery address, then acknowledge this alert.",
+  trigger: {
+    rule: "Appliance sold — delivery booking due",
+    threshold: "delivery booking created",
+    actual: "no delivery booking",
+  },
+  canMute: false,
+  relatedRecord: null,
+  relatedAlerts: [],
+  history: [],
+};
+
 export const DETAIL_EXTRAS: Readonly<Record<string, DetailExtras>> = {
   "AL-8823": ESCALATED,
   "AL-8830": ASSIGNMENT_FAILED,
   "AL-8790": LOW_RATING,
+  [FULFILMENT_FAILED_ALERT_ID]: FULFILMENT_FAILED,
 };
 
 /** Anything the designs do not draw still opens: the alert's own summary becomes its context. */

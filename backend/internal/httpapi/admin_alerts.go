@@ -91,6 +91,9 @@ const (
 	alertTypeLowRating             alertType = "lowRating"
 	alertTypePaymentFailed         alertType = "paymentFailed"
 	alertTypeDailySummary          alertType = "dailySummary"
+	// alertTypeFulfilmentFailed is the appliance store's fulfilment failure (slice C3): a PAID
+	// product order whose delivery-and-install booking could not be created automatically.
+	alertTypeFulfilmentFailed alertType = "fulfilmentFailed"
 )
 
 // Schema names the alert-type vocabulary in the generated document.
@@ -98,7 +101,8 @@ func (alertType) Schema(registry huma.Registry) *huma.Schema {
 	return adminEnumSchema(registry, "AlertType", "",
 		string(alertTypeBookingEscalated), string(alertTypeAssignmentFailed), string(alertTypeSLAAtRisk),
 		string(alertTypeSLABreached), string(alertTypeNewApplication), string(alertTypeProviderAutoSuspended),
-		string(alertTypeLowRating), string(alertTypePaymentFailed), string(alertTypeDailySummary))
+		string(alertTypeLowRating), string(alertTypePaymentFailed), string(alertTypeDailySummary),
+		string(alertTypeFulfilmentFailed))
 }
 
 type alertSubjectKind string
@@ -106,12 +110,15 @@ type alertSubjectKind string
 const (
 	alertSubjectKindBooking  alertSubjectKind = "booking"
 	alertSubjectKindProvider alertSubjectKind = "provider"
+	// alertSubjectKindOrder is what a fulfilment failure points at: there is no booking yet — that
+	// is the failure — so the alert names the paid order instead.
+	alertSubjectKindOrder alertSubjectKind = "order"
 )
 
 // Schema names the alert-subject vocabulary in the generated document.
 func (alertSubjectKind) Schema(registry huma.Registry) *huma.Schema {
 	return adminEnumSchema(registry, "AlertSubjectKind", "",
-		string(alertSubjectKindBooking), string(alertSubjectKindProvider))
+		string(alertSubjectKindBooking), string(alertSubjectKindProvider), string(alertSubjectKindOrder))
 }
 
 type alertHistoryTone string
@@ -248,8 +255,25 @@ func wireAlertTypeOf(kind alert.Kind) alertType {
 		return alertTypePaymentFailed
 	case alert.KindDailySummary:
 		return alertTypeDailySummary
+	case alert.KindFulfilmentFailed:
+		return alertTypeFulfilmentFailed
 	}
 	return alertTypeDailySummary // unreachable: the domain vocabulary is closed
+}
+
+// wireSubjectKindOf maps the persisted subject kind to the contract's camelCase spelling. It is a
+// total mapping on purpose: defaulting an unrecognised kind to `booking` would label an ORDER a
+// booking, which reads to an operator as a record that does not exist.
+func wireSubjectKindOf(kind alert.SubjectKind) alertSubjectKind {
+	switch kind {
+	case alert.SubjectBooking:
+		return alertSubjectKindBooking
+	case alert.SubjectProvider:
+		return alertSubjectKindProvider
+	case alert.SubjectOrder:
+		return alertSubjectKindOrder
+	}
+	return alertSubjectKindBooking // unreachable: the domain vocabulary is closed
 }
 
 func wireSeverityOf(severity alert.Severity) alertSeverity {
@@ -276,13 +300,22 @@ func domainSeverityOf(severity alertSeverity) (alert.Severity, error) {
 	return "", &badRequestError{msg: "unknown severity"}
 }
 
-// alertSubjectReference derives the operator-facing reference for an alert subject. Bookings
-// reuse the console-wide #B- projection; providers get the parallel #P- one.
+// alertSubjectReference derives the operator-facing reference for an alert subject. Bookings reuse
+// the console-wide #B- projection (adminBookingReference: first eight hex digits, uppercased);
+// providers and orders get the parallel #P- / #O- ones off the same eight digits, so an operator
+// can tell at a glance WHICH record a reference names. Printing an order as #B- would read as a
+// booking id and send them looking for a booking that, by definition, does not exist.
 func alertSubjectReference(kind alert.SubjectKind, subjectID uuid.UUID) string {
-	if kind == alert.SubjectProvider {
-		return "#P-" + adminBookingReference(subjectID)[3:]
+	digits := adminBookingReference(subjectID)[len("#B-"):]
+	switch kind {
+	case alert.SubjectBooking:
+		return "#B-" + digits
+	case alert.SubjectProvider:
+		return "#P-" + digits
+	case alert.SubjectOrder:
+		return "#O-" + digits
 	}
-	return adminBookingReference(subjectID)
+	return "#B-" + digits // unreachable: the domain vocabulary is closed
 }
 
 // toAlertDTO shapes one feed row for the wire. Interpolation params carry only the nouns the
@@ -303,10 +336,7 @@ func toAlertDTO(listed alert.ListedAlert) Alert {
 		}}
 	}
 	if listed.SubjectKind != nil && listed.SubjectID != nil {
-		subjectKind := alertSubjectKindBooking
-		if *listed.SubjectKind == alert.SubjectProvider {
-			subjectKind = alertSubjectKindProvider
-		}
+		subjectKind := wireSubjectKindOf(*listed.SubjectKind)
 		reference := alertSubjectReference(*listed.SubjectKind, *listed.SubjectID)
 		dto.Subject = nullable[alertSubject]{Value: &alertSubject{
 			ID:        listed.SubjectID.String(),
@@ -443,6 +473,14 @@ func toAlertDetailDTO(detail alert.Detail) alertDetail {
 		}
 		dto.RelatedAlerts[index] = link
 	}
+	// RelatedRecord is BOOKING-ONLY, and stays absent (JSON null) for every other subject. A
+	// PROVIDER subject has produced no alert yet; an ORDER subject (KindFulfilmentFailed) produces
+	// them today and gets null DELIBERATELY: internal/alert's Get joins bookings on subject_id, so
+	// an order id matches nothing and there is no order title, customer or amount to put here. The
+	// alert's own reference (#O-…), description and trigger still identify the order, and null is
+	// the honest answer — a related-record card filled from a booking join that did not match would
+	// describe a booking that does not exist. Giving ORDER a real card needs alert.Detail to carry
+	// an orders join and relatedRecord an order-status field; see this handler's CLAUDE.md.
 	if detail.SubjectKind != nil && detail.SubjectID != nil && *detail.SubjectKind == alert.SubjectBooking && detail.BookingState != "" {
 		amountPaise := detail.BookingAmount.Paise()
 		state := bookingState(detail.BookingState)
@@ -461,16 +499,27 @@ func toAlertDetailDTO(detail alert.Detail) alertDetail {
 }
 
 // alertDescriptionOf is the detail's description line per kind. Only the kinds an engine
-// produces today carry one; the rest fall back to naming the kind itself.
+// produces today carry one; the rest fall back to naming the kind itself. Written as ifs rather
+// than a switch on purpose: the `exhaustive` linter would demand all ten kinds here, and eight
+// arms returning the same fallback would say less than this does.
 func alertDescriptionOf(kind alert.Kind) string {
 	if kind == alert.KindBookingEscalated {
 		return "Dispatch handed this booking to a human operator. It stays in the needs-action tier until an admin acknowledges ownership."
+	}
+	if kind == alert.KindFulfilmentFailed {
+		// The one instruction an operator needs, because this alert names no booking to open:
+		// there is nothing scheduled to deliver an appliance the customer has already paid for,
+		// and only a hand-created booking fixes that. The cause (no delivery address, no
+		// installation variant, the booking refused) is in the consumer's ERROR log line for this
+		// order, under `reason` — see internal/app's failFulfilment.
+		return "This order is paid, but its delivery-and-install booking could not be created automatically — nothing is scheduled to deliver the appliance. Create that booking by hand against the customer's delivery address, then acknowledge this alert."
 	}
 	return kind.String()
 }
 
 // alertTriggerOf is the why-it-fired audit: the rule that fired, the line it holds, and the
-// reading that crossed it — state codes and event names, stable across locales.
+// reading that crossed it — state codes and event names, stable across locales. Ifs, not a
+// switch, for the same reason alertDescriptionOf uses them.
 func alertTriggerOf(detail alert.Detail) alertTrigger {
 	if detail.Kind == alert.KindBookingEscalated {
 		actual := "→ ESCALATED"
@@ -481,6 +530,16 @@ func alertTriggerOf(detail alert.Detail) alertTrigger {
 			Actual:    actual,
 			Rule:      "booking.escalated",
 			Threshold: "state = ESCALATED",
+		}
+	}
+	if detail.Kind == alert.KindFulfilmentFailed {
+		// Same shape as the escalation's: the rule is the domain EVENT that fired, the threshold
+		// the condition it holds, the actual the reading that crossed it. This one has no state
+		// transition to cite (there is no booking), so the reading is the absence itself.
+		return alertTrigger{
+			Actual:    "no delivery booking",
+			Rule:      "appliance.sold",
+			Threshold: "delivery booking created",
 		}
 	}
 	return alertTrigger{Actual: "", Rule: detail.Kind.String(), Threshold: ""}

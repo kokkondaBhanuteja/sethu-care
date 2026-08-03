@@ -311,12 +311,13 @@ func newServer(t *testing.T) *testEnv {
 	jobLinkService := joblink.NewService(pool, joblink.DefaultTTL)
 	mux := http.NewServeMux()
 	catalogService := catalog.New(pool)
+	addressService := address.New(pool)
 	api := httpapi.NewHumaAPI(mux, signer, httpapi.WithJobLinks(jobLinkService))
 	httpapi.RegisterAll(api, httpapi.Dependencies{
 		Identity:      identityService,
 		Catalog:       catalogService,
-		Order:         order.NewService(pool, catalogService),
-		Address:       address.New(pool),
+		Order:         order.NewService(pool, catalogService, addressService),
+		Address:       addressService,
 		Ops:           opsService,
 		Ledger:        ledgerService,
 		Audit:         auditService,

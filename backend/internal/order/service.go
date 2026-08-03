@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/kokkondaBhanuteja/sethu-care/internal/address"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/catalog"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
@@ -47,6 +48,18 @@ var (
 	ErrInsufficientStock = errors.New("order: not enough stock available")
 	// ErrOrderNotFound is returned when a read names an order that does not exist.
 	ErrOrderNotFound = errors.New("order: not found")
+	// ErrAddressRequired means checkout named no delivery address at all. Required on every
+	// product order — see 00037_order_delivery_address.sql's own doc for why: without one
+	// captured here, C3's fulfilment consumer has nothing but a customer's DEFAULT saved
+	// address to fall back to, and a first-time buyer with no saved address gets no delivery
+	// booking at all. A physical good needs somewhere to be delivered before payment is taken,
+	// the same way a booking already requires an address up front.
+	ErrAddressRequired = errors.New("order: delivery address is required")
+	// ErrAddressNotOwned means the named delivery address exists but belongs to someone other
+	// than the customer checking out (or does not exist at all — see address.ErrAddressNotFound's
+	// own doc for why those two are deliberately indistinguishable from here). A customer must
+	// never be able to have their appliance delivered to an address that is not theirs.
+	ErrAddressNotOwned = errors.New("order: delivery address does not belong to this customer")
 )
 
 // Line is one product and quantity in a checkout request.
@@ -59,6 +72,11 @@ type Line struct {
 type CheckoutInput struct {
 	CustomerID uuid.UUID
 	Lines      []Line
+	// DeliveryAddressID is where the appliance goes — captured HERE, at checkout, rather than
+	// left for C3's fulfilment consumer to guess at from the customer's saved addresses (see
+	// ErrAddressRequired's doc). Must belong to CustomerID; verified against address.Service
+	// before the order is ever written, never trusted from the request alone.
+	DeliveryAddressID uuid.UUID
 }
 
 // OrderLine is one priced line of a placed order — the frozen price the customer actually
@@ -79,20 +97,29 @@ type Order struct {
 	Status     Status
 	Total      money.Money
 	Lines      []OrderLine
-	CreatedAt  time.Time
+	// DeliveryAddressID is nil for a SERVICE order (its address lives on bookings.address_id,
+	// unchanged) and for any PRODUCT order placed before 00037_order_delivery_address.sql. Every
+	// PRODUCT order Checkout writes from here on always sets it — see ErrAddressRequired's doc.
+	DeliveryAddressID *uuid.UUID
+	CreatedAt         time.Time
 }
 
 // Service is the appliance store's PURCHASE half — the seam opened for slice C2. It reads
 // catalog (never storage.InTx'd together with catalog's own writes — see ErrInsufficientStock's
 // doc for why that is a deliberate, acknowledged race rather than an oversight) and owns
-// order_items outright.
+// order_items outright. It also reads address — a plain ownership check, the same "a narrow read
+// against another core is enough" precedent catalog's own read of order_items already
+// establishes — to verify a checkout's delivery address actually belongs to the customer paying,
+// never storage.InTx'd with anything else either (nothing to roll back, only a fact to check
+// before the order commits to it).
 type Service struct {
-	pool    *pgxpool.Pool
-	catalog *catalog.Catalog
+	pool      *pgxpool.Pool
+	catalog   *catalog.Catalog
+	addresses *address.Service
 }
 
-func NewService(pool *pgxpool.Pool, catalogService *catalog.Catalog) *Service {
-	return &Service{pool: pool, catalog: catalogService}
+func NewService(pool *pgxpool.Pool, catalogService *catalog.Catalog, addressService *address.Service) *Service {
+	return &Service{pool: pool, catalog: catalogService, addresses: addressService}
 }
 
 // Checkout prices a cart against the CURRENT catalogue, checks (never reserves) stock, and
@@ -109,6 +136,27 @@ func (service *Service) Checkout(ctx context.Context, in CheckoutInput) (Order, 
 		}
 	}
 
+	// THE ADDRESS. Required up front — see ErrAddressRequired's doc — and verified to belong to
+	// THIS customer before it ever reaches the database: address.Get is unscoped, so ownership is
+	// this call's job, the same "a customer cannot check out against someone else's address"
+	// guarantee mayView already gives a placed order's READ side.
+	if in.DeliveryAddressID == uuid.Nil {
+		return Order{}, ErrAddressRequired
+	}
+	deliveryAddress, err := service.addresses.Get(ctx, in.DeliveryAddressID)
+	if errors.Is(err, address.ErrAddressNotFound) {
+		return Order{}, ErrAddressNotOwned
+	}
+	if err != nil {
+		return Order{}, fmt.Errorf("reading delivery address: %w", err)
+	}
+	if deliveryAddress.UserID != in.CustomerID {
+		// Deliberately the SAME error as "no such address" (ErrAddressNotOwned, above) — a
+		// customer probing address ids must not be able to tell "exists, but is not yours" apart
+		// from "does not exist" from the response alone.
+		return Order{}, ErrAddressNotOwned
+	}
+
 	priced, total, err := service.priceLines(ctx, merged)
 	if err != nil {
 		return Order{}, err
@@ -119,7 +167,7 @@ func (service *Service) Checkout(ctx context.Context, in CheckoutInput) (Order, 
 		queries := sqlcgen.New(tx)
 
 		orderRow, err := queries.CreateProductOrder(ctx, sqlcgen.CreateProductOrderParams{
-			CustomerID: in.CustomerID, TotalPaise: total,
+			CustomerID: in.CustomerID, TotalPaise: total, DeliveryAddressID: &in.DeliveryAddressID,
 		})
 		if err != nil {
 			return fmt.Errorf("creating product order: %w", err)
@@ -147,6 +195,7 @@ func (service *Service) Checkout(ctx context.Context, in CheckoutInput) (Order, 
 		out = Order{
 			ID: orderRow.ID, CustomerID: orderRow.CustomerID, Kind: KindProduct, Status: status,
 			Total: orderRow.TotalPaise, Lines: orderLines, CreatedAt: orderRow.CreatedAt.Time,
+			DeliveryAddressID: orderRow.DeliveryAddressID,
 		}
 		return nil
 	})
@@ -239,5 +288,6 @@ func (service *Service) Get(ctx context.Context, orderID uuid.UUID) (Order, erro
 	return Order{
 		ID: row.ID, CustomerID: row.CustomerID, Kind: kind, Status: status,
 		Total: row.TotalPaise, Lines: lines, CreatedAt: row.CreatedAt.Time,
+		DeliveryAddressID: row.DeliveryAddressID,
 	}, nil
 }

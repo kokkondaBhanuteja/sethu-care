@@ -192,11 +192,13 @@ func run() error {
 	// C3, wired into ConsumerDeps just below) need them: claiming units (catalog), reading the
 	// paid order's lines (order), and finding the customer's delivery address (address).
 	catalogService := catalog.New(pool)
+	addressService := address.New(pool)
 	// orderService owns slice C2's seam (see internal/order's CLAUDE.md): checkout writes a
 	// PRODUCT order and its items, priced from catalogService at the moment of checkout —
-	// booking.Create keeps writing SERVICE orders exactly as before, unaffected.
-	orderService := order.NewService(pool, catalogService)
-	addressService := address.New(pool)
+	// booking.Create keeps writing SERVICE orders exactly as before, unaffected. It also takes
+	// addressService now (slice C3 review: checkout captures and owns the delivery address,
+	// verified to belong to the customer checking out — see order.Service.Checkout's own doc).
+	orderService := order.NewService(pool, catalogService, addressService)
 
 	// The outbox consumers (auto-search, dual-OTP, billing, credits, notifications, ratings) are
 	// wired in one place — internal/app — so this composition root stays thin as they multiply.

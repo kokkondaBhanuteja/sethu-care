@@ -286,14 +286,15 @@ type NotificationLog struct {
 }
 
 type Order struct {
-	ID         uuid.UUID
-	CustomerID uuid.UUID
-	Status     string
-	TotalPaise money.Money
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	Version    int64
-	Kind       string
+	ID                uuid.UUID
+	CustomerID        uuid.UUID
+	Status            string
+	TotalPaise        money.Money
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	Version           int64
+	Kind              string
+	DeliveryAddressID *uuid.UUID
 }
 
 type OrderItem struct {

@@ -4,10 +4,12 @@ Scope: App-shared cross-feature state — TanStack Query read hooks, and (as of 
 Zustand store. Feature-specific reads/state stay inside their own feature folder.
 
 Purpose: Data (or state) more than one feature needs, which therefore belongs to neither (Part
-3.2's promote-upward rule). Two things live here today: the customer's own subscription
-(`GET /me/subscription`), read by both `features/account` and `features/booking`; and the cart
+3.2's promote-upward rule). Three things live here today: the customer's own subscription
+(`GET /me/subscription`), read by both `features/account` and `features/booking`; the cart
 (`cart.store.ts`), written by `features/store`'s product detail screen and owned/read by
-`features/cart`'s cart and checkout screens.
+`features/cart`'s cart and checkout screens; and the customer's saved ADDRESSES
+(`address.api.ts` + `useAddressPicker.ts`), read by `features/address`'s booking step and
+`features/cart`'s checkout.
 
 ## Contents
 
@@ -20,6 +22,23 @@ Purpose: Data (or state) more than one feature needs, which therefore belongs to
 | `cart.types.ts`               | `CartLine` — CLIENT-STATE, not a server record                            |
 | `cart.store.ts`               | The persisted cart: `useCartStore` (Zustand + `@sethu/core`'s storage adapter) |
 | `cart.store.test.ts`          | Merge-on-add, quantity-below-1-removes, and the hydrate/corrupt-storage cases |
+| `address.api.ts`              | The data boundary for addresses: `fetchAddresses`, `saveAddress`, `CustomerAddress`/`NewAddress` |
+| `useAddressPicker.ts`         | The read + the add, as one hook: list, selection, add-form state          |
+
+## Addresses — why the READ and the WRITE are one hook here
+
+`address.api.ts` and `useAddressPicker.ts` moved up out of `features/address` when the appliance
+store's checkout started needing a delivery address too (`delivery_address_id` on
+`POST /orders/checkout` — `backend/db/migrations/00037_order_delivery_address.sql`). Two features,
+one behaviour, and features must not import sibling features.
+
+The create MUTATION deliberately rides along with the read instead of going to a `mutations/` folder
+of its own, which is the letter of Part 9. "Add an address" only ever happens in order to then
+SELECT it, and the auto-select of a newly created address is the seam between the two — the whole
+first-time-buyer path runs through that one line. Splitting them across folders would leave half of
+one behaviour in each, and would create a `mutations/` folder whose single occupant is meaningless
+without the hook next to it (Part 1: create only the folders a feature actually needs). Recorded
+here rather than left silent, per Part 15.
 
 ## The cart (slice C2) — why it is HERE and not inside a feature
 
@@ -65,12 +84,16 @@ client-side preview at all.
 
 ## Dependencies
 
-`@sethu/api-client` (`mySubscription`, `MySubscriptionOutputBody`), `@tanstack/react-query`,
-`zustand` + `@sethu/core` (`loadPreference`/`savePreference` — `cart.store.ts` only).
+`@sethu/api-client` (`mySubscription`, `MySubscriptionOutputBody`, `listAddresses`,
+`createAddress`, `AddressResponse`), `@tanstack/react-query`, `zustand` + `@sethu/core`
+(`loadPreference`/`savePreference` — `cart.store.ts` only).
 
 ## Boundaries
 
-- Components never import `subscription.api.ts` directly — always `useSubscription`.
+- Components never import `subscription.api.ts` or `address.api.ts` directly — always the hook
+  (`useSubscription`, `useAddressPicker`); `components/address/*` takes the hook's state as a prop.
+- `ADDRESS_QUERY_KEY` is private to `useAddressPicker.ts` on purpose: one key, so an address added
+  from either flow refreshes the other, and nothing outside can invalidate it out of band.
 - Nothing in this folder does date/percentage FORMATTING for display — that stays in the feature
   component that renders it (`features/account/MembershipCard.tsx`), because a post-mapper `Date` is
   what a story fixture should hold, not a pre-formatted string tied to one locale.
@@ -83,4 +106,5 @@ client-side preview at all.
 `features/account/AccountScreen.tsx` + `MembershipCard.tsx`, `features/booking/ConfirmScreen.tsx` +
 `BookingPriceSummary.tsx`, `features/store/ProductDetailScreen.tsx` (writes to the cart),
 `features/cart/*` (owns every screen that reads it), `App.tsx` (hydrates it at boot alongside the
-booking draft and the session).
+booking draft and the session), `features/address/AddressScreen.tsx` +
+`features/cart/CartScreen.tsx` (both call `useAddressPicker`), `components/address/*` (renders it).

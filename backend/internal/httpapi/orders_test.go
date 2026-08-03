@@ -39,9 +39,11 @@ func (env *testEnv) seedSellableProductWithStock(t *testing.T, adminToken, price
 	return productID
 }
 
-// checkoutBody builds a single-line checkout request.
-func checkoutBody(productID string, quantity int) string {
-	return fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity":%d}]}`, productID, quantity)
+// checkoutBody builds a single-line checkout request against addressID — REQUIRED since
+// checkout closed the "no delivery address captured" gap (00037_order_delivery_address.sql);
+// every caller below supplies one from env.seedCustomerAndAddress.
+func checkoutBody(productID string, quantity int, addressID string) string {
+	return fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity":%d}],"delivery_address_id":%q}`, productID, quantity, addressID)
 }
 
 // ---------------------------------------------------------------------------
@@ -55,10 +57,10 @@ func TestCheckoutHappyPath(t *testing.T) {
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	productID := env.seedSellableProductWithStock(t, adminToken, "15999.00", 2)
 
-	customer, _ := env.seedCustomerAndAddress(t)
+	customer, customerAddress := env.seedCustomerAndAddress(t)
 	customerToken := env.token(t, customer, identity.RoleCustomer)
 
-	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 2), customerToken)
+	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 2, customerAddress), customerToken)
 	if resp.code != http.StatusCreated {
 		t.Fatalf("checkout = %d, want 201: %s", resp.code, resp.body)
 	}
@@ -120,10 +122,10 @@ func TestCheckoutPriceSurvivesLaterCatalogueChange(t *testing.T) {
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	productID := env.seedSellableProductWithStock(t, adminToken, "10000.00", 1)
 
-	customer, _ := env.seedCustomerAndAddress(t)
+	customer, customerAddress := env.seedCustomerAndAddress(t)
 	customerToken := env.token(t, customer, identity.RoleCustomer)
 
-	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1), customerToken)
+	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1, customerAddress), customerToken)
 	if resp.code != http.StatusCreated {
 		t.Fatalf("checkout = %d, want 201: %s", resp.code, resp.body)
 	}
@@ -163,10 +165,10 @@ func TestCheckoutRejectsWhenCartExceedsAvailableStock(t *testing.T) {
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	productID := env.seedSellableProductWithStock(t, adminToken, "5000.00", 1)
 
-	customer, _ := env.seedCustomerAndAddress(t)
+	customer, customerAddress := env.seedCustomerAndAddress(t)
 	customerToken := env.token(t, customer, identity.RoleCustomer)
 
-	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 2), customerToken)
+	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 2, customerAddress), customerToken)
 	if resp.code != http.StatusUnprocessableEntity {
 		t.Fatalf("checkout over stock = %d, want 422: %s", resp.code, resp.body)
 	}
@@ -202,7 +204,9 @@ func TestCheckoutRoleGuard(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1), testCase.token)
+			// The address need not be real: every case here is refused by the role gate before
+			// the handler ever reads the body.
+			resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1, uuid.NewString()), testCase.token)
 			if resp.code != testCase.want {
 				t.Errorf("got %d, want %d: %s", resp.code, testCase.want, resp.body)
 			}
@@ -220,9 +224,9 @@ func TestCustomerCannotViewSomeoneElsesOrder(t *testing.T) {
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	productID := env.seedSellableProductWithStock(t, adminToken, "2500.00", 1)
 
-	owner, _ := env.seedCustomerAndAddress(t)
+	owner, ownerAddress := env.seedCustomerAndAddress(t)
 	ownerToken := env.token(t, owner, identity.RoleCustomer)
-	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1), ownerToken)
+	resp := env.do(t, http.MethodPost, "/orders/checkout", checkoutBody(productID, 1, ownerAddress), ownerToken)
 	if resp.code != http.StatusCreated {
 		t.Fatalf("checkout = %d, want 201: %s", resp.code, resp.body)
 	}
@@ -258,10 +262,11 @@ func TestCheckoutMultiLineCart(t *testing.T) {
 	washerID := env.seedSellableProductWithStock(t, adminToken, "15999.00", 2)
 	fridgeID := env.seedSellableProductWithStock(t, adminToken, "31999.00", 1)
 
-	customer, _ := env.seedCustomerAndAddress(t)
+	customer, customerAddress := env.seedCustomerAndAddress(t)
 	customerToken := env.token(t, customer, identity.RoleCustomer)
 
-	body := fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity":2},{"product_id":%q,"quantity":1}]}`, washerID, fridgeID)
+	body := fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity":2},{"product_id":%q,"quantity":1}],"delivery_address_id":%q}`,
+		washerID, fridgeID, customerAddress)
 	resp := env.do(t, http.MethodPost, "/orders/checkout", body, customerToken)
 	if resp.code != http.StatusCreated {
 		t.Fatalf("checkout = %d, want 201: %s", resp.code, resp.body)
@@ -327,10 +332,10 @@ func TestCheckoutIdempotencyKeyReplayReturnsOriginalOrder(t *testing.T) {
 	adminToken := env.staffToken(t, identity.RoleAdmin)
 	productID := env.seedSellableProductWithStock(t, adminToken, "9999.00", 5)
 
-	customer, _ := env.seedCustomerAndAddress(t)
+	customer, customerAddress := env.seedCustomerAndAddress(t)
 	customerToken := env.token(t, customer, identity.RoleCustomer)
 
-	body := checkoutBody(productID, 1)
+	body := checkoutBody(productID, 1, customerAddress)
 	key := "checkout-" + uuid.NewString()
 
 	first := doWithIdempotency(t, env, http.MethodPost, "/orders/checkout", body, customerToken, key)

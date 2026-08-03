@@ -22,6 +22,7 @@ var ErrInvalidCoordinates = errors.New("address: latitude must be [-90,90] and l
 // Address is a saved location for a customer.
 type Address struct {
 	ID        uuid.UUID
+	UserID    uuid.UUID
 	Label     string
 	Line1     string
 	Line2     string
@@ -97,7 +98,7 @@ func (service *Service) Create(ctx context.Context, in NewAddress) (Address, err
 		}
 
 		out = Address{
-			ID: row.ID, Label: row.Label, Line1: row.Line1, Line2: row.Line2,
+			ID: row.ID, UserID: in.UserID, Label: row.Label, Line1: row.Line1, Line2: row.Line2,
 			City: row.City, Pincode: row.Pincode, Lat: in.Lat, Lng: in.Lng, IsDefault: row.IsDefault,
 		}
 		return nil
@@ -111,6 +112,13 @@ func (service *Service) Create(ctx context.Context, in NewAddress) (Address, err
 // ErrInvalidAddress is a validation failure the database caught (e.g. the pincode CHECK).
 var ErrInvalidAddress = errors.New("address: invalid")
 
+// ErrAddressNotFound is returned when Get names an address that does not exist. Deliberately
+// generic — a caller checking OWNERSHIP (e.g. internal/order.Service.Checkout, verifying a
+// checkout's delivery address belongs to the customer paying for it) must not be able to tell
+// "no such address" apart from "that address belongs to someone else" from this error alone,
+// or the API would leak which address ids exist to a caller who should not know.
+var ErrAddressNotFound = errors.New("address: not found")
+
 // List returns a customer's addresses, default first.
 func (service *Service) List(ctx context.Context, userID uuid.UUID) ([]Address, error) {
 	rows, err := sqlcgen.New(service.pool).ListAddressesByUser(ctx, userID)
@@ -120,9 +128,26 @@ func (service *Service) List(ctx context.Context, userID uuid.UUID) ([]Address, 
 	addresses := make([]Address, len(rows))
 	for index, row := range rows {
 		addresses[index] = Address{
-			ID: row.ID, Label: row.Label, Line1: row.Line1, Line2: row.Line2,
+			ID: row.ID, UserID: userID, Label: row.Label, Line1: row.Line1, Line2: row.Line2,
 			City: row.City, Pincode: row.Pincode, Lat: row.Lat, Lng: row.Lng, IsDefault: row.IsDefault,
 		}
 	}
 	return addresses, nil
+}
+
+// Get reads one address by id, unscoped — the caller decides who may see it. Checkout uses this
+// to verify a customer-supplied delivery address id actually belongs to the customer paying
+// (Address.UserID == the caller's own id) before ever writing it onto an order.
+func (service *Service) Get(ctx context.Context, id uuid.UUID) (Address, error) {
+	row, err := sqlcgen.New(service.pool).GetAddress(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Address{}, ErrAddressNotFound
+	}
+	if err != nil {
+		return Address{}, fmt.Errorf("reading address: %w", err)
+	}
+	return Address{
+		ID: row.ID, UserID: row.UserID, Label: row.Label, Line1: row.Line1, Line2: row.Line2,
+		City: row.City, Pincode: row.Pincode, Lat: row.Lat, Lng: row.Lng, IsDefault: row.IsDefault,
+	}, nil
 }

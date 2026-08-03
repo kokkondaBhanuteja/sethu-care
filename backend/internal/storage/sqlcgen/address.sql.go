@@ -93,6 +93,49 @@ func (q *Queries) CreateAddress(ctx context.Context, arg CreateAddressParams) (C
 	return i, err
 }
 
+const getAddress = `-- name: GetAddress :one
+SELECT
+  id, user_id, label, line1, line2, city, pincode, is_default,
+  ST_Y(geog::geometry)::float8 AS lat,
+  ST_X(geog::geometry)::float8 AS lng
+FROM addresses
+WHERE id = $1
+`
+
+type GetAddressRow struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Label     string
+	Line1     string
+	Line2     string
+	City      string
+	Pincode   string
+	IsDefault bool
+	Lat       float64
+	Lng       float64
+}
+
+// One address by id, WITH its owner — the ownership check a caller (internal/order.Service's
+// Checkout, capturing a delivery address at checkout time) needs before trusting an address id a
+// customer sent, the same lat/lng-from-geography shape ListAddressesByUser already uses.
+func (q *Queries) GetAddress(ctx context.Context, id uuid.UUID) (GetAddressRow, error) {
+	row := q.db.QueryRow(ctx, getAddress, id)
+	var i GetAddressRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Label,
+		&i.Line1,
+		&i.Line2,
+		&i.City,
+		&i.Pincode,
+		&i.IsDefault,
+		&i.Lat,
+		&i.Lng,
+	)
+	return i, err
+}
+
 const listAddressesByUser = `-- name: ListAddressesByUser :many
 SELECT
   id, label, line1, line2, city, pincode, is_default,

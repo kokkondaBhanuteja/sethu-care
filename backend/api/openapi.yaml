@@ -578,6 +578,7 @@ components:
       enum:
         - booking
         - provider
+        - order
       type: string
     AlertSummaryParams:
       additionalProperties: true
@@ -626,6 +627,7 @@ components:
         - lowRating
         - paymentFailed
         - dailySummary
+        - fulfilmentFailed
       type: string
     AlertsPage:
       additionalProperties: false
@@ -2404,6 +2406,9 @@ components:
     CheckoutRequest:
       additionalProperties: false
       properties:
+        delivery_address_id:
+          format: uuid
+          type: string
         lines:
           items:
             $ref: "#/components/schemas/CheckoutLineRequest"

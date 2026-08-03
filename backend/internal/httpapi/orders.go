@@ -75,6 +75,12 @@ type checkoutLineRequest struct {
 
 type checkoutRequest struct {
 	Lines []checkoutLineRequest `json:"lines"`
+	// DeliveryAddressID is REQUIRED — see order.ErrAddressRequired's own doc for why checkout
+	// refuses to place a product order without one, rather than leaving C3's fulfilment consumer
+	// to guess at the customer's default saved address (the gap this field closes). Must name one
+	// of the caller's OWN addresses; order.Service.Checkout verifies ownership before writing
+	// anything (order.ErrAddressNotOwned).
+	DeliveryAddressID string `json:"delivery_address_id" format:"uuid"`
 }
 
 type checkoutInput struct {
@@ -157,6 +163,13 @@ func (handler *OrderHandler) checkout(ctx context.Context, input *checkoutInput)
 		}
 		lines[index] = order.Line{ProductModelID: productID, Quantity: line.Quantity}
 	}
+	if input.Body.DeliveryAddressID == "" {
+		return nil, toHumaError(handler.log, order.ErrAddressRequired)
+	}
+	deliveryAddressID, err := parseUUID(input.Body.DeliveryAddressID, "delivery_address_id")
+	if err != nil {
+		return nil, toHumaError(handler.log, err)
+	}
 
 	var keyID uuid.UUID
 	haveKey := input.IdempotencyKey != ""
@@ -187,7 +200,9 @@ func (handler *OrderHandler) checkout(ctx context.Context, input *checkoutInput)
 		}
 	}
 
-	placed, err := handler.orders.Checkout(ctx, order.CheckoutInput{CustomerID: caller.ID, Lines: lines})
+	placed, err := handler.orders.Checkout(ctx, order.CheckoutInput{
+		CustomerID: caller.ID, Lines: lines, DeliveryAddressID: deliveryAddressID,
+	})
 	if err != nil {
 		return nil, toHumaError(handler.log, err)
 	}

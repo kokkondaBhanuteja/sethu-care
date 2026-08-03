@@ -22,25 +22,46 @@ const FRIDGE: CartLine = {
   quantity: 2,
 };
 
+const HOME_ADDRESS = "ad-home";
+const OFFICE_ADDRESS = "ad-office";
+
 // checkoutIdempotencyKey is what makes a retried checkout (C2 review, IMPORTANT 1) return the
 // ORIGINAL order instead of buying twice — see cart.api.ts's own doc. FAILS AGAINST UNIMPLEMENTED
 // CODE: before this export existed, submitCheckout sent no Idempotency-Key header at all.
 describe("checkoutIdempotencyKey", () => {
   it("is stable for the exact same cart across repeated calls — a retry must reproduce it", () => {
-    expect(checkoutIdempotencyKey([WASHER, FRIDGE])).toBe(checkoutIdempotencyKey([WASHER, FRIDGE]));
+    expect(checkoutIdempotencyKey([WASHER, FRIDGE], HOME_ADDRESS)).toBe(
+      checkoutIdempotencyKey([WASHER, FRIDGE], HOME_ADDRESS),
+    );
   });
 
   it("does not depend on line ORDER — the same cart reloaded from storage in a different order", () => {
-    expect(checkoutIdempotencyKey([WASHER, FRIDGE])).toBe(checkoutIdempotencyKey([FRIDGE, WASHER]));
+    expect(checkoutIdempotencyKey([WASHER, FRIDGE], HOME_ADDRESS)).toBe(
+      checkoutIdempotencyKey([FRIDGE, WASHER], HOME_ADDRESS),
+    );
   });
 
   it("changes when the quantity changes — that is a genuinely different purchase", () => {
     const changedQuantity: CartLine = { ...WASHER, quantity: 2 };
-    expect(checkoutIdempotencyKey([WASHER])).not.toBe(checkoutIdempotencyKey([changedQuantity]));
+    expect(checkoutIdempotencyKey([WASHER], HOME_ADDRESS)).not.toBe(
+      checkoutIdempotencyKey([changedQuantity], HOME_ADDRESS),
+    );
   });
 
   it("changes when a line is added or removed", () => {
-    expect(checkoutIdempotencyKey([WASHER])).not.toBe(checkoutIdempotencyKey([WASHER, FRIDGE]));
+    expect(checkoutIdempotencyKey([WASHER], HOME_ADDRESS)).not.toBe(
+      checkoutIdempotencyKey([WASHER, FRIDGE], HOME_ADDRESS),
+    );
+  });
+
+  // The delivery address is part of WHAT IS BEING BOUGHT, not a detail beside it — see cart.api.ts's
+  // own doc. Without this, a customer who corrects their address after an ambiguous failure and taps
+  // Checkout again gets the ORIGINAL order replayed back, and the appliance is delivered to the
+  // address they just corrected away from, silently.
+  it("changes when the delivery address changes — the same cart to a different door is a different purchase", () => {
+    expect(checkoutIdempotencyKey([WASHER, FRIDGE], HOME_ADDRESS)).not.toBe(
+      checkoutIdempotencyKey([WASHER, FRIDGE], OFFICE_ADDRESS),
+    );
   });
 });
 

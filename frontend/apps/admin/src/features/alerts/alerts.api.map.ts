@@ -63,6 +63,7 @@ export function composeAlertSummary(params: ApiAlertSummaryParams): string {
 /** The §8 engine's rule codes, worded for the trigger audit. Unknown codes pass through honestly. */
 const TRIGGER_RULE_LABELS: Readonly<Record<string, string>> = {
   "booking.escalated": "Booking escalated to ops",
+  "appliance.sold": "Appliance sold — delivery booking due",
 };
 
 export function mapTrigger(trigger: ApiAlertTrigger): AlertTrigger {

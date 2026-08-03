@@ -66,8 +66,8 @@ func newFulfilmentEnv(t *testing.T) *fulfilmentEnv {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	catalogService := catalog.New(pool)
-	orderService := order.NewService(pool, catalogService)
 	addressService := address.New(pool)
+	orderService := order.NewService(pool, catalogService, addressService)
 	bookingService := booking.NewService(pool)
 	ledgerService := ledger.NewService(pool)
 	opsService := ops.New(pool, bookingService)

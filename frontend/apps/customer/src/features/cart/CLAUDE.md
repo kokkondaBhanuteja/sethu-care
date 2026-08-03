@@ -10,13 +10,13 @@ detail with deliberately no buy button; this feature is the hand-off it left for
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `cart.types.ts`                 | `OrderPlaced`/`OrderPayment` (post-mapper); re-exports `CartLine` from `../../queries/cart.types` |
 | `cart.constants.ts`             | Query keys for the order read; `ORDER_PAYMENT_POLL_MS`                    |
-| `cart.api.ts`                    | **The only data boundary.** `submitCheckout` (+ `checkoutIdempotencyKey`), `fetchOrder` |
+| `cart.api.ts`                    | **The only data boundary** for orders. `submitCheckout` (+ `checkoutIdempotencyKey`), `fetchOrder` |
 | `cart.api.map.ts`                | Pure mappers off `OrderResponse`                                          |
 | `cart.api.test.ts`               | `checkoutIdempotencyKey`'s stability/order-independence; the mappers' collapse-to-null and status-default cases |
 | `cart.fixtures.ts`               | Post-mapper fixtures, imported by stories only                            |
 | `CartBody.tsx`                   | The line list — props only                                                |
 | `CartEmpty.tsx`                  | Standalone empty state, with a way back to the store                      |
-| `CartScreen.tsx`                 | Data-owning: the cart, the checkout mutation                              |
+| `CartScreen.tsx`                 | Data-owning: the cart, the delivery address, the checkout mutation        |
 | `OrderPaymentBody.tsx`           | The placed order's payment — props only                                   |
 | `OrderPaymentScreen.tsx`         | Data-owning: polls `getOrder` while the order is non-terminal              |
 
@@ -48,6 +48,31 @@ best-effort cart adds nothing on top of a race the backend already accepts; a se
 remove that race, only move where it lives — while adding a whole table for carts that are mostly
 abandoned.
 
+## The delivery address is part of the purchase — chosen HERE, before checkout fires
+
+`POST /orders/checkout` requires `delivery_address_id` (`internal/order`'s `ErrAddressRequired`;
+`backend/db/migrations/00037_order_delivery_address.sql` carries the reasoning). Before that field
+existed, C3's fulfilment consumer had to fall back to the customer's DEFAULT saved address — and a
+first-time buyer with none got no delivery booking at all, silently. So the address is captured at
+the moment of purchase, like a booking's always has been.
+
+**`CartScreen` renders the SAME picker the booking flow's address step does** —
+`components/address/AddressPicker`, driven by `queries/useAddressPicker` — under the cart's lines.
+It is a shared component, not a second copy: the list, the add-address sheet, the validation and the
+four data states moved UP out of `features/address` when this screen needed them, because features
+must not import sibling features (Part 3.2, the same promotion `queries/cart.store.ts` already went
+through in the other direction for `features/store` + this feature). The alternatives were both
+worse — a forked list and add-sheet would be two places to fix the next time the `addresses` CHECK
+changes, and a separate `/cart/address` route would need the chosen id to survive a navigation,
+which means a whole store for one string.
+
+**Checkout is disabled until an address is chosen, and the ActionBar says why.** The total stays
+visible either way; the caption gains a second line (`cart:delivery.required`) while the button is
+inert, because a disabled primary with no explanation is a screen the customer decides is broken.
+A customer with NOTHING saved gets the picker's empty state — the explanatory line and the "Add new
+address" button — and the address they then type is auto-selected, so adding one is the same gesture
+as choosing one. That case is the entire reason the field exists; it must never dead-end.
+
 ## Business logic
 
 - **Prices shown while shopping are a PREVIEW, never claimed as final.** `CartLine.unitPricePaise`
@@ -62,11 +87,21 @@ abandoned.
   every line itself from the catalogue's current sellable price
   (`internal/order.Service.Checkout`); see `cart.api.ts`'s `submitCheckout` doc.
 - **Checkout carries a deterministic `Idempotency-Key`**, derived from the cart's own sorted
-  contents (`cart.api.ts`'s `checkoutIdempotencyKey`) — a retry of the SAME cart (network failure,
-  a double-tapped Checkout button, a reload mid-flight) returns the ORIGINAL order instead of
-  buying twice, the same header `../booking/usePlaceBooking.ts` sends for `createDraftBooking`.
-  Changing the cart before retrying mints a different key, on purpose: that is a genuinely
-  different intent, not a replay.
+  contents AND the chosen delivery address (`cart.api.ts`'s `checkoutIdempotencyKey`) — a retry of
+  the SAME purchase (network failure, a double-tapped Checkout button, a reload mid-flight) returns
+  the ORIGINAL order instead of buying twice, the same header `../booking/usePlaceBooking.ts` sends
+  for `createDraftBooking`. Changing the cart before retrying mints a different key, on purpose:
+  that is a genuinely different intent, not a replay.
+  **The ADDRESS is in the key for that same reason** — a purchase is "these appliances, to THIS
+  door", not just "these appliances". The backend replays a key by returning the first response it
+  stored for it (`audit.ReplayCustomerAction`) and never compares the retried body, so leaving the
+  address out would mean a customer who CORRECTS their address after an ambiguous failure — the one
+  realistic reason anyone changes only the address and taps Checkout again — gets the original order
+  handed back and a refrigerator delivered, silently, to the address they just corrected away from.
+  The mirror cost is real and accepted: a first order that actually succeeded plus a changed address
+  yields a SECOND order rather than a replay. It is the better failure (visible, and cancellable)
+  and much harder to reach, since a successful checkout clears the cart and replaces this screen
+  with the payment screen. `cart.api.test.ts` pins the address dimension.
 - **Stock is CHECKED at checkout, never reserved by this app either.** A 422
   (`order.ErrInsufficientStock`) surfaces through the app-wide mutation-error toast
   (`lib/query/queryClient.ts`) — this feature does not attempt to pre-validate quantity against
@@ -103,14 +138,21 @@ abandoned.
 
 - `CartBody`/`OrderPaymentBody` stay props-only.
 - `cart.fixtures.ts` is imported by stories only.
-- This feature imports `../../queries/cart.store`/`cart.types` (app-shared) and nothing from
-  `../store` — the hand-off runs the other way (`../store/CartLink.tsx`, a plain route reference,
-  and `ProductDetailScreen.tsx`'s own `addLine` call).
+- This feature imports `../../queries/cart.store`/`cart.types`/`useAddressPicker` and
+  `../../components/address/AddressPicker` (all app-shared) and nothing from `../store` or
+  `../address` — the hand-off runs the other way (`../store/CartLink.tsx`, a plain route reference,
+  and `ProductDetailScreen.tsx`'s own `addLine` call), and the address picker is reached through the
+  shared layers rather than through the sibling feature that used to own it.
+- `cart.api.ts` is the boundary for ORDERS only. Addresses are `queries/address.api.ts` — this
+  feature never calls `listAddresses`/`createAddress` itself.
 
 ## Impacted modules
 
 `App.tsx`'s route table (`/cart`, `/orders/:orderId/payment`, both behind `RequireAuth`, plus the
-cart store's own `hydrate()` call alongside the booking draft's), `routes/routes.constants.ts`
+cart store's own `hydrate()` call alongside the booking draft's), `components/address/*` +
+`queries/address.api.ts` + `queries/useAddressPicker.ts` (the shared picker this screen now renders,
+promoted out of `features/address`), two new `cart` i18n keys in all three locales
+(`delivery.title`, `delivery.required`), `routes/routes.constants.ts`
 (`ROUTES.cart`/`orderPayment`, `ROUTE_PATTERNS.cart`/`orderPayment` — neither is a `TABS` entry or a
 `PUBLIC_ROUTES` entry: cart needs no session to build, but checkout does, so the whole screen sits
 behind the guard), the `cart` i18n namespace (en/hi/te, real translations), `../store`'s

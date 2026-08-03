@@ -119,6 +119,54 @@ describe("mapAlert", () => {
   });
 });
 
+describe("mapAlert — the ORDER subject", () => {
+  // A fulfilment failure names the paid ORDER, because the booking it would have named is exactly
+  // what could not be created. The kind must survive the mapping: labelling it `booking` would
+  // send an operator to a booking detail screen for a booking that does not exist.
+  const orderAlert = apiAlert({
+    id: "a7000000-0000-4000-8000-000000000009",
+    type: "fulfilmentFailed",
+    titleParams: { reference: "#O-9001AC22" },
+    summaryParams: { reference: "#O-9001AC22", service: "", zone: "" },
+    subject: {
+      id: "9001ac22-0000-4000-8000-000000000001",
+      kind: "order",
+      reference: "#O-9001AC22",
+    },
+  });
+
+  it("keeps the order kind and its #O- reference", () => {
+    const mapped = mapAlert(orderAlert);
+    expect(mapped.type).toBe("fulfilmentFailed");
+    expect(mapped.subject?.kind).toBe("order");
+    expect(mapped.subject?.reference).toBe("#O-9001AC22");
+  });
+
+  it("summarises to the reference alone — an order alert has no service or zone to join", () => {
+    expect(mapAlert(orderAlert).summary).toBe("#O-9001AC22");
+  });
+
+  it("degrades to no related record: the server has no booking to fill one from", () => {
+    const detail = mapAlertDetail(
+      apiDetail({
+        ...orderAlert,
+        description:
+          "This order is paid, but its delivery-and-install booking could not be created automatically.",
+        trigger: {
+          rule: "appliance.sold",
+          threshold: "delivery booking created",
+          actual: "no delivery booking",
+        },
+        relatedRecord: null,
+        history: [],
+      }),
+    );
+    expect(detail.relatedRecord).toBeNull();
+    expect(detail.history).toEqual([]);
+    expect(detail.trigger.rule).toBe("Appliance sold — delivery booking due");
+  });
+});
+
 describe("mapTrigger", () => {
   it("words the known rule code and passes the state expressions through mono", () => {
     const trigger = mapTrigger({
@@ -131,6 +179,16 @@ describe("mapTrigger", () => {
       threshold: "state = ESCALATED",
       actual: "SEARCHING → ESCALATED",
     });
+  });
+
+  it("words the fulfilment failure's rule code", () => {
+    const trigger = mapTrigger({
+      rule: "appliance.sold",
+      threshold: "delivery booking created",
+      actual: "no delivery booking",
+    });
+    expect(trigger.rule).toBe("Appliance sold — delivery booking due");
+    expect(trigger.actual).toBe("no delivery booking");
   });
 
   it("passes an unknown rule code through honestly", () => {

@@ -254,17 +254,26 @@ type applianceSoldPayload struct {
 // Idempotent: booking.Service.ExistsForProductUnit is checked first, so a redelivered event
 // never creates a second delivery booking for the same serial.
 //
-// THE ACKNOWLEDGED GAP: checkout (slice C2) never captured a delivery address on the order — see
-// docs/superpowers/specs/2026-08-01-appliance-store-design.md's own instruction to say so rather
-// than paper over it. This falls back to the customer's DEFAULT saved address
-// (internal/address.Service.List, default-first). If the customer has never saved one (or the
-// resolved address fails booking.Create's serviceability/operating-hours gates, or those gates
-// are otherwise unsatisfied), the unit is still sold and warranted — that already committed in
-// ClaimUnits — but NO booking can be created, because bookings.address_id is NOT NULL and there
-// is nothing honest to put there. This is logged at ERROR and the event is acknowledged (returns
-// nil, not retried forever — retrying cannot manufacture an address), which means: A HUMAN MUST
-// NOTICE THIS LOG LINE AND CREATE THE DELIVERY BOOKING BY HAND. Nothing today pages ops for it
-// automatically; that is the honest limit of this slice, not an oversight papered over.
+// THE ADDRESS: checkout (internal/order.Service.Checkout, since
+// 00037_order_delivery_address.sql closed the gap the design doc originally flagged) now
+// CAPTURES the delivery address the customer chose, and resolveDeliveryAddressID (below) uses
+// it directly — never the customer's default saved address, which could be a different address
+// entirely from the one they picked for THIS purchase. The customer's DEFAULT saved address is
+// still consulted, but ONLY as a fallback for an order placed before that migration existed (or
+// written by some future direct writer that forgot to set it) — see resolveDeliveryAddressID's
+// own doc.
+//
+// THE FOUR FAILURE PATHS this cannot recover from automatically — no delivery address at all (an
+// order with neither its own captured address nor a default saved one), no installation variant
+// configured, booking.Create itself refusing (e.g. the address fails serviceability), or the
+// immediate Confirm failing — are handled identically by failFulfilment (below): logged at ERROR
+// with a short, stable, machine-filterable "reason" so they are distinguishable from a log line
+// alone, AND recorded as a CRITICAL, acknowledgement-requiring alert against the order
+// (internal/alert.Service.RecordFulfilmentFailure) so an operator actually sees "this paid order
+// has no delivery booking" in the admin console rather than relying on someone grepping logs. The
+// event is still acknowledged (returns nil, not retried forever) in every case — retrying cannot
+// manufacture an address or a variant, and internal/outbox's at-least-once retry has no backoff
+// ceiling.
 func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 	return func(ctx context.Context, event outbox.Event) error {
 		var payload applianceSoldPayload
@@ -280,29 +289,28 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 			return nil
 		}
 
-		addresses, err := deps.Address.List(ctx, payload.CustomerID)
+		placedOrder, err := deps.Order.Get(ctx, payload.OrderID)
 		if err != nil {
-			return fmt.Errorf("listing addresses for customer %s: %w", payload.CustomerID, err)
+			// A genuine read failure (or an order that vanished, which should never happen for an
+			// order this event itself names) — worth retrying, not one of the four "ops must act"
+			// causes below.
+			return fmt.Errorf("reading order %s for its delivery address: %w", payload.OrderID, err)
 		}
-		deliveryAddressID, found := defaultAddressID(addresses)
+
+		deliveryAddressID, found, err := resolveDeliveryAddressID(ctx, deps, placedOrder, payload.CustomerID)
+		if err != nil {
+			return err
+		}
 		if !found {
-			// C3 review minor: every failure branch below logs at ERROR with its own message, but
-			// they used to be indistinguishable in shape (log + swallow); "reason" is a short,
-			// stable, machine-filterable code precisely so ops tooling (or a human grepping logs)
-			// can tell "no address on file" apart from "no installation variant configured" apart
-			// from a genuine Create/Confirm failure, rather than lumping all four appliance-store
-			// fulfilment failures into one undifferentiated bucket.
-			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
-				"reason", "no_saved_address",
-				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "customer_id", payload.CustomerID)
+			failFulfilment(ctx, deps, event.ID, payload.OrderID, "no_delivery_address", nil,
+				"product_unit_id", payload.ProductUnitID, "customer_id", payload.CustomerID)
 			return nil
 		}
 
 		variant, err := deps.Catalog.GetActiveVariantForServiceSlug(ctx, applianceInstallationServiceSlug)
 		if err != nil {
-			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
-				"reason", "no_installation_variant",
-				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "err", err)
+			failFulfilment(ctx, deps, event.ID, payload.OrderID, "no_installation_variant", err,
+				"product_unit_id", payload.ProductUnitID)
 			return nil
 		}
 
@@ -322,9 +330,8 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 			return nil
 		}
 		if err != nil {
-			deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand",
-				"reason", "create_failed",
-				"order_id", payload.OrderID, "product_unit_id", payload.ProductUnitID, "err", err)
+			failFulfilment(ctx, deps, event.ID, payload.OrderID, "create_failed", err,
+				"product_unit_id", payload.ProductUnitID)
 			return nil
 		}
 
@@ -334,12 +341,54 @@ func handleApplianceSold(deps ConsumerDeps) outbox.Handler {
 		if _, err := deps.Booking.Apply(ctx, created.BookingID, booking.ActionConfirm, booking.TransitionInput{
 			Actor: nil, ActorRole: identity.RoleAdmin,
 		}); err != nil {
-			deps.Logger.Error("appliance store: delivery booking created but could not be confirmed; ops must confirm it by hand",
-				"reason", "confirm_failed",
-				"booking_id", created.BookingID, "order_id", payload.OrderID, "err", err)
+			failFulfilment(ctx, deps, event.ID, payload.OrderID, "confirm_failed", err,
+				"booking_id", created.BookingID)
 			return nil
 		}
 		return nil
+	}
+}
+
+// resolveDeliveryAddressID is the address handleApplianceSold books the delivery-and-install
+// visit against. The address CAPTURED AT CHECKOUT (placedOrder.DeliveryAddressID) wins whenever
+// it is set — that is the customer's own choice for THIS purchase, verified at checkout time to
+// belong to them (internal/order.Service.Checkout). It falls back to the customer's DEFAULT
+// saved address (internal/address.Service.List, default-first) only for an order that has none —
+// in practice, one placed before 00037_order_delivery_address.sql existed. found=false means
+// neither exists: nothing honest to put in bookings.address_id (NOT NULL), the one case this
+// consumer still cannot recover from automatically.
+func resolveDeliveryAddressID(ctx context.Context, deps ConsumerDeps, placedOrder order.Order, customerID uuid.UUID) (uuid.UUID, bool, error) {
+	if placedOrder.DeliveryAddressID != nil {
+		return *placedOrder.DeliveryAddressID, true, nil
+	}
+	addresses, err := deps.Address.List(ctx, customerID)
+	if err != nil {
+		return uuid.UUID{}, false, fmt.Errorf("listing addresses for customer %s: %w", customerID, err)
+	}
+	id, found := defaultAddressID(addresses)
+	return id, found, nil
+}
+
+// failFulfilment is handleApplianceSold's one path for "ops must act by hand": it logs at ERROR
+// with a short, stable, machine-filterable "reason" — so the four distinct causes (no delivery
+// address, no installation variant, Create failed, Confirm failed) are recoverable from logs
+// rather than lumped into one undifferentiated bucket, the C3 review's own minor finding — AND
+// records a CRITICAL, acknowledgement-requiring alert against the order
+// (internal/alert.Service.RecordFulfilmentFailure): a paid order with no delivery booking is
+// worth an operator's attention in the admin console, not only a log line nobody reads.
+// Recording the alert is best-effort — a failure to record it is itself logged, but never turns
+// "ops must create this booking by hand" into a retried event, since retrying cannot fix any of
+// these causes either way.
+func failFulfilment(ctx context.Context, deps ConsumerDeps, sourceEventID, orderID uuid.UUID, reason string, cause error, logArgs ...any) {
+	args := append([]any{"reason", reason, "order_id", orderID}, logArgs...)
+	if cause != nil {
+		args = append(args, "err", cause)
+	}
+	deps.Logger.Error("appliance store: cannot auto-create delivery booking; ops must create it by hand", args...)
+
+	if alertErr := deps.Alert.RecordFulfilmentFailure(ctx, sourceEventID, orderID); alertErr != nil {
+		deps.Logger.Error("appliance store: failed to record the fulfilment-failure alert",
+			"err", alertErr, "order_id", orderID, "reason", reason)
 	}
 }
 

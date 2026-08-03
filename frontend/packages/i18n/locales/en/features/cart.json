@@ -10,6 +10,10 @@
     "subtitle": "Browse the store to add an appliance.",
     "browse": "Browse the store"
   },
+  "delivery": {
+    "title": "Delivery address",
+    "required": "Choose a delivery address to continue"
+  },
   "summary": {
     "total": "Total {{amount}}",
     "checkout": "Checkout",

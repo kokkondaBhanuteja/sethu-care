@@ -21,6 +21,12 @@ export interface NewAddress {
 
 // THE ONLY DATA BOUNDARY for addresses. Both operations need a session — an address belongs to a
 // customer, so unlike the catalog these are behind the guard.
+//
+// It lives HERE rather than in features/address because two features now ask the same question
+// "where is this going?": the booking flow's address step and the appliance store's checkout
+// (POST /orders/checkout's delivery_address_id — see backend/internal/order's ErrAddressRequired).
+// Features must not import sibling features, so the shared half moved up (Part 3.2), the same
+// promotion cart.store.ts already went through for features/store + features/cart.
 
 /**
  * Narrow a wire address into one the screens can render.

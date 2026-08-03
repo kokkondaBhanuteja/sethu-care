@@ -10,10 +10,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/kokkondaBhanuteja/sethu-care/internal/alert"
+	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/outbox"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/topics"
 )
@@ -322,5 +326,80 @@ func TestAdminAuditEntryAndAdmins(t *testing.T) {
 	}
 	if actor := asObject(t, adminItems[0]); actor["name"] != "Staff" {
 		t.Errorf("audit admin = %v", actor)
+	}
+}
+
+// The appliance store's fulfilment failure, carried all the way out to the operator (slice C3).
+// A CRITICAL alert whose subject is an ORDER is the FIRST alert in this system that does not name
+// a booking — which is exactly the point: the booking is what could not be created. This pins the
+// three things the transport layer had to learn, each of which was previously a way to mislead an
+// operator: the new kind reaches the wire as `fulfilmentFailed` (before, the exhaustive switch did
+// not compile), the subject reaches it as `order` (before, anything that was not a provider was
+// labelled a booking), and its reference is projected as `#O-` (before, it printed as `#B-` and
+// read as a booking id that resolves to nothing).
+func TestAdminAlertSurfacesFulfilmentFailureAgainstAnOrder(t *testing.T) {
+	env := newServer(t)
+	adminToken := env.staffToken(t, identity.RoleAdmin)
+
+	// Produced exactly as internal/app's failFulfilment produces it. alerts.subject_id carries no
+	// foreign key (migration 00019 — it points at a booking, a provider or now an order), so the
+	// order needs no row of its own for this projection to be exercised.
+	orderID := uuid.New()
+	if err := alert.NewService(env.pool).RecordFulfilmentFailure(context.Background(), uuid.New(), orderID); err != nil {
+		t.Fatalf("RecordFulfilmentFailure: %v", err)
+	}
+
+	feed := env.do(t, http.MethodGet, "/ops/alerts", "", adminToken)
+	if feed.code != http.StatusOK {
+		t.Fatalf("GET /ops/alerts = %d: %s", feed.code, feed.body)
+	}
+	items := asArray(t, feed.json["items"])
+	if len(items) != 1 {
+		t.Fatalf("alerts = %v, want exactly the fulfilment failure", items)
+	}
+	alertItem := asObject(t, items[0])
+	if alertItem["type"] != "fulfilmentFailed" || alertItem["severity"] != "critical" {
+		t.Errorf("alert = %v/%v, want fulfilmentFailed/critical", alertItem["type"], alertItem["severity"])
+	}
+	if alertItem["requiresAcknowledgement"] != true {
+		t.Errorf("requiresAcknowledgement = %v, want true — money moved with nothing scheduled", alertItem["requiresAcknowledgement"])
+	}
+	subject := asObject(t, alertItem["subject"])
+	if subject["kind"] != "order" {
+		t.Errorf("subject kind = %v, want order — an ORDER labelled a booking sends ops to a record that does not exist", subject["kind"])
+	}
+	if subject["id"] != orderID.String() {
+		t.Errorf("subject id = %v, want the paid order %s", subject["id"], orderID)
+	}
+	wantReference := "#O-" + strings.ToUpper(strings.ReplaceAll(orderID.String(), "-", "")[:8])
+	if subject["reference"] != wantReference {
+		t.Errorf("subject reference = %v, want %s", subject["reference"], wantReference)
+	}
+
+	detail := env.do(t, http.MethodGet, "/ops/alerts/"+mustString(t, alertItem, "id"), "", adminToken)
+	if detail.code != http.StatusOK {
+		t.Fatalf("GET /ops/alerts/{id} = %d: %s", detail.code, detail.body)
+	}
+	// The description is the only place an operator is told what to DO, because this alert has no
+	// record to open: the console has no order detail screen (see apps/admin's alerts.links.ts).
+	description := mustString(t, detail.json, "description")
+	if !strings.Contains(description, "by hand") {
+		t.Errorf("description = %q, want the create-it-by-hand instruction", description)
+	}
+	trigger := asObject(t, detail.json["trigger"])
+	if trigger["rule"] != "appliance.sold" || trigger["actual"] != "no delivery booking" {
+		t.Errorf("trigger = %v, want the appliance.sold audit", trigger)
+	}
+	// And it degrades honestly rather than describing a booking that does not exist: the detail
+	// query joins BOOKINGS on subject_id, which an order id matches nothing in.
+	if detail.json["relatedRecord"] != nil {
+		t.Errorf("relatedRecord = %v, want null for an ORDER subject", detail.json["relatedRecord"])
+	}
+	if history := asArray(t, detail.json["history"]); len(history) != 0 {
+		t.Errorf("history = %v, want empty — there is no booking whose transitions to show", history)
+	}
+	// Critical alerts cannot be muted, and the ceiling is shown up front.
+	if detail.json["canMute"] != false {
+		t.Errorf("canMute = %v, want false", detail.json["canMute"])
 	}
 }

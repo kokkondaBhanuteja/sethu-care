@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "@sethu/i18n";
 import { Button, Input, Label, Sheet, SheetContent, SheetHeader, SheetTitle } from "@sethu/ui-web";
 
-import type { NewAddress } from "./address.api";
+import type { NewAddress } from "../../queries/address.api";
 
 export interface AddressFormSheetProps {
   open: boolean;

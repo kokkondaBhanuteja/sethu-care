@@ -4,7 +4,7 @@ import { ActionBar, AppBar, Button, MobileShell } from "@sethu/ui-web";
 
 import { AddressBody } from "./AddressBody";
 import { AddressFormSheet } from "./AddressFormSheet";
-import type { CustomerAddress } from "./address.api";
+import type { CustomerAddress } from "../../queries/address.api";
 
 const addresses: CustomerAddress[] = [
   {
@@ -37,6 +37,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The booking flow's frame: no action bar at all until something is selected. */
 function Framed({
   children,
   canContinue = true,
@@ -53,6 +54,42 @@ function Framed({
             <Button className="h-12 w-full">Use this address</Button>
           </ActionBar>
         ) : undefined
+      }
+    >
+      {children}
+    </MobileShell>
+  );
+}
+
+/**
+ * The appliance store's checkout frame: the SAME list under the cart's own lines, so the bar always
+ * shows the total and Checkout is disabled — with a reason — until an address is chosen.
+ */
+function CheckoutFramed({
+  children,
+  canContinue = true,
+}: {
+  children: React.ReactNode;
+  canContinue?: boolean;
+}) {
+  return (
+    <MobileShell
+      appBar={<AppBar title="Cart" showBack backLabel="Back" onBack={() => {}} />}
+      actionBar={
+        <ActionBar
+          caption={
+            <>
+              <span className="block">Total ₹25,999</span>
+              {canContinue ? null : (
+                <span className="block">Choose a delivery address to continue</span>
+              )}
+            </>
+          }
+        >
+          <Button className="h-12 w-full" disabled={!canContinue}>
+            Checkout
+          </Button>
+        </ActionBar>
       }
     >
       {children}
@@ -119,6 +156,40 @@ export const FormSaving: Story = {
       <AddressBody {...args} />
       <AddressFormSheet open onOpenChange={() => {}} onSave={() => {}} isSaving />
     </Framed>
+  ),
+};
+
+/**
+ * The appliance store's checkout, with an address already chosen. Same component, different
+ * heading — the list answers "where does the washing machine go?" here, not "where is the
+ * technician going?".
+ */
+export const CheckoutDelivery: Story = {
+  render: (args) => {
+    const [selected, setSelected] = useState<string | null>("ad-1");
+    return (
+      <CheckoutFramed>
+        <AddressBody
+          {...args}
+          title="Delivery address"
+          selectedId={selected}
+          onSelect={setSelected}
+        />
+      </CheckoutFramed>
+    );
+  },
+};
+
+/**
+ * A first-time buyer at checkout: nothing saved, Checkout inert and SAYING why, and the one way
+ * forward is the add button. This is the case POST /orders/checkout's required delivery_address_id
+ * exists for — the customer must be able to add an address and carry on, never dead-end here.
+ */
+export const CheckoutNoAddressYet: Story = {
+  render: (args) => (
+    <CheckoutFramed canContinue={false}>
+      <AddressBody {...args} title="Delivery address" addresses={[]} selectedId={null} />
+    </CheckoutFramed>
   ),
 };
 

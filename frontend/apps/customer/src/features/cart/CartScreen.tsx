@@ -6,6 +6,8 @@ import { formatPaise } from "@sethu/domain";
 import { useTranslation } from "@sethu/i18n";
 import { ActionBar, AppBar, Button, MobileShell, Skeleton } from "@sethu/ui-web";
 
+import { AddressPicker } from "../../components/address/AddressPicker";
+import { useAddressPicker } from "../../queries/useAddressPicker";
 import { useCartStore } from "../../queries/cart.store";
 import { ROUTES } from "../../routes/routes.constants";
 import { CartBody } from "./CartBody";
@@ -13,15 +15,23 @@ import { CartEmpty } from "./CartEmpty";
 import { submitCheckout } from "./cart.api";
 
 /**
- * The cart: line list, running total, checkout. Behind RequireAuth (App.tsx) — checkout is role
- * CUSTOMER only, so there is nothing useful for an anonymous visitor to do here.
+ * The cart: line list, delivery address, running total, checkout. Behind RequireAuth (App.tsx) —
+ * checkout is role CUSTOMER only, so there is nothing useful for an anonymous visitor to do here.
  *
- * No QueryBoundary: the cart itself is not a server read (see cart.store.ts's own doc for why it
- * is client-state), so its data states are `isHydrated` (loading) and `lines.length === 0`
- * (empty) rather than a query's isLoading/isError. A failed CHECKOUT is a WRITE failure, surfaced
- * by the app-wide mutation-error toast (lib/query/queryClient.ts) — the same reasoning
- * ../booking/ConfirmScreen.tsx and every other write-heavy screen in this app already relies on,
- * so this screen does not duplicate an inline error banner for it.
+ * THE ADDRESS IS PART OF THE PURCHASE, not a step after it. `POST /orders/checkout` requires
+ * `delivery_address_id` (internal/order's `ErrAddressRequired`), so the picker sits on this screen,
+ * under the lines, and Checkout stays disabled until one is chosen. It is the SAME picker the
+ * booking flow's address step renders (components/address/AddressPicker) — including its empty
+ * state, which is what lets a first-time buyer add an address and carry on instead of dead-ending
+ * on a button that can never be enabled.
+ *
+ * No QueryBoundary around the CART: the cart itself is not a server read (see cart.store.ts's own
+ * doc for why it is client-state), so its data states are `isHydrated` (loading) and
+ * `lines.length === 0` (empty) rather than a query's isLoading/isError. The address list IS a server
+ * read, and AddressPicker carries its own four states. A failed CHECKOUT is a WRITE failure,
+ * surfaced by the app-wide mutation-error toast (lib/query/queryClient.ts) — the same reasoning
+ * ../booking/ConfirmScreen.tsx and every other write-heavy screen in this app already relies on, so
+ * this screen does not duplicate an inline error banner for it.
  */
 export function CartScreen() {
   const { t } = useTranslation("cart");
@@ -35,6 +45,9 @@ export function CartScreen() {
   const removeLine = useCartStore((state) => state.removeLine);
   const clear = useCartStore((state) => state.clear);
 
+  const addressPicker = useAddressPicker();
+  const deliveryAddressId = addressPicker.selectedId;
+
   const totalPaise = useMemo(
     () => lines.reduce((sum, line) => sum + line.unitPricePaise * line.quantity, 0),
     [lines],
@@ -47,8 +60,8 @@ export function CartScreen() {
     // mutation-error toast (lib/query/queryClient.ts) fires, and — just as important — the cart is
     // NOT cleared and the customer is NOT navigated away from an order that may already exist
     // server-side with nothing on screen to show for it.
-    mutationFn: async () => {
-      const placed = await submitCheckout(lines);
+    mutationFn: async (addressId: string) => {
+      const placed = await submitCheckout(lines, addressId);
       if (!placed) {
         throw new Error("Checkout succeeded but the order response could not be read");
       }
@@ -82,12 +95,23 @@ export function CartScreen() {
         lines.length > 0 ? (
           <ActionBar
             platform={platform}
-            caption={t("summary.total", { amount: formatPaise(totalPaise) })}
+            caption={
+              <>
+                <span className="block">
+                  {t("summary.total", { amount: formatPaise(totalPaise) })}
+                </span>
+                {/* Say WHY the button is inert. A disabled primary with no explanation is a screen
+                    the customer decides is broken. */}
+                {deliveryAddressId ? null : <span className="block">{t("delivery.required")}</span>}
+              </>
+            }
           >
             <Button
               className="h-12 w-full"
-              disabled={checkout.isPending}
-              onClick={() => void checkout.mutate()}
+              disabled={checkout.isPending || !deliveryAddressId}
+              onClick={() => {
+                if (deliveryAddressId) checkout.mutate(deliveryAddressId);
+              }}
             >
               {checkout.isPending ? t("summary.placing") : t("summary.checkout")}
             </Button>
@@ -100,12 +124,15 @@ export function CartScreen() {
       ) : lines.length === 0 ? (
         <CartEmpty onBrowse={() => void navigate(ROUTES.store, { replace: true })} />
       ) : (
-        <CartBody
-          lines={lines}
-          onIncrement={(productId) => step(productId, 1)}
-          onDecrement={(productId) => step(productId, -1)}
-          onRemove={removeLine}
-        />
+        <>
+          <CartBody
+            lines={lines}
+            onIncrement={(productId) => step(productId, 1)}
+            onDecrement={(productId) => step(productId, -1)}
+            onRemove={removeLine}
+          />
+          <AddressPicker picker={addressPicker} title={t("delivery.title")} />
+        </>
       )}
     </MobileShell>
   );
