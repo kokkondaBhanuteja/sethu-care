@@ -102,10 +102,26 @@ type Return struct {
 // Service is the return state machine and the two transitions that move data.
 type Service struct {
 	pool *pgxpool.Pool
+	// trail reads the idempotent-replay store Open writes into. Built here rather than injected,
+	// so every caller of NewService gets the replay path automatically — it is not optional
+	// behaviour that a wiring mistake should be able to leave out.
+	trail *audit.Service
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+	return &Service{pool: pool, trail: audit.NewService(pool)}
+}
+
+// openReplayOperation is the operation id Open's replay record is stored under, and the action
+// that record carries — one string for both, the shape internal/rescue's operation ids use.
+const openReplayOperation = "RETURN_OPEN"
+
+// OpenReceipt is what a replayed Idempotency-Key finds: the id of the return the FIRST Open
+// created. Deliberately only the id and not a snapshot of the row — Open re-reads the return and
+// hands back its CURRENT state, so a replay can never answer with a status that has since moved
+// on (a return opened and then rejected replays as the REJECTED return it now is).
+type OpenReceipt struct {
+	ReturnID uuid.UUID `json:"returnId"`
 }
 
 // OpenInput is an operator opening a return on a paid product order.
@@ -114,6 +130,16 @@ type OpenInput struct {
 	ReasonCode     ReasonCode
 	Notes          string
 	OpenedByUserID uuid.UUID
+	// IdempotencyKey is the operator-minted Idempotency-Key for this intent, and is OPTIONAL —
+	// empty means "no replay record", exactly as a nil ReplayKeyID does for
+	// internal/ledger.RecordAdminCredit. A caller with no key (a test, a future consumer) still
+	// gets a working Open.
+	//
+	// The RAW key, not a derived key id: the subject a key is derived against is the ORDER (the
+	// return does not exist yet to be named), so unlike internal/rescue — where the caller
+	// already holds the booking id the receipt is keyed to — there is nothing the caller could
+	// derive it from that this function does not already know.
+	IdempotencyKey string
 }
 
 // Open records a return in REQUESTED. Nothing moves yet — no money, no stock, no booking.
@@ -125,9 +151,48 @@ type OpenInput struct {
 // Full refunds only (design §6): orders.total_paise, in full. No proration, no restocking fee, and
 // nothing deducted for the delivery-and-install visit — C3 books that visit at zero, so deducting
 // for "the install we performed" would invent a charge the customer was never shown at checkout.
+//
+// IDEMPOTENCY-KEY REPLAY (the design's States table, `— → REQUESTED`). A repeated Open under one
+// key returns the return the first one created instead of opening a second.
+//
+// THIS IS NOT REDUNDANT WITH order_returns_one_open_per_order. That index forbids two LIVE returns
+// on one order and nothing more, so the moment a return leaves the live set the door opens again:
+// an operator whose first request timed out after the return was opened AND rejected retries, the
+// index has nothing to say about it, and the order ends up carrying two returns for one intent.
+// The replay record is the only thing that catches that sequence, and
+// TestOpenReturnReplaysOneIdempotencyKey drives exactly it.
+//
+// THE RECEIPT IS WRITTEN IN THE SAME TRANSACTION AS THE RETURN ROW (audit.RecordAdminActionTx —
+// the discipline internal/ledger.RecordAdminCredit already follows for the refund screen's
+// receipt). A receipt that commits separately from the thing it describes is worse than none: it
+// either names a return that rolled back, or is missing for one that committed, and in both cases
+// the replay answers confidently with the wrong thing.
+//
+// The LOOKUP is outside the transaction, matching internal/rescue's replayInto: lookup-then-act
+// with no unique guard, so two SIMULTANEOUS requests carrying one key can both reach the insert.
+// The domain's own guard is what makes the loser safe there — the second insert hits
+// order_returns_one_open_per_order and comes back ErrReturnAlreadyOpen (409), never a second
+// return. The case the header exists for, a retry after a timeout, is sequential and always finds
+// the receipt.
 func (service *Service) Open(ctx context.Context, in OpenInput) (Return, error) {
 	if !in.ReasonCode.Valid() {
 		return Return{}, fmt.Errorf("%w: %q", ErrInvalidReasonCode, in.ReasonCode)
+	}
+
+	var replayKeyID uuid.UUID
+	if in.IdempotencyKey != "" {
+		replayKeyID = audit.ActionKeyID(openReplayOperation, in.OrderID.String(), in.IdempotencyKey)
+		raw, found, err := service.trail.ReplayAdminAction(ctx, replayKeyID)
+		if err != nil {
+			return Return{}, fmt.Errorf("reading the return's replay record: %w", err)
+		}
+		if found {
+			var receipt OpenReceipt
+			if err := audit.UnmarshalReceipt(raw, &receipt); err != nil {
+				return Return{}, err
+			}
+			return service.Get(ctx, receipt.ReturnID)
+		}
 	}
 
 	var opened Return
@@ -169,10 +234,17 @@ func (service *Service) Open(ctx context.Context, in OpenInput) (Return, error) 
 		if err != nil {
 			return err
 		}
-		return recordTrail(ctx, tx, &in.OpenedByUserID, "RETURN_OPEN", opened, map[string]string{
+		if err := recordTrail(ctx, tx, &in.OpenedByUserID, openReplayOperation, opened, map[string]string{
 			"order_id":    in.OrderID.String(),
 			"reason_code": in.ReasonCode.String(),
-		})
+		}); err != nil {
+			return err
+		}
+		if replayKeyID == uuid.Nil {
+			return nil
+		}
+		return audit.RecordAdminActionTx(ctx, tx, in.OpenedByUserID, openReplayOperation, replayKeyID,
+			OpenReceipt{ReturnID: opened.ID})
 	})
 	if err != nil {
 		return Return{}, err

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ROUTES } from "../../routes/routes.constants";
+import { OPEN_RECORD_LABEL_KEYS } from "./alerts.constants";
 import { assignRouteFor, recordRouteFor, routeForRecord } from "./alerts.links";
 import { ALERT_SUBJECT_KINDS } from "./alerts.types";
 
@@ -39,6 +40,23 @@ describe("recordRouteFor", () => {
         reference: "#O-9001AC22",
       }),
     ).toBeNull();
+  });
+});
+
+// The label has to name the record the route actually opens. It did not: every subject kind was
+// labelled "Open booking", so a provider alert offered "Open booking" and then opened a provider.
+describe("OPEN_RECORD_LABEL_KEYS", () => {
+  it("names a booking on a booking subject", () => {
+    expect(OPEN_RECORD_LABEL_KEYS[ALERT_SUBJECT_KINDS.booking]).toBe("actions.openBooking");
+  });
+
+  it("names a PROVIDER on a provider subject — the wart this pins", () => {
+    expect(OPEN_RECORD_LABEL_KEYS[ALERT_SUBJECT_KINDS.provider]).toBe("actions.openProvider");
+  });
+
+  it("has no label for an order, because it has no route and therefore no button", () => {
+    expect(OPEN_RECORD_LABEL_KEYS[ALERT_SUBJECT_KINDS.order]).toBeNull();
+    expect(routeForRecord(ALERT_SUBJECT_KINDS.order, "O-9001AC22")).toBeNull();
   });
 });
 

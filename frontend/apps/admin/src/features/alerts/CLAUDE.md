@@ -24,7 +24,7 @@ invisible badge is a missed escalation (spec §3.1).
 | `alerts.selectors` / `.filters` | Pure tier splitting, counting and chip building.                                                                                                                                                                                                      |
 | `alerts.api`                    | The only data boundary. All five `/ops/alerts*` endpoints are REAL through the generated client when `env.useMocks` is false; the mock branch is untouched. Every write sends an `Idempotency-Key`, minted per call (one call = one operator intent — mutations never auto-retry, and acknowledge is additionally idempotent per alert). |
 | `alerts.api.map`                | Pure mappers from the generated payloads onto `alerts.types.ts` (unit-tested). Owns the server-code → console-wording joins listed under "Real backend" below.                                                                                        |
-| `alerts.links`                  | Subject kind → route, exhaustively. The one file that decides an alert may point at nothing (rule 7).                                                                                                                                                  |
+| `alerts.links`                  | Subject kind → route, exhaustively. The one file that decides an alert may point at nothing (rule 7). Its label counterpart is `OPEN_RECORD_LABEL_KEYS` in `alerts.constants` — same kinds, same nulls.                                                                                                                                                  |
 | `alerts.mock` / `alertDetail.*` | Fixtures that mirror the approved designs row for row. `ARCHIVED_ALERTS` holds the deep-link-only ones — aged out, or (the fulfilment failure) kept out of the feed so the design tiles and badge fixture still match.                                  |
 
 ## The rules this folder exists to keep
@@ -61,6 +61,18 @@ invisible badge is a missed escalation (spec §3.1).
    disabled (`AlertActionCard`/`AlertDetailActions` already treat a null route that way), and
    `AlertRelatedRecord` drops the `Link` wrapper and the chevron with it. Pinned by
    `alerts.links.test.ts`. When orders get a detail screen, one line in `SUBJECT_ROUTES` wires it.
+
+   **And the button says which record it opens.** `OPEN_RECORD_LABEL_KEYS` (`alerts.constants.ts`)
+   maps subject kind → label key the same exhaustive way `SUBJECT_ROUTES` maps kind → route, so a
+   PROVIDER subject reads "Open provider" and a booking reads "Open booking". Before this the label
+   was hard-coded `actions.openBooking` for every kind, and `actions.openProvider` sat unused in all
+   three locales — a provider alert offered to open a booking and then opened a provider. `order` is
+   `null` in both maps and stays that way: no route means no button, and a label for a button that
+   is never rendered is copy nobody reads. Route and label are read together in
+   `AlertDetailActions`' `openRecordControl`, which renders nothing unless it has both.
+   (The feed's `AlertActionCard` keeps the bare `actions.open`, correctly: on a card that already
+   states the subject in its own headline, repeating the noun on a 36px inline button costs width
+   and tells the operator nothing new.)
 8. **The trigger audit is an info-tinted Card.** `AlertTriggerCard` draws "why this alert fired" as a
    blue-tinted Card (solid Gauge chip header) whose rule / threshold / actual sit in a definition
    list; the actual reading inks red only when a line was actually crossed.

@@ -41,6 +41,24 @@ dataset every local Postgres and every developer's customer/provider/admin app r
   signs in with; it cannot receive a real OTP. Changing its phone, role, or removing it breaks review
   builds silently until someone tries to sign in.
 
+## `migrations/` conventions
+
+- **A cross-table invariant enforced by a trigger needs a trigger on BOTH tables.**
+  `product_models_sellable_requires_image` (`00031`) refused to publish a product with no image but
+  watched `product_models` only, so removing the images achieved what setting the flag could not —
+  the rule held from one side and was silent from the other. `00040` adds the second half. When you
+  write "X may not exist without Y", write down which statements can break it and check that a
+  trigger sees each one.
+- **A row trigger that has to observe the WHOLE statement must be `AFTER`, not `BEFORE`.** A BEFORE
+  ROW trigger sees the table as of the start of the statement, so `DELETE FROM child WHERE parent_id
+  = $1` fires per row with every sibling still visible and each invocation concludes the invariant
+  still holds. That is exactly the seed script or admin bulk operation a database-level rule exists
+  to survive. `00040`'s header and
+  `internal/catalog`'s `TestBulkDeletingEveryImageOfASellableProductIsRefused` carry the detail.
+- **A trigger on a child table must let `ON DELETE CASCADE` through.** Test that deleting the parent
+  still works; a guard that only asks about the child's invariant will refuse the cascade and make
+  the parent row undeletable.
+
 ## `queries/` conventions
 
 - **A projection that lists every column of a table, IN THE TABLE'S OWN ORDER, reuses sqlc's shared

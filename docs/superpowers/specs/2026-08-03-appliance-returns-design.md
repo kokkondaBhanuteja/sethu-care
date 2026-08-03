@@ -275,14 +275,18 @@ SELECT id, order_id, refund_amount_paise, updated_at FROM order_returns
 
 ## Tests that would actually catch a regression
 
-1. `TestApproveReturnIsSafeUnderConcurrentApprovals` — 40 goroutines; exactly one `CREDIT_ISSUED`,
-   one `returned_at` stamp, 39 × `ErrAlreadyReturned`.
+1. `TestCollectReturnIsSafeUnderConcurrentCollections` — 40 goroutines; exactly one
+   `CREDIT_ISSUED`, one `returned_at` stamp, 39 × `ErrAlreadyReturned`. **Collect, not Approve** —
+   the States table above puts the ledger insert and the `returned_at` stamp on
+   `APPROVED → COLLECTED`, and `REQUESTED → APPROVED` moves nothing, so there is no money race to
+   protect at approve time. The first draft of this list named it for the wrong transition.
 2. `TestReturnAndConcurrentClaimNeverShareAUnit` — return unit *U* while N goroutines claim the
    same model; assert no deadlock and *U* is never both.
 3. `TestRedeliveredReturnEventCreditsOnce` — replay 5×; one credit, one audit row.
 4. `TestReturnCreditIsNotSkippedWhenTheOrderAlreadyHasAGoodwillCredit` — the `CreditExistsForOrder`
    trap, pinned.
-5. `TestApproveReturnRollsBackStockWhenTheLedgerInsertFails` — proves it is one transaction.
+5. `TestCollectReturnRollsBackStockWhenTheLedgerInsertFails` — proves it is one transaction. Collect
+   again, for the reason given under 1.
 6. `TestRecordManualRefundRejectsADuplicateProviderReference` → 409.
 7. `TestReturnedUnitIsNotClaimedByTheNextBuyer` — the poison-pill regression, pinned.
 8. A `drift_test.go` case per new enum.

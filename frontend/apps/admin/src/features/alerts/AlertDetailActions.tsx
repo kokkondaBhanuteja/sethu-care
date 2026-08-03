@@ -4,6 +4,7 @@ import { useTranslation } from "@sethu/i18n";
 
 import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
+import { OPEN_RECORD_LABEL_KEYS } from "./alerts.constants";
 import { assignRouteFor, recordRouteFor } from "./alerts.links";
 import type { Alert } from "./alerts.types";
 import type { AcknowledgeController } from "./useAcknowledgeAlert";
@@ -14,8 +15,8 @@ export interface AlertDetailActionsProps {
   /** The sticky mobile footer uses 48px controls; the desktop identity strip uses 36px. */
   size?: "inline" | "primary";
   /**
-   * Desktop repeats "Open booking" in the identity strip; mobile does not, because the related-record
-   * card is two thumb-lengths away and a third footer button would shrink all three.
+   * Desktop repeats the open-the-record button in the identity strip; mobile does not, because the
+   * related-record card is two thumb-lengths away and a third footer button would shrink all three.
    */
   includeOpenRecord?: boolean;
 }
@@ -35,19 +36,15 @@ export function AlertDetailActions({
   const { t } = useTranslation("adminAlerts");
   const navigate = useNavigate();
 
-  const recordRoute = recordRouteFor(alert.subject);
   const assignRoute = assignRouteFor(alert.subject);
   const isOwned = alert.acknowledgement !== null;
   const needsOwner = alert.requiresAcknowledgement && !isOwned;
+  const openRecord = openRecordControl(alert, size, navigate, t);
 
   // An informational alert offers no ownership at all: offering it would dilute what acknowledging
   // means on the alerts that matter (mobile BOX 40).
   if (!alert.requiresAcknowledgement) {
-    return recordRoute ? (
-      <Button variant="outline" size={size} onClick={() => void navigate(recordRoute)}>
-        {t("actions.openBooking")}
-      </Button>
-    ) : null;
+    return openRecord;
   }
 
   return (
@@ -62,16 +59,37 @@ export function AlertDetailActions({
           {t("actions.assignProvider")}
         </Button>
       ) : null}
-      {includeOpenRecord && recordRoute ? (
-        <Button variant="outline" size={size} onClick={() => void navigate(recordRoute)}>
-          {t("actions.openBooking")}
-        </Button>
-      ) : null}
+      {includeOpenRecord ? openRecord : null}
     </>
   );
 }
 
 type Translate = ReturnType<typeof useTranslation<"adminAlerts">>["t"];
+type Navigate = ReturnType<typeof useNavigate>;
+
+/**
+ * The button that opens the record the alert is about — named for THAT record, not for a booking.
+ *
+ * Route and label are read from the same subject kind and are absent together: a kind this console
+ * has no screen for (an ORDER) has no route in `alerts.links.ts` and no label in
+ * `OPEN_RECORD_LABEL_KEYS`, so it renders nothing at all rather than a door onto a not-found.
+ */
+function openRecordControl(
+  alert: Alert,
+  size: "inline" | "primary",
+  navigate: Navigate,
+  t: Translate,
+) {
+  const route = recordRouteFor(alert.subject);
+  const labelKey = alert.subject ? OPEN_RECORD_LABEL_KEYS[alert.subject.kind] : null;
+  if (!route || !labelKey) return null;
+
+  return (
+    <Button variant="outline" size={size} onClick={() => void navigate(route)}>
+      {t(labelKey)}
+    </Button>
+  );
+}
 
 /** Queued is not a disabled button: the tap landed and is waiting on the network (BOX 24). */
 function acknowledgeControl(

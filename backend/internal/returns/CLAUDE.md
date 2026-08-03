@@ -15,9 +15,11 @@ not an RMA, and a form cannot tell those apart. Customer visibility comes from n
 `orders.status = REFUNDED` on the order they can already fetch (a later slice).
 
 ## Responsibilities
-- `Open(ctx, OpenInput{OrderID, ReasonCode, Notes, OpenedByUserID})` → `REQUESTED`. Requires a
-  **PRODUCT** order that is **PAID**; captures `refund_amount_paise` from `orders.total_paise`
-  once, at this instant, and never re-reads it.
+- `Open(ctx, OpenInput{OrderID, ReasonCode, Notes, OpenedByUserID, IdempotencyKey})` →
+  `REQUESTED`. Requires a **PRODUCT** order that is **PAID**; captures `refund_amount_paise` from
+  `orders.total_paise` once, at this instant, and never re-reads it. `IdempotencyKey` is the
+  operator's raw `Idempotency-Key` and is **optional** (empty = no replay record, the same way a nil
+  `ReplayKeyID` is optional for `ledger.RecordAdminCredit`) — see §6 below.
 - `Approve(ctx, returnID, adminID)` — `REQUESTED → APPROVED`. Refuses unless the order is still
   PAID. **Nothing moves here** — no credit, no `returned_at`, no order-status change.
 - `Collect(ctx, CollectInput{ReturnID, CollectedByUserID})` — `APPROVED → COLLECTED`. **The one
@@ -35,7 +37,7 @@ not an RMA, and a form cannot tell those apart. Customer visibility comes from n
 `order_returns` (migration `00039_appliance_returns.sql`), plus the `product_units.returned_at`
 stamp and the `ledger_entries.return_id` key that migration adds.
 
-## THE FIVE THINGS THAT ARE LOAD-BEARING HERE
+## THE SIX THINGS THAT ARE LOAD-BEARING HERE
 
 1. **A returned unit does NOT go back on the shelf.** `Collect` stamps `returned_at` and leaves
    `sold_at`, `owner_user_id` and `warranty_expires_at` **intact**. Leaving `sold_at` set is what
@@ -78,6 +80,22 @@ stamp and the `ledger_entries.return_id` key that migration adds.
    on every path this slice can reach (both transactions serialise on the order row), and both
    raise the SAME error deliberately, so no caller can come to depend on which fired.
 
+6. **`Open`'s Idempotency-Key replay is NOT covered by `order_returns_one_open_per_order`.** That
+   index is partial (`WHERE status NOT IN ('REJECTED','CANCELLED')`), so it forbids two LIVE
+   returns and nothing more: open a return, reject it, and a retry of the FIRST request sails
+   straight past the index and opens a second return for one operator intent. Only the replay
+   record catches that, and `TestOpenReturnReplaysOneIdempotencyKey` drives exactly that sequence.
+   The receipt (`OpenReceipt{ReturnID}`) is written with `audit.RecordAdminActionTx` **inside
+   `Open`'s own transaction** — the discipline `ledger.RecordAdminCredit` follows — because a
+   receipt that commits separately either names a return that rolled back or is missing for one
+   that committed. The LOOKUP is outside the transaction (matching `rescue`'s `replayInto`): two
+   SIMULTANEOUS requests under one key can both reach the insert, and the one-open-per-order index
+   is what makes the loser fail safely with `ErrReturnAlreadyOpen`. A replay hands back the return
+   **as it stands now**, re-read, not a snapshot of how it was opened. The key is derived against
+   the ORDER (`audit.ActionKeyID("RETURN_OPEN", orderID, key)`) because the return does not exist
+   yet to be named — which is why `OpenInput` takes the RAW key, unlike `rescue`, where the caller
+   already holds the subject id.
+
 ## No automated Razorpay refund — ever, from here
 `internal/razorpay` exposes `CreatePaymentLink` and `VerifyWebhook` only; `razorpay_webhook.go`
 consumes `payment_link.paid` and there is **no refund webhook consumer**. Automating the call would
@@ -89,7 +107,9 @@ with no reversal path. **A refund does not belong in the outbox.** The `applianc
 does (a later slice) — it carries notification only, which is idempotent.
 
 ## Allowed Dependencies
-`ledger` (`RecordReturnCredit`, tx-joining), `audit` (`Record`, same-tx), `order` (the `Kind`/
+`ledger` (`RecordReturnCredit`, tx-joining), `audit` (`Record` and `RecordAdminActionTx`, both
+same-tx; `NewService`/`ReplayAdminAction`/`ActionKeyID`/`UnmarshalReceipt` for the lookup),
+`order` (the `Kind`/
 `Status` constants), `money`, `storage` (+`sqlcgen`), `pgx`/`pgxpool`, `google/uuid`, stdlib. Later
 slices add `booking`, `alert`, `notifications`.
 
@@ -103,11 +123,17 @@ slices add `booking`, `alert`, `notifications`.
   `String()` pattern, drift-tested against the `order_returns` CHECKs in `internal/schema`.
   Legality of an EDGE lives in the Go switch, never in a DB CHECK — the same reasoning ROADMAP §7a
   records for `bookings.state`.
-- `service.go` — `Service`/`NewService(pool)`, `Return`, `OpenInput`, `CollectInput`, the errors
-  above, `decide` (the shared body of approve/reject/cancel), `lockOrderThenReturn`, `recordTrail`,
-  `toReturn`.
+- `service.go` — `Service`/`NewService(pool)` (which also builds the `audit.Service` the replay
+  lookup reads — not injected, so no wiring mistake can leave idempotency out), `Return`,
+  `OpenInput`, `OpenReceipt`, `CollectInput`, the errors above, `decide` (the shared body of
+  approve/reject/cancel), `lockOrderThenReturn`, `recordTrail`, `toReturn`.
 - `service_test.go` — the design's numbered eight (minus the drift case, which lives in
-  `internal/schema`), each documented with the failure mode of the naive implementation it pins.
+  `internal/schema`), each documented with the failure mode of the naive implementation it pins,
+  plus `TestOpenReturnReplaysOneIdempotencyKey` (§6 above). Two of the eight are named for the
+  transition they actually exercise — `TestCollectReturnIsSafeUnderConcurrentCollections` and
+  `TestCollectReturnRollsBackStockWhenTheLedgerInsertFails`. The design's first draft named both
+  for **Approve**, which moves nothing at all; the ledger insert and the `returned_at` stamp are
+  both on COLLECT, and the spec's test list has been corrected to match.
 
 ## Best Practices
 - Every transaction here goes through `lockOrderThenReturn`. Do not open a return transaction that

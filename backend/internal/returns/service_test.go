@@ -208,7 +208,7 @@ func (env returnEnv) auditCount(t *testing.T, action string, entityID uuid.UUID)
 // status read before any committed, and the assertions below would see more than one
 // CREDIT_ISSUED (real money, twice) or more than one returned_at stamp.
 // ---------------------------------------------------------------------------
-func TestApproveReturnIsSafeUnderConcurrentApprovals(t *testing.T) {
+func TestCollectReturnIsSafeUnderConcurrentCollections(t *testing.T) {
 	env := newReturnEnv(t)
 	ctx := context.Background()
 	approved, orderID, _, _, _ := env.seedApprovedReturn(t, 1)
@@ -460,10 +460,10 @@ func TestReturnCreditIsNotSkippedWhenTheOrderAlreadyHasAGoodwillCredit(t *testin
 // customer has lost both the appliance and the money, and the append-only ledger cannot be
 // rewound to fix it.
 //
-// Named for the design's own test list; the transition it exercises is COLLECT, since that is
-// where the design's States table puts the ledger insert.
+// The transition it exercises is COLLECT, since that is where the design's States table puts both
+// the ledger insert and the returned_at stamp — Approve moves nothing at all.
 // ---------------------------------------------------------------------------
-func TestApproveReturnRollsBackStockWhenTheLedgerInsertFails(t *testing.T) {
+func TestCollectReturnRollsBackStockWhenTheLedgerInsertFails(t *testing.T) {
 	env := newReturnEnv(t)
 	ctx := context.Background()
 	approved, orderID, _, _, _ := env.seedApprovedReturn(t, 1)
@@ -721,6 +721,102 @@ func TestReturnStateMachineRefusesIllegalMoves(t *testing.T) {
 	}
 	if _, err := env.service.Approve(ctx, uuid.New(), env.adminID); !errors.Is(err, returns.ErrReturnNotFound) {
 		t.Errorf("Approve on an unknown id = %v, want ErrReturnNotFound", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// THE `— → REQUESTED` REPLAY. The design's States table carries an Idempotency-Key on Open, and
+// this is what that key has to buy: one operator intent opens ONE return however many times the
+// request is retried.
+//
+// THE SEQUENCE IS CHOSEN SO THE INDEX CANNOT TAKE THE CREDIT. order_returns_one_open_per_order is
+// partial — `WHERE status NOT IN ('REJECTED','CANCELLED')` — so it only forbids two LIVE returns.
+// Open, REJECT, then re-open under the same key and the index has nothing to say: the rejected row
+// left the live set, and a naive Open writes a SECOND return for one intent. The middle assertion
+// below is therefore the whole test; the first is only the easy case.
+//
+// FAILS against C4-1 as shipped, which had no key on OpenInput at all (it would not compile), and
+// against any wiring that stores the receipt in its own transaction: a receipt committed after a
+// rolled-back return names a row that does not exist, and Get turns that into ErrReturnNotFound on
+// the retry that was supposed to be the safe one.
+//
+// The final leg — a DIFFERENT key opening a genuinely new return on the same order — is what proves
+// the guard is the key and not some blanket refusal to reopen, and simultaneously proves the index
+// really does let that through.
+// ---------------------------------------------------------------------------
+func TestOpenReturnReplaysOneIdempotencyKey(t *testing.T) {
+	env := newReturnEnv(t)
+	ctx := context.Background()
+
+	productModelID := env.seedSellableModel(t, 1)
+	orderID, customerID := env.seedPaidOrder(t, productModelID, 1)
+	env.claimOrder(t, orderID, customerID, productModelID, 1)
+
+	openUnder := func(idempotencyKey string) returns.Return {
+		t.Helper()
+		opened, err := env.service.Open(ctx, returns.OpenInput{
+			OrderID: orderID, ReasonCode: returns.ReasonDefective,
+			Notes: "will not spin", OpenedByUserID: env.adminID, IdempotencyKey: idempotencyKey,
+		})
+		if err != nil {
+			t.Fatalf("Open under key %q: %v", idempotencyKey, err)
+		}
+		return opened
+	}
+	returnsForOrder := func() int {
+		t.Helper()
+		return env.count(t, "SELECT count(*) FROM order_returns WHERE order_id = $1", orderID)
+	}
+	replayRecords := func() int {
+		t.Helper()
+		return env.count(t, "SELECT count(*) FROM audit_logs WHERE entity_type = 'admin_action_key'")
+	}
+
+	const operatorKey = "ops-intent-4f1c9b"
+	first := openUnder(operatorKey)
+
+	// The easy case: an impatient retry while the first return is still live.
+	replayed := openUnder(operatorKey)
+	if replayed.ID != first.ID {
+		t.Fatalf("replaying the key returned a DIFFERENT return (%s, not %s)", replayed.ID, first.ID)
+	}
+	if got := returnsForOrder(); got != 1 {
+		t.Fatalf("order_returns rows after two Opens under one key = %d, want 1", got)
+	}
+
+	// The case only the replay record can catch: the first return is rejected, so it drops out of
+	// order_returns_one_open_per_order entirely, and the retry arrives against an order with no
+	// live return at all.
+	if _, err := env.service.Reject(ctx, first.ID, env.adminID, "outside the window and undamaged"); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+	afterRejection := openUnder(operatorKey)
+	if afterRejection.ID != first.ID {
+		t.Fatalf("replaying the key after the return was REJECTED opened a second return (%s, not %s) — "+
+			"order_returns_one_open_per_order is partial and cannot catch this; only the replay record can",
+			afterRejection.ID, first.ID)
+	}
+	if afterRejection.Status != returns.StatusRejected {
+		t.Errorf("the replayed return's status = %q, want REJECTED — a replay hands back the return as it "+
+			"stands now, not a snapshot of how it was opened", afterRejection.Status)
+	}
+	if got := returnsForOrder(); got != 1 {
+		t.Fatalf("order_returns rows after the post-rejection retry = %d, want 1 — one intent, one return", got)
+	}
+	if got := replayRecords(); got != 1 {
+		t.Errorf("admin_action_key rows = %d, want exactly 1 — the receipt is written once, by the first Open", got)
+	}
+
+	// A genuinely new intent, under its own key, still opens a genuinely new return.
+	second := openUnder("ops-intent-90ab2d")
+	if second.ID == first.ID {
+		t.Fatal("a DIFFERENT idempotency key replayed the first return — the receipt is keyed too coarsely")
+	}
+	if got := returnsForOrder(); got != 2 {
+		t.Errorf("order_returns rows after a second, differently-keyed intent = %d, want 2", got)
+	}
+	if got := replayRecords(); got != 2 {
+		t.Errorf("admin_action_key rows after two distinct keys = %d, want 2", got)
 	}
 }
 

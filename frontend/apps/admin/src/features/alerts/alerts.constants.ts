@@ -18,7 +18,14 @@ import {
 
 import type { CardEdge, CardTone } from "../../components/ui/Card";
 import type { PillTone } from "../../components/ui/Pill";
-import { ALERT_SEVERITIES, ALERT_TYPES, type AlertSeverity, type AlertType } from "./alerts.types";
+import {
+  ALERT_SEVERITIES,
+  ALERT_SUBJECT_KINDS,
+  ALERT_TYPES,
+  type AlertSeverity,
+  type AlertSubjectKind,
+  type AlertType,
+} from "./alerts.types";
 
 export const ALERTS_QUERY_KEYS = {
   root: ["alerts"] as const,
@@ -84,6 +91,25 @@ export const ALERT_TITLE_KEYS = {
 } as const;
 
 export type AlertTitleKey = (typeof ALERT_TITLE_KEYS)[AlertType];
+
+/**
+ * What the Open-the-record button is called, per subject kind. The record behind that button is a
+ * booking for an escalation and a PROVIDER for an application or an auto-suspension, so a single
+ * "Open booking" label — which is what this screen shipped with — named the wrong noun on every
+ * provider alert and sent the operator to a screen it had not described.
+ *
+ * `order` is null and stays null. `alerts.links.ts` gives an ORDER subject no route (this console
+ * has no order detail screen), the Open control is therefore never rendered for one, and a label
+ * here would be copy for a button that does not exist. Give orders a detail screen and this entry
+ * and `SUBJECT_ROUTES`' both change together.
+ */
+export const OPEN_RECORD_LABEL_KEYS = {
+  [ALERT_SUBJECT_KINDS.booking]: "actions.openBooking",
+  [ALERT_SUBJECT_KINDS.provider]: "actions.openProvider",
+  [ALERT_SUBJECT_KINDS.order]: null,
+} as const satisfies Readonly<Record<AlertSubjectKind, string | null>>;
+
+export type OpenRecordLabelKey = NonNullable<(typeof OPEN_RECORD_LABEL_KEYS)[AlertSubjectKind]>;
 
 /** The drawn glyph per type — the artifacts use Lucide geometry, so these match one-for-one. */
 export const ALERT_TYPE_ICONS: Readonly<Record<AlertType, LucideIcon>> = {

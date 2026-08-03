@@ -68,19 +68,33 @@ rule in Go; it only translates the trigger's refusal into `ErrProductRequiresIma
 (`isCheckViolation`, `storage.IsSQLState(err, "23514")`). Putting the rule only in Go would let a
 seed script or a future handler bypass it — the trigger is the one place nothing can.
 
-**KNOWN GAP — the trigger does not watch `product_images` DELETEs.** It fires `BEFORE INSERT OR
-UPDATE OF is_sellable ON product_models` only; nothing fires `AFTER DELETE ON product_images`. There
-is no delete-image endpoint today (`AddProductImage`/`ListProductImages` are the only two image
-operations this file has), so in practice a sellable product never loses its last image and the rule
-holds. **Whoever adds a delete-image endpoint reopens the bypass**: deleting a sellable product's
-only `product_images` row would leave `is_sellable = true` with zero images, and nothing in the
-database would refuse it (the trigger only runs when `product_models` itself is written). Adding
-that endpoint must either (a) add a second trigger — `AFTER DELETE ON product_images` — that refuses
-when the deleted row was the model's last one and the model is still sellable, or (b) have the
-delete handler flip `is_sellable` to false in the SAME transaction as the delete whenever it would
-leave the model imageless, going back through `UpdateProductModel` (or the trigger already in place)
-so the two rules cannot drift. Do not ship a delete-image endpoint that checks "at least one image
-remains" only in Go — that is exactly the bypass this note exists to prevent.
+**The IMAGE side of the same rule is `product_images_sellable_keeps_an_image`**
+(`db/migrations/00040_product_images_last_image_guard.sql`), and the pair is the whole rule: 00031
+watches the model, 00040 watches the images. It fires `AFTER DELETE OR UPDATE OF product_model_id ON
+product_images` and **refuses** (SQLSTATE `check_violation` again) when the row leaving would be the
+last image of a model that is still `is_sellable`. This was previously a recorded KNOWN GAP —
+nothing watched deletes, so removing a sellable model's only image left it on sale with a blank
+card. It was **latent, never live**: there is no delete-image endpoint (`AddProductImage`/
+`ListProductImages` are still this file's only two image operations), so nothing in the running
+system could reach that state. Closed anyway, because the gap's whole shape was "the next person to
+add the obvious endpoint reopens it".
+
+Three things about it that are load-bearing and easy to undo by accident:
+- **`AFTER`, not `BEFORE`.** A BEFORE ROW trigger sees the table as of the start of the statement,
+  so `DELETE FROM product_images WHERE product_model_id = $1` would fire per row with every other
+  row still visible and let a bulk delete or a seed script empty a live product in one statement.
+  `TestBulkDeletingEveryImageOfASellableProductIsRefused` pins exactly that.
+- **It refuses rather than unsetting `is_sellable`.** Unpublishing as a side effect of an image edit
+  is silent — an admin swapping photography would take a live product off the store and find out
+  from a sales report. The migration's header carries the full argument.
+- **The `EXISTS (… product_models …)` clause is what keeps `ON DELETE CASCADE` working.** Deleting a
+  sellable model cascades into its images; the cascade runs after the parent row is gone, so the
+  trigger sees no model and stands aside. Drop that clause and sellable products become undeletable
+  (`TestDeletingASellableProductStillCascadesToItsImages`).
+
+A future delete-image endpoint therefore needs **no Go rule of its own** — it translates the
+refusal, exactly as `UpdateProductModel` translates 00031's. Do not re-implement "at least one image
+remains" in Go; two copies of one rule is a rule that drifts.
 
 ## Allowed Dependencies
 `money`, `storage` (+`sqlcgen`), `audit`, `topics` (a pure leaf — `fulfilment.go` writes
@@ -104,6 +118,7 @@ Any consumer (`ledger`/`notifications`/`ops`/`verification`/`reviews`/`media`) a
 - `enums.go` — `AssignmentMode` (AUTO/MANUAL) and `QuestionKind` (TEXT/SINGLE_CHOICE/PHOTO, with `RequiresOptions`). Full enum pattern + DB CHECK + drift test.
 - `products.go` — the appliance store catalogue (slice C1). `ProductModel`/`ProductImage`/`ProductUnit` types; `ErrProductModelNotFound`/`ErrProductModelDuplicate`/`ErrProductRequiresImage`/`ErrSerialNumberTaken`. No new enum-backed column shipped here (`is_sellable` is a plain bool), so `internal/schema/drift_test.go` needed no new case — that test only guards TEXT-column-plus-CHECK vocabularies. `ProductModel.Images`/`AvailableUnits`/`TotalUnits` are populated by `attachImagesAndAvailability`, a batch loader (one query for every model's images, one for every model's available-unit count) shared by every LIST/GET read, the same shape `ListServices` already uses for variants.
 - `fulfilment.go` — slice C3 (see Responsibilities above). `ClaimLine`/`ClaimInput`/`ClaimedUnit`/`ClaimResult`; `ClaimUnits`; `GetActiveVariantForServiceSlug`; `ErrOutOfStock`; the unexported `istZone`.
+- `products_image_rule_test.go` — the sellable-requires-an-image rule from the IMAGE side (00040, see Owns). Every delete in it is **raw SQL on purpose**: there is no delete-image endpoint to drive, and a Go-level test would only prove a Go-level check, which is precisely what this rule refuses to be.
 
 ## Examples
 ```go

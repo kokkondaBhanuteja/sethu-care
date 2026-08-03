@@ -58,7 +58,16 @@ func (service *Service) ReplayAdminAction(ctx context.Context, keyID uuid.UUID) 
 // make the loser fail safely rather than act twice. Sequential replays — the case the
 // header exists for — always find the stored receipt.
 func (service *Service) RecordAdminAction(ctx context.Context, actorUserID uuid.UUID, operation string, keyID uuid.UUID, receipt any) error {
-	if err := Record(ctx, service.pool, Entry{
+	return RecordAdminActionTx(ctx, service.pool, actorUserID, operation, keyID, receipt)
+}
+
+// RecordAdminActionTx is RecordAdminAction with the CALLER'S transaction, for a mutation that
+// must not be able to commit without its replay record — the shape
+// internal/ledger.RecordAdminCredit already writes by hand, and the one
+// internal/returns.Open needs so a replayed key can never find the return missing (or find a
+// receipt for a return that rolled back). Pass the SAME tx as the write it describes.
+func RecordAdminActionTx(ctx context.Context, tx sqlcgen.DBTX, actorUserID uuid.UUID, operation string, keyID uuid.UUID, receipt any) error {
+	if err := Record(ctx, tx, Entry{
 		ActorUserID: &actorUserID,
 		Action:      operation,
 		EntityType:  actionKeyEntityType,
