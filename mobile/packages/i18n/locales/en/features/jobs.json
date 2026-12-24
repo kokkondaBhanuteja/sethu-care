@@ -5,12 +5,7 @@
   },
   "earnings": {
     "title": "Cash to deposit",
-    "outstanding": "You are holding {{amount}}",
-    "screenTitle": "Earnings",
-    "collected": "Collected",
-    "deposited": "Deposited",
-    "held": "Outstanding",
-    "allClear": "No cash to deposit right now"
+    "outstanding": "You are holding {{amount}}"
   },
   "list": {
     "title": "My jobs",
