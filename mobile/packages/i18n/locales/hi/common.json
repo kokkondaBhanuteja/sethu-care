@@ -6,18 +6,9 @@
     "retry": "पुनः प्रयास करें",
     "continue": "जारी रखें",
     "done": "पूर्ण",
-    "back": "वापस",
     "delete": "हटाएँ",
     "settings": "सेटिंग्स",
     "signOut": "साइन आउट"
-  },
-  "offline": {
-    "banner": "आप ऑफ़लाइन हैं। अपना कनेक्शन जांचें।"
-  },
-  "notFound": {
-    "title": "पेज नहीं मिला",
-    "subtitle": "आप जो पेज ढूँढ रहे हैं वह मौजूद नहीं है या हटा दिया गया है।",
-    "home": "होम पर जाएँ"
   },
   "errors": {
     "generic": "कुछ गलत हो गया। कृपया पुनः प्रयास करें।",
@@ -27,94 +18,11 @@
   "empty": {
     "title": "अभी यहाँ कुछ नहीं है"
   },
-  "nav": {
-    "home": "होम",
-    "bookings": "बुकिंग",
-    "account": "खाता",
-    "jobs": "काम",
-    "earnings": "कमाई",
-    "offers": "ऑफ़र",
-    "profile": "प्रोफ़ाइल",
-    "bookNow": "अभी बुक करें"
-  },
-  "account": {
-    "title": "खाता",
-    "language": "भाषा",
-    "guest": "अतिथि"
-  },
-  "home": {
-    "eyebrow": "SETHU-CARE",
-    "tagline": "भरोसेमंद मदद, आपके द्वार पर",
-    "search": "सेवा खोजें",
-    "noResults": "आपकी खोज से कोई सेवा मेल नहीं खाती",
-    "greeting": "नमस्ते",
-    "location": "आपका स्थान",
-    "categoriesTitle": "क्या ठीक करवाना है?",
-    "popularTitle": "लोकप्रिय सेवाएँ",
-    "verified": "सत्यापित पेशेवर",
-    "verifiedPros": "सत्यापित पेशेवर",
-    "minutes": "{{count}} मिनट",
-    "startingAt": "{{price}} से",
-    "member": "SETHU+",
-    "promoTitle": "पहली बुकिंग पर 30% तक छूट",
-    "promoSubtitle": "आपके द्वार पर सत्यापित पेशेवर",
-    "promoCta": "अभी बुक करें",
-    "ourServices": "हमारी सेवाएँ",
-    "viewAll": "सभी देखें",
-    "hero1": "भरोसेमंद घरेलू सेवाएँ, बस एक टैप दूर",
-    "hero2": "आपके द्वार पर सत्यापित पेशेवर",
-    "hero3": "मिनटों में बुक करें, घर पर आराम करें",
-    "offerBadge": "20% छूट",
-    "offerTitle": "सीमित समय का ऑफ़र!",
-    "offerSubtitle": "अपनी पहली सेवा पर 20% छूट पाएँ।",
-    "trustVerified": "भरोसेमंद तकनीशियन",
-    "trustWarranty": "1 माह की वारंटी",
-    "trustSupport": "24/7 सहायता"
-  },
   "address": {
     "add": "पता जोड़ें",
     "line1": "पता पंक्ति 1",
     "city": "शहर",
     "pincode": "पिन कोड",
-    "select": "एक पता चुनें",
-    "saved": "सहेजे गए पते",
-    "addNew": "नया पता जोड़ें",
-    "empty": "अभी तक कोई पता सहेजा नहीं गया। शुरू करने के लिए एक जोड़ें।",
-    "line2": "क्षेत्र / लैंडमार्क (वैकल्पिक)",
-    "label": "लेबल (घर, कार्यालय…)",
-    "use": "इस पते का उपयोग करें"
-  },
-  "offers": {
-    "title": "ऑफ़र और रिवॉर्ड",
-    "subtitle": "डील, कूपन और आपके SETHU+ लाभ।",
-    "apply": "लागू करें",
-    "code": "कोड",
-    "member": "SETHU+ जॉइन करें",
-    "memberJoined": "SETHU+ सक्रिय"
-  },
-  "allServices": {
-    "title": "सभी सेवाएँ",
-    "seeAll": "सभी देखें"
-  },
-  "profile": {
-    "savedAddresses": "सहेजे गए पते",
-    "payments": "भुगतान",
-    "notifications": "सूचनाएँ",
-    "help": "सहायता",
-    "statBookings": "बुकिंग",
-    "statRating": "रेटिंग",
-    "statReviews": "समीक्षाएँ",
-    "plusActive": "SETHU+ सदस्य",
-    "plusPerks": "सदस्य छूट और प्राथमिकता सहायता",
-    "manage": "प्रबंधित करें",
-    "joinPlus": "SETHU+ जॉइन करें",
-    "joinPlusHint": "छूट और प्राथमिकता सहायता अनलॉक करें"
-  },
-  "search": {
-    "placeholder": "सेवाएँ खोजें",
-    "recent": "हाल का",
-    "trending": "ट्रेंडिंग",
-    "clear": "साफ़ करें",
-    "noResults": "“{{query}}” से मेल खाती कोई सेवा नहीं"
+    "select": "एक पता चुनें"
   }
 }
