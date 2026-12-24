@@ -19,10 +19,7 @@ const defaultDevJWTSecret = "sethu-care-insecure-dev-secret-change-me"
 // Config is the fully resolved configuration for one run of the API.
 type Config struct {
 	DatabaseURL string
-	// RedisURL backs the flow layer (locks, slot holds, rate limiting). Empty disables it — the
-	// service still runs correctly (the database is the real guard), just without smoothing.
-	RedisURL   string
-	ListenAddr string
+	ListenAddr  string
 
 	JWTSecret         string
 	JWTTTL            time.Duration
@@ -51,19 +48,6 @@ type Config struct {
 	// can log in without a real SMS. Both empty = disabled. Never point at a real user's phone.
 	DemoPhone string
 	DemoOTP   string
-
-	// MSG91 credentials for delivering OTP SMS via a DLT-approved template. When AuthKey and
-	// TemplateID are set, real SMS is sent; otherwise codes are only logged (dev).
-	MSG91AuthKey    string
-	MSG91SenderID   string
-	MSG91TemplateID string
-
-	// Razorpay credentials for hosted payment links + webhook capture. When KeyID/KeySecret are
-	// set, a real payment link is created; otherwise the customer gets a upi:// intent and an admin
-	// captures by hand. WebhookSecret authenticates the capture callback.
-	RazorpayKeyID         string
-	RazorpayKeySecret     string
-	RazorpayWebhookSecret string
 }
 
 // Load reads the environment, applies defaults, validates, and returns a Config. The only
@@ -84,7 +68,6 @@ func Load() (Config, error) {
 
 	configuration := Config{
 		DatabaseURL:              stringEnv("DATABASE_URL", "postgres://sethu:sethu@127.0.0.1:5434/sethu?sslmode=disable"),
-		RedisURL:                 os.Getenv("REDIS_URL"),
 		ListenAddr:               stringEnv("ADDR", ":8080"),
 		JWTSecret:                jwtSecret,
 		JWTTTL:                   jwtTTL,
@@ -98,12 +81,6 @@ func Load() (Config, error) {
 		CloudinaryAPISecret:      os.Getenv("CLOUDINARY_API_SECRET"),
 		DemoPhone:                os.Getenv("SETHU_DEMO_PHONE"),
 		DemoOTP:                  os.Getenv("SETHU_DEMO_OTP"),
-		MSG91AuthKey:             os.Getenv("MSG91_AUTH_KEY"),
-		MSG91SenderID:            os.Getenv("MSG91_SENDER_ID"),
-		MSG91TemplateID:          os.Getenv("MSG91_OTP_TEMPLATE_ID"),
-		RazorpayKeyID:            os.Getenv("RAZORPAY_KEY_ID"),
-		RazorpayKeySecret:        os.Getenv("RAZORPAY_KEY_SECRET"),
-		RazorpayWebhookSecret:    os.Getenv("RAZORPAY_WEBHOOK_SECRET"),
 	}
 	return configuration, nil
 }
