@@ -8,7 +8,7 @@
     "scheme": "sethucarepartner",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon-ios.png",
+      "icon": "./assets/expo.icon",
       "bundleIdentifier": "in.sethucare.provider",
       "supportsTablet": true
     },
@@ -50,8 +50,7 @@
         {
           "locationWhenInUsePermission": "SETHU-CARE Partner shares your location while you travel to a job so the customer can see you approaching."
         }
-      ],
-      "expo-font"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
