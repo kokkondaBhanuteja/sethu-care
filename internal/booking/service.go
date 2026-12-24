@@ -18,7 +18,6 @@ import (
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
-	"github.com/kokkondaBhanuteja/sethu-care/internal/topics"
 )
 
 // NOTE ON PURITY. This file is the IMPURE half of the module — it may import pgx, a pool,
@@ -195,7 +194,7 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		if err := queries.InsertOutboxEvent(ctx, sqlcgen.InsertOutboxEventParams{
 			AggregateType: "booking",
 			AggregateID:   booking.ID,
-			EventType:     topics.BookingCreated.String(),
+			EventType:     "booking.created",
 			Payload:       payload,
 		}); err != nil {
 			return fmt.Errorf("writing booking.created: %w", err)
@@ -540,7 +539,7 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 			if err := queries.InsertOutboxEvent(ctx, sqlcgen.InsertOutboxEventParams{
 				AggregateType: "booking",
 				AggregateID:   bookingID,
-				EventType:     eventType.String(),
+				EventType:     eventType,
 				Payload:       payload,
 			}); err != nil {
 				return fmt.Errorf("writing outbox event: %w", err)
@@ -576,32 +575,32 @@ type transitionEvent struct {
 // KNOWN GAP, surfaced not hidden: CANCEL and RESCHEDULE have no §8 event, so a cancelled
 // booking currently notifies nobody. §8 is the P0 catalog; booking.cancelled /
 // booking.rescheduled must be ADDED to it (and to this switch) before those flows ship.
-func publishedEventFor(action Action) (topics.EventName, bool) {
+func publishedEventFor(action Action) (string, bool) {
 	switch action {
 	case ActionConfirm:
-		return topics.BookingConfirmed, true
+		return "booking.confirmed", true
 	case ActionAssign:
-		return topics.BookingAssigned, true
+		return "booking.assigned", true
 	case ActionDepart:
-		return topics.TechnicianEnRoute, true
+		return "technician.en_route", true
 	case ActionArrive:
-		return topics.TechnicianArrived, true
+		return "technician.arrived", true
 	case ActionVerifyStart:
-		return topics.BookingStarted, true
+		return "booking.started", true
 	case ActionVerifyCompletion:
-		return topics.BookingCompleted, true
+		return "booking.completed", true
 	case ActionEscalate:
-		return topics.BookingEscalated, true
+		return "booking.escalated", true
 	case ActionFail:
-		return topics.BookingFailed, true
+		return "booking.failed", true
 	case ActionRequestCompletion:
 		// Not in the original §8 catalog, added here: it triggers issuing the completion OTP
 		// (the technician says the work is done; the customer gets a code to confirm it).
-		return topics.BookingAwaitingCompletion, true
+		return "booking.awaiting_completion", true
 	case ActionCancel:
-		return topics.BookingCancelled, true
+		return "booking.cancelled", true
 	case ActionReschedule:
-		return topics.BookingRescheduled, true
+		return "booking.rescheduled", true
 	case ActionSearch, ActionResume:
 		return "", false
 	}
