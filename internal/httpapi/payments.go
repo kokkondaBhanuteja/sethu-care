@@ -4,30 +4,26 @@ import (
 	"context"
 	"log/slog"
 	"net/url"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/kokkondaBhanuteja/sethu-care/internal/auth"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/ledger"
-	"github.com/kokkondaBhanuteja/sethu-care/internal/razorpay"
 )
 
-// PaymentHandler serves the collection surfaces: the customer (or the assigned technician) fetches
-// the payment link/QR, and the provider confirms the money landed. When Razorpay is configured the
-// customer pays via a hosted payment link captured by webhook; otherwise the fallback is a upi://
-// intent an admin captures by hand.
+// PaymentHandler serves the UPI collection surfaces: the customer (or the assigned technician)
+// fetches the booking-specific QR to pay/show, and the payment provider — an admin, standing in
+// for the PSP webhook in P1 — confirms the money landed.
 type PaymentHandler struct {
 	ledger   *ledger.Service
-	razorpay *razorpay.Client
 	upiVPA   string
 	upiPayee string
 	log      *slog.Logger
 }
 
-func NewPaymentHandler(ledgerService *ledger.Service, razorpayClient *razorpay.Client, upiVPA, upiPayee string, log *slog.Logger) *PaymentHandler {
-	return &PaymentHandler{ledger: ledgerService, razorpay: razorpayClient, upiVPA: upiVPA, upiPayee: upiPayee, log: log}
+func NewPaymentHandler(ledgerService *ledger.Service, upiVPA, upiPayee string, log *slog.Logger) *PaymentHandler {
+	return &PaymentHandler{ledger: ledgerService, upiVPA: upiVPA, upiPayee: upiPayee, log: log}
 }
 
 func (handler *PaymentHandler) RegisterHuma(api huma.API) {
@@ -45,45 +41,6 @@ func (handler *PaymentHandler) RegisterHuma(api huma.API) {
 		Summary: "Confirm a UPI payment landed", Tags: []string{"Payments"},
 		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleAdmin),
 	}, handler.capture)
-	// The admin console's payments queue: every collection still awaiting capture.
-	huma.Register(api, huma.Operation{
-		OperationID: "pendingPayments", Method: "GET", Path: "/ops/payments",
-		Summary: "List UPI collections awaiting capture", Tags: []string{"Payments"},
-		Security: bearerSecurity(), Metadata: roleMetadata(identity.RoleAdmin),
-	}, handler.pending)
-}
-
-type pendingPaymentResponse struct {
-	Reference string `json:"reference"`
-	BookingID string `json:"booking_id"`
-	Amount    string `json:"amount"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at"`
-}
-
-type pendingPaymentsOutput struct {
-	Body struct {
-		Payments []pendingPaymentResponse `json:"payments"`
-	}
-}
-
-func (handler *PaymentHandler) pending(ctx context.Context, _ *struct{}) (*pendingPaymentsOutput, error) {
-	payments, err := handler.ledger.PendingPayments(ctx)
-	if err != nil {
-		return nil, toHumaError(handler.log, err)
-	}
-	out := &pendingPaymentsOutput{}
-	out.Body.Payments = make([]pendingPaymentResponse, len(payments))
-	for index, payment := range payments {
-		out.Body.Payments[index] = pendingPaymentResponse{
-			Reference: payment.Reference,
-			BookingID: payment.BookingID.String(),
-			Amount:    payment.AmountPaise.Rupees(),
-			Status:    payment.Status.String(),
-			CreatedAt: payment.CreatedAt.Format(time.RFC3339),
-		}
-	}
-	return out, nil
 }
 
 type paymentResponse struct {
@@ -124,34 +81,11 @@ func (handler *PaymentHandler) get(ctx context.Context, input *getPaymentInput) 
 		Amount:    collection.Amount.Rupees(),
 		Status:    collection.Status.String(),
 	}
-	// The link is only meaningful while there is still money to collect.
+	// The deep link is only meaningful while there is still money to collect.
 	if collection.Status == ledger.PaymentPending {
-		response.UPILink = handler.paymentLink(ctx, collection)
+		response.UPILink = handler.upiLink(collection)
 	}
 	return &getPaymentOutput{Body: response}, nil
-}
-
-// paymentLink returns the URL the customer opens (or the technician shows as a QR). With Razorpay
-// configured it is a hosted payment link — created once and persisted, reused thereafter — so a
-// webhook captures the payment. Without Razorpay (or if link creation fails) it falls back to the
-// upi:// intent an admin captures by hand.
-func (handler *PaymentHandler) paymentLink(ctx context.Context, collection ledger.Collection) string {
-	if handler.razorpay == nil || !handler.razorpay.Configured() {
-		return handler.upiLink(collection)
-	}
-	if collection.PaymentLinkURL != "" {
-		return collection.PaymentLinkURL
-	}
-	description := "SETHU-CARE service payment"
-	url, err := handler.razorpay.CreatePaymentLink(ctx, collection.Amount.Paise(), collection.Reference, description)
-	if err != nil {
-		handler.log.Error("creating razorpay payment link", "err", err)
-		return handler.upiLink(collection) // degrade gracefully
-	}
-	if err := handler.ledger.SetPaymentLink(ctx, collection.Reference, url); err != nil {
-		handler.log.Error("persisting razorpay payment link", "err", err)
-	}
-	return url
 }
 
 // mayView allows the booking's own customer, its assigned technician, or an admin to see the

@@ -16,7 +16,7 @@ import (
 const getPaymentByBooking = `-- name: GetPaymentByBooking :one
 SELECT
   p.id, p.booking_id, p.order_id, p.amount_paise, p.reference, p.status,
-  p.provider_ref, p.payment_link_url, p.created_at, p.captured_at,
+  p.provider_ref, p.created_at, p.captured_at,
   b.customer_id, b.technician_id
 FROM payments p
 JOIN bookings b ON b.id = p.booking_id
@@ -24,18 +24,17 @@ WHERE p.booking_id = $1
 `
 
 type GetPaymentByBookingRow struct {
-	ID             uuid.UUID
-	BookingID      uuid.UUID
-	OrderID        uuid.UUID
-	AmountPaise    money.Money
-	Reference      string
-	Status         string
-	ProviderRef    *string
-	PaymentLinkUrl string
-	CreatedAt      pgtype.Timestamptz
-	CapturedAt     pgtype.Timestamptz
-	CustomerID     uuid.UUID
-	TechnicianID   *uuid.UUID
+	ID           uuid.UUID
+	BookingID    uuid.UUID
+	OrderID      uuid.UUID
+	AmountPaise  money.Money
+	Reference    string
+	Status       string
+	ProviderRef  *string
+	CreatedAt    pgtype.Timestamptz
+	CapturedAt   pgtype.Timestamptz
+	CustomerID   uuid.UUID
+	TechnicianID *uuid.UUID
 }
 
 // The collection for a booking, joined to the booking's parties so the caller can authorize a
@@ -51,7 +50,6 @@ func (q *Queries) GetPaymentByBooking(ctx context.Context, bookingID uuid.UUID) 
 		&i.Reference,
 		&i.Status,
 		&i.ProviderRef,
-		&i.PaymentLinkUrl,
 		&i.CreatedAt,
 		&i.CapturedAt,
 		&i.CustomerID,
@@ -66,21 +64,9 @@ FROM payments
 WHERE reference = $1
 `
 
-type GetPaymentByReferenceRow struct {
-	ID          uuid.UUID
-	BookingID   uuid.UUID
-	OrderID     uuid.UUID
-	AmountPaise money.Money
-	Reference   string
-	Status      string
-	ProviderRef *string
-	CreatedAt   pgtype.Timestamptz
-	CapturedAt  pgtype.Timestamptz
-}
-
-func (q *Queries) GetPaymentByReference(ctx context.Context, reference string) (GetPaymentByReferenceRow, error) {
+func (q *Queries) GetPaymentByReference(ctx context.Context, reference string) (Payment, error) {
 	row := q.db.QueryRow(ctx, getPaymentByReference, reference)
-	var i GetPaymentByReferenceRow
+	var i Payment
 	err := row.Scan(
 		&i.ID,
 		&i.BookingID,
@@ -93,49 +79,6 @@ func (q *Queries) GetPaymentByReference(ctx context.Context, reference string) (
 		&i.CapturedAt,
 	)
 	return i, err
-}
-
-const listPendingPayments = `-- name: ListPendingPayments :many
-SELECT reference, booking_id, amount_paise, status, created_at
-FROM payments
-WHERE status = 'PENDING'
-ORDER BY created_at
-`
-
-type ListPendingPaymentsRow struct {
-	Reference   string
-	BookingID   uuid.UUID
-	AmountPaise money.Money
-	Status      string
-	CreatedAt   pgtype.Timestamptz
-}
-
-// Every UPI collection still awaiting capture, oldest first — the ops payments queue. In production
-// the PSP webhook captures these; the console lets an admin confirm one by hand in P1.
-func (q *Queries) ListPendingPayments(ctx context.Context) ([]ListPendingPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listPendingPayments)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListPendingPaymentsRow{}
-	for rows.Next() {
-		var i ListPendingPaymentsRow
-		if err := rows.Scan(
-			&i.Reference,
-			&i.BookingID,
-			&i.AmountPaise,
-			&i.Status,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const markPaymentCaptured = `-- name: MarkPaymentCaptured :exec
@@ -156,21 +99,6 @@ func (q *Queries) MarkPaymentCaptured(ctx context.Context, arg MarkPaymentCaptur
 	return err
 }
 
-const setPaymentLink = `-- name: SetPaymentLink :exec
-UPDATE payments SET payment_link_url = $1 WHERE reference = $2
-`
-
-type SetPaymentLinkParams struct {
-	PaymentLinkUrl string
-	Reference      string
-}
-
-// Persist the provider's hosted payment-link URL for a collection (created lazily on first fetch).
-func (q *Queries) SetPaymentLink(ctx context.Context, arg SetPaymentLinkParams) error {
-	_, err := q.db.Exec(ctx, setPaymentLink, arg.PaymentLinkUrl, arg.Reference)
-	return err
-}
-
 const upsertPendingPayment = `-- name: UpsertPendingPayment :one
 INSERT INTO payments (booking_id, order_id, amount_paise, reference)
 VALUES ($1, $2, $3, $4)
@@ -185,29 +113,17 @@ type UpsertPendingPaymentParams struct {
 	Reference   string
 }
 
-type UpsertPendingPaymentRow struct {
-	ID          uuid.UUID
-	BookingID   uuid.UUID
-	OrderID     uuid.UUID
-	AmountPaise money.Money
-	Reference   string
-	Status      string
-	ProviderRef *string
-	CreatedAt   pgtype.Timestamptz
-	CapturedAt  pgtype.Timestamptz
-}
-
 // Create the UPI collection for a booking, or return the existing one. The ON CONFLICT no-op
 // update (booking_id is UNIQUE) makes this idempotent: a redelivered booking.completed event
 // does not create a second collection, and RETURNING still yields the row either way.
-func (q *Queries) UpsertPendingPayment(ctx context.Context, arg UpsertPendingPaymentParams) (UpsertPendingPaymentRow, error) {
+func (q *Queries) UpsertPendingPayment(ctx context.Context, arg UpsertPendingPaymentParams) (Payment, error) {
 	row := q.db.QueryRow(ctx, upsertPendingPayment,
 		arg.BookingID,
 		arg.OrderID,
 		arg.AmountPaise,
 		arg.Reference,
 	)
-	var i UpsertPendingPaymentRow
+	var i Payment
 	err := row.Scan(
 		&i.ID,
 		&i.BookingID,

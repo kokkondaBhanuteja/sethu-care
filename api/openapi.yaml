@@ -348,16 +348,6 @@ components:
             - array
             - "null"
       type: object
-    LocationRequest:
-      additionalProperties: false
-      properties:
-        lat:
-          format: double
-          type: number
-        lng:
-          format: double
-          type: number
-      type: object
     MyBookingsOutputBody:
       additionalProperties: false
       properties:
@@ -415,30 +405,6 @@ components:
           type: string
         upi_link:
           type: string
-      type: object
-    PendingPaymentResponse:
-      additionalProperties: false
-      properties:
-        amount:
-          type: string
-        booking_id:
-          type: string
-        created_at:
-          type: string
-        reference:
-          type: string
-        status:
-          type: string
-      type: object
-    PendingPaymentsOutputBody:
-      additionalProperties: false
-      properties:
-        payments:
-          items:
-            $ref: "#/components/schemas/PendingPaymentResponse"
-          type:
-            - array
-            - "null"
       type: object
     PhotoResponse:
       additionalProperties: false
@@ -625,56 +591,6 @@ components:
         state:
           type: string
       type: object
-    TechnicianLocationResponse:
-      additionalProperties: false
-      properties:
-        available:
-          type: boolean
-        lat:
-          format: double
-          type: number
-        lng:
-          format: double
-          type: number
-        updated_at:
-          type: string
-      type: object
-    TechnicianResponse:
-      additionalProperties: false
-      properties:
-        acceptance_rate:
-          format: double
-          type: number
-        active_jobs:
-          format: int32
-          type: integer
-        city:
-          type: string
-        is_online:
-          type: boolean
-        max_concurrent_jobs:
-          format: int32
-          type: integer
-        name:
-          type: string
-        on_leave:
-          type: boolean
-        rating:
-          format: double
-          type: number
-        technician_id:
-          type: string
-      type: object
-    TechniciansOutputBody:
-      additionalProperties: false
-      properties:
-        technicians:
-          items:
-            $ref: "#/components/schemas/TechnicianResponse"
-          type:
-            - array
-            - "null"
-      type: object
     TransitionRequest:
       additionalProperties: false
       properties:
@@ -685,12 +601,6 @@ components:
         payment_method:
           type: string
         technician_id:
-          type: string
-      type: object
-    UpdateLocationOutputBody:
-      additionalProperties: false
-      properties:
-        status:
           type: string
       type: object
     VariantResponse:
@@ -834,11 +744,6 @@ paths:
   /bookings:
     post:
       operationId: createBooking
-      parameters:
-        - in: header
-          name: Idempotency-Key
-          schema:
-            type: string
       requestBody:
         content:
           application/json:
@@ -1054,36 +959,6 @@ paths:
       summary: Review a completed booking
       tags:
         - Bookings
-  /bookings/{id}/technician-location:
-    get:
-      operationId: technicianLocation
-      parameters:
-        - description: Booking id
-          in: path
-          name: id
-          required: true
-          schema:
-            description: Booking id
-            format: uuid
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TechnicianLocationResponse"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      security:
-        - bearer: []
-      summary: Get the assigned technician's live location
-      tags:
-        - Location
   /bookings/{id}/transitions:
     post:
       operationId: transitionBooking
@@ -1299,33 +1174,6 @@ paths:
       summary: List my assigned jobs
       tags:
         - Bookings
-  /me/location:
-    post:
-      operationId: updateLocation
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LocationRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UpdateLocationOutputBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      security:
-        - bearer: []
-      summary: Update my current location
-      tags:
-        - Location
   /ops/assignment-queue:
     get:
       operationId: assignmentQueue
@@ -1434,48 +1282,6 @@ paths:
       summary: Cash reconciliation across technicians
       tags:
         - Cash
-  /ops/payments:
-    get:
-      operationId: pendingPayments
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PendingPaymentsOutputBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      security:
-        - bearer: []
-      summary: List UPI collections awaiting capture
-      tags:
-        - Payments
-  /ops/technicians:
-    get:
-      operationId: listTechnicians
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TechniciansOutputBody"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      security:
-        - bearer: []
-      summary: List technicians and their load
-      tags:
-        - Ops
   /payments/{reference}/capture:
     post:
       operationId: capturePayment

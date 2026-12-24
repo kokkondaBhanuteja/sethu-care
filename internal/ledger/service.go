@@ -260,43 +260,13 @@ var ErrPaymentNotFound = errors.New("ledger: payment not found")
 // UPI `tr`), and where it stands. CustomerID and TechnicianID ride along so a read can be
 // authorized to the owning customer or the assigned technician.
 type Collection struct {
-	Reference      string
-	Amount         money.Money
-	Status         PaymentStatus
-	BookingID      uuid.UUID
-	OrderID        uuid.UUID
-	CustomerID     uuid.UUID
-	TechnicianID   *uuid.UUID
-	PaymentLinkURL string
-}
-
-// PendingPayment is a UPI collection still awaiting capture, for the ops payments queue.
-type PendingPayment struct {
-	Reference   string
-	BookingID   uuid.UUID
-	AmountPaise money.Money
-	Status      PaymentStatus
-	CreatedAt   time.Time
-}
-
-// PendingPayments lists every collection still PENDING, oldest first — what the admin console shows
-// as the payments queue. In production the PSP webhook captures these instead.
-func (service *Service) PendingPayments(ctx context.Context) ([]PendingPayment, error) {
-	rows, err := sqlcgen.New(service.pool).ListPendingPayments(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("listing pending payments: %w", err)
-	}
-	payments := make([]PendingPayment, len(rows))
-	for index, row := range rows {
-		payments[index] = PendingPayment{
-			Reference:   row.Reference,
-			BookingID:   row.BookingID,
-			AmountPaise: row.AmountPaise,
-			Status:      PaymentStatus(row.Status),
-			CreatedAt:   row.CreatedAt.Time,
-		}
-	}
-	return payments, nil
+	Reference    string
+	Amount       money.Money
+	Status       PaymentStatus
+	BookingID    uuid.UUID
+	OrderID      uuid.UUID
+	CustomerID   uuid.UUID
+	TechnicianID *uuid.UUID
 }
 
 // CollectionForBooking returns the UPI collection opened for a booking, for the customer (or the
@@ -311,27 +281,14 @@ func (service *Service) CollectionForBooking(ctx context.Context, bookingID uuid
 		return Collection{}, fmt.Errorf("reading collection: %w", err)
 	}
 	return Collection{
-		Reference:      row.Reference,
-		Amount:         row.AmountPaise,
-		Status:         PaymentStatus(row.Status),
-		BookingID:      row.BookingID,
-		OrderID:        row.OrderID,
-		CustomerID:     row.CustomerID,
-		TechnicianID:   row.TechnicianID,
-		PaymentLinkURL: row.PaymentLinkUrl,
+		Reference:    row.Reference,
+		Amount:       row.AmountPaise,
+		Status:       PaymentStatus(row.Status),
+		BookingID:    row.BookingID,
+		OrderID:      row.OrderID,
+		CustomerID:   row.CustomerID,
+		TechnicianID: row.TechnicianID,
 	}, nil
-}
-
-// SetPaymentLink persists the provider's hosted payment-link URL for a collection, so the same link
-// is reused on every fetch instead of a new one being created each time.
-func (service *Service) SetPaymentLink(ctx context.Context, reference, url string) error {
-	if err := sqlcgen.New(service.pool).SetPaymentLink(ctx, sqlcgen.SetPaymentLinkParams{
-		Reference:      reference,
-		PaymentLinkUrl: url,
-	}); err != nil {
-		return fmt.Errorf("saving payment link: %w", err)
-	}
-	return nil
 }
 
 // CaptureUPIPayment records that the customer's UPI payment landed in the company account. It
