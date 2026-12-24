@@ -1,10 +1,13 @@
 import { type ReactNode } from "react";
 import { View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { color } from "@sethu/tokens";
 
 import { Text } from "./Text";
 
-// A full-width solid-blue banner for the top of a screen: an eyebrow line, a headline, and optional
-// content underneath (e.g. a search field). Rounds its bottom corners so the page tucks under it.
+// A full-width teal→blue gradient banner for the top of a screen: an eyebrow line, a headline, and
+// optional content underneath (e.g. a search field). Rounds its bottom corners so the page content
+// tucks under it.
 export interface HeroProps {
   title: string;
   eyebrow?: string;
@@ -13,11 +16,13 @@ export interface HeroProps {
 
 export function Hero({ title, eyebrow, children }: HeroProps) {
   return (
-    <View
-      className="bg-primary px-mobile-margin pb-lg pt-md"
+    <LinearGradient
+      colors={[color.primary, color.secondary]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}
     >
-      <View className="gap-1">
+      <View className="gap-1 px-mobile-margin pb-lg pt-md">
         {eyebrow ? (
           <Text variant="label" tone="inverse" className="opacity-90">
             {eyebrow}
@@ -28,6 +33,6 @@ export function Hero({ title, eyebrow, children }: HeroProps) {
         </Text>
         {children ? <View className="pt-md">{children}</View> : null}
       </View>
-    </View>
+    </LinearGradient>
   );
 }

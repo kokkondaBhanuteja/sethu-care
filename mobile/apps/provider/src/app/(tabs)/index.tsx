@@ -96,7 +96,6 @@ export default function Jobs() {
             data={jobs}
             keyExtractor={(item, index) => item.booking_id ?? String(index)}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 32 }}
             ItemSeparatorComponent={() => <View className="h-sm" />}
             ListEmptyComponent={<EmptyState icon="package" title={t("jobs:list.empty")} />}
             renderItem={({ item: job }) => (

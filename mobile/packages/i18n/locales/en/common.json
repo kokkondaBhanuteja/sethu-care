@@ -6,7 +6,6 @@
     "retry": "Retry",
     "continue": "Continue",
     "done": "Done",
-    "back": "Back",
     "delete": "Delete",
     "settings": "Settings",
     "signOut": "Sign out"
@@ -16,14 +15,6 @@
     "network": "No internet connection.",
     "notFound": "Not found."
   },
-  "offline": {
-    "banner": "You're offline. Check your connection."
-  },
-  "notFound": {
-    "title": "Page not found",
-    "subtitle": "The page you're looking for doesn't exist or has moved.",
-    "home": "Go home"
-  },
   "empty": {
     "title": "Nothing here yet"
   },
@@ -32,10 +23,7 @@
     "bookings": "Bookings",
     "account": "Account",
     "jobs": "Jobs",
-    "earnings": "Earnings",
-    "offers": "Offers",
-    "profile": "Profile",
-    "bookNow": "Book Now"
+    "earnings": "Earnings"
   },
   "account": {
     "title": "Account",
@@ -45,76 +33,14 @@
   "home": {
     "eyebrow": "SETHU-CARE",
     "tagline": "Trusted help, at your doorstep",
-    "search": "Search for a service",
-    "noResults": "No services match your search",
-    "greeting": "Hello",
-    "location": "Your location",
-    "categoriesTitle": "What needs fixing?",
-    "popularTitle": "Popular services",
-    "verified": "VERIFIED PROS",
-    "verifiedPros": "Verified pros",
-    "minutes": "{{count}} min",
-    "startingAt": "From {{price}}",
-    "member": "SETHU+",
-    "promoTitle": "Up to 30% off your first booking",
-    "promoSubtitle": "Background-verified pros at your doorstep",
-    "promoCta": "Book now",
-    "ourServices": "Our Services",
-    "viewAll": "View all",
-    "hero1": "Reliable home services, just a tap away",
-    "hero2": "Background-verified pros at your doorstep",
-    "hero3": "Book in minutes, relax at home",
-    "offerBadge": "20% OFF",
-    "offerTitle": "Limited Time Offer!",
-    "offerSubtitle": "Get 20% off on your first service.",
-    "trustVerified": "Trusted Technicians",
-    "trustWarranty": "1 Month Warranty",
-    "trustSupport": "24/7 Support"
+    "search": "Search services",
+    "noResults": "No services match your search"
   },
   "address": {
     "add": "Add address",
     "line1": "Address line 1",
     "city": "City",
     "pincode": "PIN code",
-    "select": "Select an address",
-    "saved": "Saved addresses",
-    "addNew": "Add new address",
-    "empty": "No saved addresses yet. Add one to get started.",
-    "line2": "Area / Landmark (optional)",
-    "label": "Label (Home, Work…)",
-    "use": "Use this address"
-  },
-  "offers": {
-    "title": "Offers & rewards",
-    "subtitle": "Deals, coupons and your SETHU+ perks.",
-    "apply": "Apply",
-    "code": "Code",
-    "member": "Join SETHU+",
-    "memberJoined": "SETHU+ active"
-  },
-  "allServices": {
-    "title": "All services",
-    "seeAll": "See all"
-  },
-  "profile": {
-    "savedAddresses": "Saved addresses",
-    "payments": "Payments",
-    "notifications": "Notifications",
-    "help": "Help & support",
-    "statBookings": "Bookings",
-    "statRating": "Rating",
-    "statReviews": "Reviews",
-    "plusActive": "SETHU+ Member",
-    "plusPerks": "Member discounts & priority support",
-    "manage": "Manage",
-    "joinPlus": "Join SETHU+",
-    "joinPlusHint": "Unlock discounts & priority support"
-  },
-  "search": {
-    "placeholder": "Search services",
-    "recent": "Recent",
-    "trending": "Trending",
-    "clear": "Clear",
-    "noResults": "No services match “{{query}}”"
+    "select": "Select an address"
   }
 }

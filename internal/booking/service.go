@@ -12,13 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/kokkondaBhanuteja/sethu-care/internal/audit"
-	"github.com/kokkondaBhanuteja/sethu-care/internal/flow"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/identity"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/money"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage"
 	"github.com/kokkondaBhanuteja/sethu-care/internal/storage/sqlcgen"
-	"github.com/kokkondaBhanuteja/sethu-care/internal/topics"
 )
 
 // NOTE ON PURITY. This file is the IMPURE half of the module — it may import pgx, a pool,
@@ -51,21 +48,6 @@ func (conflict *ConflictError) Error() string {
 	return fmt.Sprintf("booking %s was modified concurrently; %s did not apply", conflict.BookingID, conflict.Action)
 }
 
-// ScheduleConflictError means the assignment would double-book the technician — their
-// [scheduled_for, scheduled_end) window overlaps another live job. This is the cross-row
-// invariant that `version` cannot see (two different bookings, two different versions); the
-// database's bookings_no_double_book EXCLUDE constraint (SQLSTATE 23P01) is the one that
-// catches it. The HTTP layer turns this into a 409 — dispatch should pick a different
-// technician or slot.
-type ScheduleConflictError struct {
-	BookingID    uuid.UUID
-	TechnicianID *uuid.UUID
-}
-
-func (conflict *ScheduleConflictError) Error() string {
-	return fmt.Sprintf("technician is already booked for that time window; booking %s not assigned", conflict.BookingID)
-}
-
 // ForbiddenError means the actor is not allowed to perform this action — either their role
 // cannot do it at all, or it is not their booking to act on. The HTTP layer turns this into
 // a 403.
@@ -83,24 +65,10 @@ func (forbidden *ForbiddenError) Error() string {
 // §4.2): no other module writes these rows.
 type Service struct {
 	pool *pgxpool.Pool
-	flow *flow.Controller // optional; serialises ASSIGN per technician. nil = no locking.
 }
 
-// Option configures a Service.
-type Option func(*Service)
-
-// WithFlow gives the service a Redis flow controller so ASSIGN serialises per technician (cutting
-// contention on the no-double-book constraint). Optional — without it, the constraint alone guards.
-func WithFlow(controller *flow.Controller) Option {
-	return func(service *Service) { service.flow = controller }
-}
-
-func NewService(pool *pgxpool.Pool, opts ...Option) *Service {
-	service := &Service{pool: pool}
-	for _, opt := range opts {
-		opt(service)
-	}
-	return service
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool}
 }
 
 // CreateInput is a request to place a booking.
@@ -167,7 +135,6 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 			CustomerID:       in.CustomerID,
 			AddressID:        in.AddressID,
 			QuotedTotalPaise: lineTotal,
-			DurationMinutes:  variant.EstimatedMinutes,
 		})
 		if err != nil {
 			return fmt.Errorf("creating booking: %w", err)
@@ -195,7 +162,7 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		if err := queries.InsertOutboxEvent(ctx, sqlcgen.InsertOutboxEventParams{
 			AggregateType: "booking",
 			AggregateID:   booking.ID,
-			EventType:     topics.BookingCreated.String(),
+			EventType:     "booking.created",
 			Payload:       payload,
 		}); err != nil {
 			return fmt.Errorf("writing booking.created: %w", err)
@@ -213,12 +180,6 @@ func (service *Service) Create(ctx context.Context, in CreateInput) (Created, er
 		return Created{}, err
 	}
 	return out, nil
-}
-
-// auditBookingState is the before/after snapshot recorded in audit_logs for a booking transition.
-type auditBookingState struct {
-	State        string     `json:"state"`
-	TechnicianID *uuid.UUID `json:"technician_id,omitempty"`
 }
 
 type createdEvent struct {
@@ -429,18 +390,6 @@ func authorize(in TransitionInput, bookingRow sqlcgen.GetBookingRow, action Acti
 func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action Action, in TransitionInput) (State, error) {
 	var newState State
 
-	// Serialise ASSIGN per technician so two dispatches for the same tech don't both do the work
-	// and race to the no-double-book constraint. Best-effort: a lock timeout or Redis being absent
-	// just means we proceed — the EXCLUDE constraint is the actual guarantee, so the loser still
-	// gets a clean ScheduleConflictError. Held only across this one transition.
-	if action == ActionAssign && in.AssignTechnician != nil && service.flow != nil {
-		release, _, err := service.flow.LockWait(ctx, "assign:tech:"+in.AssignTechnician.String(), 5*time.Second, 2*time.Second)
-		if err != nil {
-			return "", err
-		}
-		defer release()
-	}
-
 	err := storage.InTx(ctx, service.pool, func(tx pgx.Tx) error {
 		queries := sqlcgen.New(tx)
 
@@ -487,11 +436,6 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 			ExpectedVersion: bookingRow.Version,
 		})
 		if err != nil {
-			// The cross-row schedule guard: assigning this technician would overlap another live
-			// job (bookings_no_double_book). Surface it as a clean 409, not a 500.
-			if storage.IsSQLState(err, storage.SQLStateExclusionViolation) {
-				return &ScheduleConflictError{BookingID: bookingID, TechnicianID: in.AssignTechnician}
-			}
 			return fmt.Errorf("applying transition: %w", err)
 		}
 		if rows == 0 {
@@ -510,20 +454,6 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 			return fmt.Errorf("writing booking event: %w", err)
 		}
 
-		// AUDIT, same transaction: who moved this booking, from where to where. booking_events is
-		// the state ledger; this adds the actor + before/after in the one place every business
-		// mutation is audited. Actor nil (an outbox-driven transition) is recorded as a system actor.
-		if err := audit.Record(ctx, tx, audit.Entry{
-			ActorUserID: in.Actor,
-			Action:      string(action),
-			EntityType:  "booking",
-			EntityID:    bookingID,
-			Before:      auditBookingState{State: string(from)},
-			After:       auditBookingState{State: string(to), TechnicianID: in.AssignTechnician},
-		}); err != nil {
-			return fmt.Errorf("writing audit log: %w", err)
-		}
-
 		// THE OUTBOX. Only transitions with a published event (§8) get a row. The event
 		// lands in this same transaction, so it cannot be lost if we crash after commit.
 		if eventType, ok := publishedEventFor(action); ok {
@@ -540,7 +470,7 @@ func (service *Service) Apply(ctx context.Context, bookingID uuid.UUID, action A
 			if err := queries.InsertOutboxEvent(ctx, sqlcgen.InsertOutboxEventParams{
 				AggregateType: "booking",
 				AggregateID:   bookingID,
-				EventType:     eventType.String(),
+				EventType:     eventType,
 				Payload:       payload,
 			}); err != nil {
 				return fmt.Errorf("writing outbox event: %w", err)
@@ -576,32 +506,32 @@ type transitionEvent struct {
 // KNOWN GAP, surfaced not hidden: CANCEL and RESCHEDULE have no §8 event, so a cancelled
 // booking currently notifies nobody. §8 is the P0 catalog; booking.cancelled /
 // booking.rescheduled must be ADDED to it (and to this switch) before those flows ship.
-func publishedEventFor(action Action) (topics.EventName, bool) {
+func publishedEventFor(action Action) (string, bool) {
 	switch action {
 	case ActionConfirm:
-		return topics.BookingConfirmed, true
+		return "booking.confirmed", true
 	case ActionAssign:
-		return topics.BookingAssigned, true
+		return "booking.assigned", true
 	case ActionDepart:
-		return topics.TechnicianEnRoute, true
+		return "technician.en_route", true
 	case ActionArrive:
-		return topics.TechnicianArrived, true
+		return "technician.arrived", true
 	case ActionVerifyStart:
-		return topics.BookingStarted, true
+		return "booking.started", true
 	case ActionVerifyCompletion:
-		return topics.BookingCompleted, true
+		return "booking.completed", true
 	case ActionEscalate:
-		return topics.BookingEscalated, true
+		return "booking.escalated", true
 	case ActionFail:
-		return topics.BookingFailed, true
+		return "booking.failed", true
 	case ActionRequestCompletion:
 		// Not in the original §8 catalog, added here: it triggers issuing the completion OTP
 		// (the technician says the work is done; the customer gets a code to confirm it).
-		return topics.BookingAwaitingCompletion, true
+		return "booking.awaiting_completion", true
 	case ActionCancel:
-		return topics.BookingCancelled, true
+		return "booking.cancelled", true
 	case ActionReschedule:
-		return topics.BookingRescheduled, true
+		return "booking.rescheduled", true
 	case ActionSearch, ActionResume:
 		return "", false
 	}

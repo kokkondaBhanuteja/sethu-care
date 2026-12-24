@@ -1,27 +1,29 @@
 import { forwardRef, useState } from "react";
-import { Pressable, View, type PressableProps } from "react-native";
+import { Pressable, StyleSheet, View, type PressableProps } from "react-native";
 import Animated from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
 import { tv, type VariantProps } from "tailwind-variants";
+import { color } from "@sethu/tokens";
 
 import { Text } from "./Text";
 import { Icon, type IconName } from "./Icon";
 import { tapFeedback } from "../lib/haptics";
 
-// Chunky, fully-rounded pill buttons in solid colours (no gradients). Filled variants float on a soft
-// coloured shadow; a snappy scale-down on press. Variant-driven, ref-forwarded, accessible, with a
-// leading icon (Reanimated CSS transition on an outer wrapper, per Software Mansion's simple-feedback).
+// Pill buttons. The primary variant is the teal→blue gradient CTA; the others are solid/outline.
+// Variant-driven, ref-forwarded, accessible, with a leading icon and an HIG-style press depress
+// (Reanimated CSS transition on an outer wrapper, per Software Mansion's simple-feedback pattern).
 const container = tv({
-  base: "flex-row items-center justify-center gap-xs rounded-full",
+  base: "flex-row items-center justify-center gap-xs rounded-full overflow-hidden",
   variants: {
     variant: {
-      primary: "bg-primary",
+      primary: "",
       secondary: "bg-surface-container-lowest border border-outline-variant",
       ghost: "bg-transparent",
       destructive: "bg-error",
     },
     size: {
-      sm: "h-11 px-lg",
-      md: "h-12 px-xl",
+      sm: "h-10 px-md",
+      md: "h-12 px-lg",
       lg: "h-14 px-xl",
     },
     fullWidth: { true: "w-full" },
@@ -29,12 +31,6 @@ const container = tv({
   },
   defaultVariants: { variant: "primary", size: "md" },
 });
-
-// Soft coloured elevation for the filled variants (kept on the outer wrapper so it isn't clipped).
-const SHADOW: Partial<Record<ButtonVariant, string>> = {
-  primary: "0 8px 18px rgba(29,78,216,0.30)",
-  destructive: "0 8px 18px rgba(220,38,38,0.30)",
-};
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 
@@ -78,10 +74,9 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
     <Animated.View
       style={{
         alignSelf: fullWidth ? "stretch" : "flex-start",
-        boxShadow: isDisabled ? undefined : SHADOW[resolvedVariant],
-        transform: [{ scale: pressed && !isDisabled ? 0.94 : 1 }],
+        transform: [{ scale: pressed && !isDisabled ? 0.97 : 1 }],
         transitionProperty: "transform",
-        transitionDuration: 110,
+        transitionDuration: 120,
         transitionTimingFunction: "ease-out",
       }}
     >
@@ -91,14 +86,22 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         disabled={isDisabled}
-        onPress={(event) => {
+        onPress={onPress}
+        onPressIn={() => {
+          setPressed(true);
           tapFeedback();
-          onPress?.(event);
         }}
-        onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         className={container({ variant, size, fullWidth, isDisabled })}
       >
+        {resolvedVariant === "primary" ? (
+          <LinearGradient
+            colors={[color.primary, color.secondary] as const}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         {icon && !loading ? <Icon name={icon} size={18} tone={iconTone[resolvedVariant]} /> : null}
         <Text variant="label" tone={labelTone[resolvedVariant]}>
           {loading ? "…" : label}

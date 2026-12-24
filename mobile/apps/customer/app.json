@@ -4,25 +4,21 @@
     "slug": "sethu-care-customer",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon-ios.png",
+    "icon": "./assets/images/icon.png",
     "scheme": "sethucare",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon-ios.png",
+      "icon": "./assets/expo.icon",
       "bundleIdentifier": "in.sethucare.customer",
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": true,
-          "NSAllowsLocalNetworking": true
-        }
-      }
+      "supportsTablet": true
     },
     "android": {
       "package": "in.sethucare.customer",
       "adaptiveIcon": {
-        "backgroundColor": "#1d55e0",
-        "foregroundImage": "./assets/images/icon-sethu-fg.png"
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -42,15 +38,7 @@
       ],
       "expo-secure-store",
       "expo-localization",
-      "expo-font",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "usesCleartextTraffic": true
-          }
-        }
-      ]
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
