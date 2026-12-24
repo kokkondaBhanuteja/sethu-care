@@ -197,11 +197,6 @@ export type ListServicesOutputBody = {
     services?: Array<ServiceResponse> | null;
 };
 
-export type LocationRequest = {
-    lat?: number;
-    lng?: number;
-};
-
 export type MyBookingsOutputBody = {
     bookings?: Array<SummaryResponse> | null;
 };
@@ -337,38 +332,11 @@ export type SummaryResponse = {
     state?: string;
 };
 
-export type TechnicianLocationResponse = {
-    available?: boolean;
-    lat?: number;
-    lng?: number;
-    updated_at?: string;
-};
-
-export type TechnicianResponse = {
-    acceptance_rate?: number;
-    active_jobs?: number;
-    city?: string;
-    is_online?: boolean;
-    max_concurrent_jobs?: number;
-    name?: string;
-    on_leave?: boolean;
-    rating?: number;
-    technician_id?: string;
-};
-
-export type TechniciansOutputBody = {
-    technicians?: Array<TechnicianResponse> | null;
-};
-
 export type TransitionRequest = {
     action?: string;
     code?: string;
     payment_method?: string;
     technician_id?: string;
-};
-
-export type UpdateLocationOutputBody = {
-    status?: string;
 };
 
 export type VariantResponse = {
@@ -491,9 +459,6 @@ export type VerifyOtpResponse = VerifyOtpResponses[keyof VerifyOtpResponses];
 
 export type CreateBookingData = {
     body: CreateRequest;
-    headers?: {
-        'Idempotency-Key'?: string;
-    };
     path?: never;
     query?: never;
     url: '/bookings';
@@ -696,36 +661,6 @@ export type ReviewBookingResponses = {
 };
 
 export type ReviewBookingResponse = ReviewBookingResponses[keyof ReviewBookingResponses];
-
-export type TechnicianLocationData = {
-    body?: never;
-    path: {
-        /**
-         * Booking id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/bookings/{id}/technician-location';
-};
-
-export type TechnicianLocationErrors = {
-    /**
-     * Error
-     */
-    default: ErrorModel;
-};
-
-export type TechnicianLocationError = TechnicianLocationErrors[keyof TechnicianLocationErrors];
-
-export type TechnicianLocationResponses = {
-    /**
-     * OK
-     */
-    200: TechnicianLocationResponse;
-};
-
-export type TechnicianLocationResponse2 = TechnicianLocationResponses[keyof TechnicianLocationResponses];
 
 export type TransitionBookingData = {
     body: TransitionRequest;
@@ -957,31 +892,6 @@ export type ListMyJobsResponses = {
 
 export type ListMyJobsResponse = ListMyJobsResponses[keyof ListMyJobsResponses];
 
-export type UpdateLocationData = {
-    body: LocationRequest;
-    path?: never;
-    query?: never;
-    url: '/me/location';
-};
-
-export type UpdateLocationErrors = {
-    /**
-     * Error
-     */
-    default: ErrorModel;
-};
-
-export type UpdateLocationError = UpdateLocationErrors[keyof UpdateLocationErrors];
-
-export type UpdateLocationResponses = {
-    /**
-     * OK
-     */
-    200: UpdateLocationOutputBody;
-};
-
-export type UpdateLocationResponse = UpdateLocationResponses[keyof UpdateLocationResponses];
-
 export type AssignmentQueueData = {
     body?: never;
     path?: never;
@@ -1116,31 +1026,6 @@ export type PendingPaymentsResponses = {
 };
 
 export type PendingPaymentsResponse = PendingPaymentsResponses[keyof PendingPaymentsResponses];
-
-export type ListTechniciansData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/ops/technicians';
-};
-
-export type ListTechniciansErrors = {
-    /**
-     * Error
-     */
-    default: ErrorModel;
-};
-
-export type ListTechniciansError = ListTechniciansErrors[keyof ListTechniciansErrors];
-
-export type ListTechniciansResponses = {
-    /**
-     * OK
-     */
-    200: TechniciansOutputBody;
-};
-
-export type ListTechniciansResponse = ListTechniciansResponses[keyof ListTechniciansResponses];
 
 export type CapturePaymentData = {
     body?: CaptureRequest;

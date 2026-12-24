@@ -17,13 +17,10 @@
   "peerDependencies": {
     "expo-blur": "*",
     "expo-glass-effect": "*",
-    "expo-haptics": "*",
-    "expo-image": "*",
+    "expo-linear-gradient": "*",
     "nativewind": "*",
-    "phosphor-react-native": "*",
     "react": "*",
     "react-native": "*",
-    "react-native-reanimated": "*",
     "react-native-safe-area-context": "*"
   }
 }

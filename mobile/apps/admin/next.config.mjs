@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // The shared packages ship TypeScript source; Next transpiles them.
-  transpilePackages: ["@sethu/tokens", "@sethu/api-client"],
+  // The shared token package ships TypeScript source; Next transpiles it.
+  transpilePackages: ["@sethu/tokens"],
 };
 
 export default nextConfig;

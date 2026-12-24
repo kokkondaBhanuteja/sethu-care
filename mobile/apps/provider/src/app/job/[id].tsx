@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import QRCode from "react-native-qrcode-svg";
-import { Screen, Text, Button, Card, Icon, StatusPill, TextField } from "@sethu/ui";
+import { Screen, Text, Button, StatusPill, TextField } from "@sethu/ui";
 import { useTranslation } from "@sethu/i18n";
 
 import { useMyJobs, useTransitionJob } from "@/features/jobs";
-import { JobMap } from "@/features/jobs/components/job-map";
 import { useBookingPayment, useDepositCash } from "@/features/payment";
 import { usePhotos, useAddWorkPhoto } from "@/features/photos";
-import { useShareLocation } from "@/features/tracking/share-location";
 
 const WORK_STARTED_STATES = ["IN_PROGRESS", "AWAITING_COMPLETION", "COMPLETED"];
 
@@ -53,9 +51,6 @@ export default function JobDetail() {
   const state = liveState ?? info?.state ?? "";
   const actions = liveActions ?? info?.allowed_actions ?? [];
 
-  // Share the technician's live location while travelling to / at the job, so the customer can watch.
-  useShareLocation(state === "EN_ROUTE" || state === "ARRIVED");
-
   // Inline entry mode for the OTP-gated actions, plus the code and the collected payment method.
   const [mode, setMode] = useState<"idle" | "start" | "complete">("idle");
   const [code, setCode] = useState("");
@@ -87,38 +82,26 @@ export default function JobDetail() {
   const codeValid = /^\d{6}$/.test(code);
 
   return (
-    <Screen edges={["bottom"]}>
-      <Stack.Screen options={{ title: info?.service_name ?? t("jobs:detail.service") }} />
-      <ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic">
+    <Screen>
+      <ScrollView showsVerticalScrollIndicator={false}>
         <View className="gap-md px-mobile-margin pt-md pb-2xl">
-          {state ? (
-            <View className="flex-row">
-              <StatusPill label={state} tone={completed ? "success" : "active"} />
-            </View>
-          ) : null}
+          <View className="flex-row items-center justify-between">
+            <Text variant="headline">{info?.service_name ?? t("jobs:detail.service")}</Text>
+            {state ? <StatusPill label={state} tone={completed ? "success" : "active"} /> : null}
+          </View>
 
           {/* Customer + address card */}
-          <Card className="gap-1">
-            <View className="flex-row items-center gap-md pb-sm">
-              <View className="h-11 w-11 items-center justify-center rounded-card bg-primary-container">
-                <Icon name="account" tone="primary" />
-              </View>
-              <View className="flex-1">
-                <Text variant="caption" tone="muted">
-                  {t("jobs:detail.customer")}
-                </Text>
-                <Text variant="label">{info?.customer_name ?? ""}</Text>
-              </View>
-            </View>
+          <View className="gap-1 rounded-card border border-outline-variant bg-surface-container-lowest p-md">
+            <Text variant="caption" tone="muted">
+              {t("jobs:detail.customer")}
+            </Text>
+            <Text variant="label">{info?.customer_name ?? ""}</Text>
             <Text variant="caption" tone="muted" className="pt-sm">
               {t("jobs:detail.address")}
             </Text>
             <Text variant="body">
               {[info?.line1, info?.city, info?.pincode].filter(Boolean).join(", ")}
             </Text>
-            <View className="pt-sm">
-              <JobMap lat={info?.lat} lng={info?.lng} label={info?.customer_name ?? undefined} />
-            </View>
             {info?.quoted_total ? (
               <Text variant="label" tone="primary" className="pt-sm">
                 {t("jobs:detail.total", { amount: `₹${info.quoted_total}` })}
@@ -148,11 +131,11 @@ export default function JobDetail() {
                 />
               ) : null}
             </View>
-          </Card>
+          </View>
 
           {/* Start-job OTP entry */}
           {mode === "start" ? (
-            <Card className="gap-sm">
+            <View className="gap-sm rounded-card border border-outline-variant p-md">
               <Text variant="label">{t("jobs:otp.startTitle")}</Text>
               <Text variant="caption" tone="muted">
                 {t("jobs:otp.startHint")}
@@ -172,12 +155,12 @@ export default function JobDetail() {
                 onPress={() => apply("VERIFY_START", code)}
                 fullWidth
               />
-            </Card>
+            </View>
           ) : null}
 
           {/* Completion: how the customer paid + OTP entry */}
           {mode === "complete" ? (
-            <Card className="gap-sm">
+            <View className="gap-sm rounded-card border border-outline-variant p-md">
               <Text variant="label">{t("jobs:payment.methodTitle")}</Text>
               <View className="flex-row gap-sm">
                 {PAYMENT_METHODS.map((option) => (
@@ -214,12 +197,12 @@ export default function JobDetail() {
                 onPress={() => apply("VERIFY_COMPLETION", code, method)}
                 fullWidth
               />
-            </Card>
+            </View>
           ) : null}
 
           {/* Post-completion collection: UPI link to open, or cash to deposit */}
           {completed && chosenMethod === "CASH" ? (
-            <Card className="gap-sm">
+            <View className="gap-sm rounded-card border border-outline-variant p-md">
               <Text variant="label">{t("jobs:payment.cashHeld")}</Text>
               {deposit.isSuccess ? (
                 <StatusPill label={t("jobs:payment.deposited")} tone="success" />
@@ -231,11 +214,11 @@ export default function JobDetail() {
                   fullWidth
                 />
               )}
-            </Card>
+            </View>
           ) : null}
 
           {completed && upiLike ? (
-            <Card className="gap-sm">
+            <View className="gap-sm rounded-card border border-outline-variant p-md">
               <Text variant="label">{t("jobs:payment.collectTitle")}</Text>
               {payment.data?.status === "CAPTURED" ? (
                 <StatusPill label={t("jobs:payment.paid")} tone="success" />
@@ -269,12 +252,12 @@ export default function JobDetail() {
                   ) : null}
                 </>
               )}
-            </Card>
+            </View>
           ) : null}
 
           {/* Work photos (BEFORE/AFTER evidence, once work has started) */}
           {workStarted ? (
-            <Card className="gap-sm">
+            <View className="gap-sm rounded-card border border-outline-variant p-md">
               <Text variant="label">{t("jobs:photos.title")}</Text>
               <View className="flex-row gap-sm">
                 <Button
@@ -315,7 +298,7 @@ export default function JobDetail() {
                   ))}
                 </View>
               ) : null}
-            </Card>
+            </View>
           ) : null}
 
           {/* Lifecycle actions (only the legal next steps render) */}
